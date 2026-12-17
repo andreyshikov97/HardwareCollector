@@ -1,0 +1,255 @@
+==== TYPE clock ====
+{
+ "type": "clock",
+ "name": "Local time",
+ "x": "60",
+ "width": "12",
+ "hide_header": "YES"
+}
+fields:
+  clock_type [INTEGER] = "1"
+  show.0 [INTEGER] = "1"
+  show.1 [INTEGER] = "2"
+  show.2 [INTEGER] = "3"
+  time_sec [INTEGER] = "0"
+  tzone_format [INTEGER] = "1"
+
+==== TYPE gauge ====
+{
+ "type": "gauge",
+ "name": "RABST02",
+ "x": "30",
+ "y": "4",
+ "width": "15",
+ "height": "3"
+}
+fields:
+  itemid.0 [ITEM] = {"host": "RABST02", "key": "vm.memory.util"}
+  max [STRING] = "100"
+  min [STRING] = "0"
+  show.0 [INTEGER] = "1"
+  show.1 [INTEGER] = "2"
+  show.2 [INTEGER] = "3"
+  show.3 [INTEGER] = "4"
+  show.4 [INTEGER] = "5"
+
+==== TYPE graph ====
+{
+ "type": "graph",
+ "x": "1",
+ "y": "8",
+ "width": "35",
+ "height": "5"
+}
+fields:
+  graphid.0 [GRAPH] = {"host": "sm-t225 01257 Prometheus", "name": "AHWOTel: OEM: CPU time"}
+  reference [STRING] = "FXJJR"
+
+==== TYPE honeycomb ====
+{
+ "type": "honeycomb",
+ "name": "Все метрики APM (113)",
+ "width": "72",
+ "height": "20"
+}
+fields:
+  hostids.0 [HOST] = {"host": "AHWOTel APM"}
+  items.0 [STRING] = "*"
+  primary_label [STRING] = "{ITEM.NAME}"
+  reference [STRING] = "G0041"
+
+==== TYPE hostavail ====
+{
+ "type": "hostavail",
+ "y": "4",
+ "width": "30",
+ "height": "3"
+}
+fields:
+
+==== TYPE item ====
+{
+ "type": "item",
+ "name": "CPU агента, %",
+ "width": "12",
+ "height": "3"
+}
+fields:
+  itemid.0 [ITEM] = {"host": "AHWOTel APM", "key": "apm.agent.cpu.percent"}
+  show.0 [INTEGER] = "1"
+  show.1 [INTEGER] = "2"
+  thresholds.0.color [STRING] = "0EC9AC"
+  thresholds.0.threshold [STRING] = "0"
+  thresholds.1.color [STRING] = "FFD54F"
+  thresholds.1.threshold [STRING] = "70"
+  thresholds.2.color [STRING] = "FF465C"
+  thresholds.2.threshold [STRING] = "90"
+
+==== TYPE itemnavigator ====
+{
+ "type": "itemnavigator",
+ "name": "Навигатор по всем метрикам (группировка по категориям)",
+ "y": "20",
+ "width": "72",
+ "height": "20"
+}
+fields:
+  group_by.0.attribute [INTEGER] = "3"
+  group_by.0.tag_name [STRING] = "apm_category"
+  hostids.0 [HOST] = {"host": "AHWOTel APM"}
+  items.0 [STRING] = "*"
+  reference [STRING] = "G0042"
+  show_lines [INTEGER] = "200"
+
+==== TYPE map ====
+{
+ "type": "map",
+ "width": "72",
+ "height": "4"
+}
+fields:
+  reference [STRING] = "FBPGZ"
+  sysmapid.0 [MAP] = {"name": "Local network"}
+
+==== TYPE problems ====
+{
+ "type": "problems",
+ "name": "Проблемы AHWOTel APM",
+ "y": "3",
+ "width": "36",
+ "height": "8"
+}
+fields:
+  hostids.0 [HOST] = {"host": "AHWOTel APM"}
+  sort_triggers [INTEGER] = "1"
+
+==== TYPE svggraph ====
+{
+ "type": "svggraph",
+ "name": "Память агента, байты",
+ "y": "11",
+ "width": "36",
+ "height": "8"
+}
+fields:
+  ds.0.color.0 [STRING] = "9E9E9E"
+  ds.0.color.1 [STRING] = "FF465C"
+  ds.0.color.2 [STRING] = "FF8C00"
+  ds.0.color.3 [STRING] = "1F9CF0"
+  ds.0.color.4 [STRING] = "0EC9AC"
+  ds.0.dataset_type [INTEGER] = "0"
+  ds.0.fill [INTEGER] = "1"
+  ds.0.itemids.0 [ITEM] = {"host": "AHWOTel APM", "key": "apm.agent.memory.java_max"}
+  ds.0.itemids.1 [ITEM] = {"host": "AHWOTel APM", "key": "apm.agent.memory.java_used"}
+  ds.0.itemids.2 [ITEM] = {"host": "AHWOTel APM", "key": "apm.agent.memory.native_used"}
+  ds.0.itemids.3 [ITEM] = {"host": "AHWOTel APM", "key": "apm.agent.memory.pss"}
+  ds.0.itemids.4 [ITEM] = {"host": "AHWOTel APM", "key": "apm.agent.memory.rss"}
+  ds.0.transparency [INTEGER] = "3"
+  ds.0.width [INTEGER] = "2"
+  legend_lines [INTEGER] = "2"
+  legend_statistic [INTEGER] = "1"
+  reference [STRING] = "G0002"
+
+==== TYPE systeminfo ====
+{
+ "type": "systeminfo",
+ "width": "23",
+ "height": "4"
+}
+fields:
+
+==== TYPE toptriggers ====
+{
+ "type": "toptriggers",
+ "x": "23",
+ "width": "24",
+ "height": "4"
+}
+fields:
+  groupids.0 [GROUP] = {"name": "GKM ORTP-AHWOTel"}
+  groupids.1 [GROUP] = {"name": "PC_HOME_LAN"}
+  groupids.2 [GROUP] = {"name": "Zabbix servers"}
+
+
+==== FIELD NAMES PER TYPE (all) ====
+-- clock
+   clock_type                   INTEGER
+   show.N                       INTEGER
+   time_sec                     INTEGER
+   tzone_format                 INTEGER
+-- gauge
+   angle                        INTEGER
+   desc_size                    INTEGER
+   itemid.N                     ITEM
+   max                          STRING
+   min                          STRING
+   scale_size                   INTEGER
+   show.N                       INTEGER
+   th_arc_size                  INTEGER
+   th_show_arc                  INTEGER
+   th_show_labels               INTEGER
+   thresholds.N.color           STRING
+   thresholds.N.threshold       STRING
+   units_bold                   INTEGER
+   units_size                   INTEGER
+   value_arc_size               INTEGER
+   value_bold                   INTEGER
+   value_size                   INTEGER
+-- graph
+   graphid.N                    GRAPH
+   reference                    STRING
+-- honeycomb
+   hostids.N                    HOST
+   items.N                      STRING
+   primary_label                STRING
+   reference                    STRING
+-- hostavail
+-- item
+   aggregate_function           INTEGER
+   decimal_size                 INTEGER
+   desc_h_pos                   INTEGER
+   desc_v_pos                   INTEGER
+   description                  STRING
+   itemid.N                     ITEM
+   show.N                       INTEGER
+   sparkline.fill               INTEGER
+   sparkline.width              INTEGER
+   thresholds.N.color           STRING
+   thresholds.N.threshold       STRING
+   units_bold                   INTEGER
+   units_show                   INTEGER
+   value_h_pos                  INTEGER
+   value_size                   INTEGER
+-- itemnavigator
+   group_by.N.attribute         INTEGER
+   group_by.N.tag_name          STRING
+   hostids.N                    HOST
+   items.N                      STRING
+   reference                    STRING
+   show_lines                   INTEGER
+-- map
+   reference                    STRING
+   sysmapid.N                   MAP
+-- problems
+   hostids.N                    HOST
+   sort_triggers                INTEGER
+-- svggraph
+   ds.N.axisy                   INTEGER
+   ds.N.color                   STRING
+   ds.N.color.N                 STRING
+   ds.N.dataset_type            INTEGER
+   ds.N.fill                    INTEGER
+   ds.N.hosts.N                 STRING
+   ds.N.itemids.N               ITEM
+   ds.N.items.N                 STRING
+   ds.N.transparency            INTEGER
+   ds.N.type                    INTEGER
+   ds.N.width                   INTEGER
+   legend_lines                 INTEGER
+   legend_statistic             INTEGER
+   reference                    STRING
+   righty                       INTEGER
+   show_problems                INTEGER
+-- systeminfo
+-- toptriggers
+   groupids.N                   GROUP

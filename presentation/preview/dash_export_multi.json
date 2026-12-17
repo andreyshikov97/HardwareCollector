@@ -1,0 +1,5441 @@
+{
+ "zabbix_export": {
+  "version": "8.0",
+  "dashboards": [
+   {
+    "name": "AHWOTel APM",
+    "display_period": "60",
+    "pages": [
+     {
+      "name": "Обзор",
+      "widgets": [
+       {
+        "type": "item",
+        "name": "CPU агента, %",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.percent"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "70"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "90"
+         }
+        ]
+       },
+       {
+        "type": "problems",
+        "name": "Проблемы AHWOTel APM",
+        "y": "3",
+        "width": "36",
+        "height": "8",
+        "fields": [
+         {
+          "type": "HOST",
+          "name": "hostids.0",
+          "value": {
+           "host": "AHWOTel APM"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "sort_triggers",
+          "value": "1"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Память агента, байты",
+        "y": "11",
+        "width": "36",
+        "height": "8",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "9E9E9E"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "FF8C00"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.3",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.4",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.java_max"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.java_used"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.native_used"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.3",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.pss"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.4",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.rss"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0002"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Хранилище устройства, байты",
+        "y": "19",
+        "width": "36",
+        "height": "8",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "9E9E9E"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.total_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.used_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.available_bytes"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0004"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Свободно памяти, %",
+        "x": "12",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.memory.available_percent"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "10"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "25"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Свободно места, %",
+        "x": "24",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.available_percent"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "10"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "25"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Заряд батареи, %",
+        "x": "36",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.level"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "20"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "50"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "CPU: агент / OEM / self, %",
+        "x": "36",
+        "y": "3",
+        "width": "36",
+        "height": "8",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.percent"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.cpu.percent_estimate"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.cpu_fraction"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0001"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Батарея: заряд и температура",
+        "x": "36",
+        "y": "11",
+        "width": "36",
+        "height": "8",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.level"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.temperature"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0003"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Сеть агента, байты",
+        "x": "36",
+        "y": "19",
+        "width": "36",
+        "height": "8",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.network.rx"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.network.tx"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0005"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Температура батареи, °C",
+        "x": "48",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.temperature"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "40"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "45"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Доступность метрик",
+        "x": "60",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.telemetry.availability"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "0.95"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "0.99"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "CPU",
+      "widgets": [
+       {
+        "type": "svggraph",
+        "name": "Загрузка CPU, %",
+        "width": "72",
+        "height": "6",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.percent"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.cpu.percent_estimate"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0006"
+         },
+         {
+          "type": "INTEGER",
+          "name": "righty",
+          "value": "0"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "CPU time и delta, мс",
+        "y": "6",
+        "width": "36",
+        "height": "10",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.3",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.4",
+          "value": "8A2BE2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.time"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.delta"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.cpu.time"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.3",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.cpu.delta"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.4",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.foreground"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0007"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Ожидание runqueue и задержки планировщика, мс",
+        "y": "16",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.runqueue_wait"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduler.delay"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduling.delay"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0009"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "CPU в час и в минуту, мс",
+        "x": "36",
+        "y": "6",
+        "width": "36",
+        "height": "10",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "8A2BE2"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.ms_per_hour"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.cpu.ms_per_minute"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0008"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Self CPU и длительность сбора, мс",
+        "x": "36",
+        "y": "16",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.cpu"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.collection_duration"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0010"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Память",
+      "widgets": [
+       {
+        "type": "svggraph",
+        "name": "Память агента: Java / native / PSS / RSS, байты",
+        "width": "72",
+        "height": "10",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "9E9E9E"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "FF8C00"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.3",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.4",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.java_max"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.java_used"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.native_used"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.3",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.pss"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.4",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.rss"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0011"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Память устройства, байты",
+        "y": "10",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "9E9E9E"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.memory.total_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.memory.available_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.memory.low_threshold_bytes"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0012"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Сборка мусора: количество и время",
+        "y": "19",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.gc_count"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.memory.gc_time"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0014"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Признак low memory",
+        "y": "28",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.memory.low"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "1"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Память поддерживается",
+        "x": "12",
+        "y": "28",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.memory.supported"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Свободная память устройства, %",
+        "x": "36",
+        "y": "10",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.memory.available_percent"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0013"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "OEM-память: heap / native / PSS, байты",
+        "x": "36",
+        "y": "19",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.memory.java_heap"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.memory.native_heap"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.memory.pss"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0015"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Батарея",
+      "widgets": [
+       {
+        "type": "svggraph",
+        "name": "Уровень заряда, %",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.level"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0016"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Ток батареи, мкА",
+        "y": "9",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.current"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.current_average"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0018"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Расход батареи",
+        "y": "18",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.drain.percent_hour"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "FFD54F"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.drain.mah_hour"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0020"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Идёт зарядка",
+        "y": "27",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.charging"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Циклы заряда батареи",
+        "y": "30",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.cycle_count"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0043"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Источник питания",
+        "x": "12",
+        "y": "27",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.charging_source"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Статус батареи",
+        "x": "24",
+        "y": "27",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.status"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Температура батареи, °C",
+        "x": "36",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.temperature"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0017"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Напряжение батареи, В",
+        "x": "36",
+        "y": "9",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "8A2BE2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.voltage"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0019"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Счётчик заряда, мкАч",
+        "x": "36",
+        "y": "18",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.charge_counter"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0021"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Здоровье батареи",
+        "x": "36",
+        "y": "27",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.health"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Энергосбережение",
+        "x": "48",
+        "y": "27",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.power_save"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "До полного заряда, мс",
+        "x": "60",
+        "y": "27",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.battery.charge_time_remaining"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Сеть",
+      "widgets": [
+       {
+        "type": "svggraph",
+        "name": "Трафик агента, байты",
+        "width": "72",
+        "height": "10",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.network.rx"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.network.tx"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0022"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Дельта трафика агента, байты",
+        "y": "10",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.network.rx_delta"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.network.tx_delta"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0023"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Сеть подключена",
+        "y": "19",
+        "width": "10",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.network.connected"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Wi-Fi включён",
+        "x": "10",
+        "y": "19",
+        "width": "10",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.network.wifi_enabled"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Сотовая сеть",
+        "x": "20",
+        "y": "19",
+        "width": "10",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.network.cellular_available"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Ethernet",
+        "x": "30",
+        "y": "19",
+        "width": "10",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.network.ethernet_available"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "OEM-трафик агента, байты",
+        "x": "36",
+        "y": "10",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "8A2BE2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.network.rx_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.agent.network.tx_bytes"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0024"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "VPN активен",
+        "x": "40",
+        "y": "19",
+        "width": "10",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.network.vpn_active"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Авиарежим",
+        "x": "50",
+        "y": "19",
+        "width": "10",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.network.airplane_mode"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Прокси настроен",
+        "x": "60",
+        "y": "19",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.network.proxy_configured"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Хранилище",
+      "widgets": [
+       {
+        "type": "svggraph",
+        "name": "Хранилище устройства, байты",
+        "width": "72",
+        "height": "10",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "9E9E9E"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.total_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.used_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.available_bytes"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0025"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Свободно места, %",
+        "y": "10",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.available_percent"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0026"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Очередь и потери агента",
+        "y": "19",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.pending"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.dropped"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0028"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Хранилище поддерживается",
+        "y": "28",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.storage.supported"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Записей в очереди",
+        "x": "12",
+        "y": "28",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.pending"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Потеряно записей",
+        "x": "24",
+        "y": "28",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.dropped"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Локальное хранилище агента, байты",
+        "x": "36",
+        "y": "10",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FFD54F"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.database"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.buffer"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0027"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Объём и записи агента",
+        "x": "36",
+        "y": "19",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.bytes"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "FFD54F"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.records"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0029"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Термоконтроль и устройство",
+      "widgets": [
+       {
+        "type": "svggraph",
+        "name": "Thermal status (0 = норма)",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.thermal.status"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.type",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0030"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show_problems",
+          "value": "1"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Performance pressure",
+        "y": "9",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.performance.pressure.memory"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.performance.pressure.storage"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.performance.pressure.thermal"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0032"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Thermal поддерживается",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.thermal.supported"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Android SDK",
+        "x": "9",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.android.sdk"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "OEM API level",
+        "x": "18",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.oem.api_level"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Приложений",
+        "x": "27",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.applications.count"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Thermal headroom",
+        "x": "36",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF8C00"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.device.thermal.headroom"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0031"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Performance state",
+        "x": "36",
+        "y": "9",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "8A2BE2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.performance.state"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.type",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0033"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show_problems",
+          "value": "1"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Системных приложений",
+        "x": "36",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.applications.system_count"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Блокировка экрана",
+        "x": "45",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.security.screen_lock"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "USB-отладка",
+        "x": "54",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.security.usb_debugging"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "KSP доступен",
+        "x": "63",
+        "y": "18",
+        "width": "9",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.oem.device.oem.ksp_available"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Агент и доставка",
+      "widgets": [
+       {
+        "type": "svggraph",
+        "name": "Планировщик: scheduled / executed / missed",
+        "width": "72",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduler.scheduled"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduler.executed"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduler.missed"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0034"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Задержки планировщика, мс",
+        "y": "9",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF8C00"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduler.delay"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduling.delay"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "8A2BE2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.scheduler.delayed"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0035"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Отправка: сырые и сжатые байты",
+        "y": "18",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FF8C00"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.upload.raw_bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.upload.compressed_bytes"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0037"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Задачи агента: calls / errors / samples / duration",
+        "y": "27",
+        "width": "72",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "FFD54F"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.task.calls"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.task.errors"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.task.samples"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "8A2BE2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.task.duration"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0039"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Self-метрики агента",
+        "y": "36",
+        "width": "72",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.bytes"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.upload_bytes"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.axisy",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.1.color.0",
+          "value": "FFD54F"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.1.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.records"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.1.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0040"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Доступность метрик",
+        "y": "45",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.telemetry.availability"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "0.95"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "0.99"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Коэффициент сжатия",
+        "x": "12",
+        "y": "45",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.upload.compression_ratio"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Wakelock ср., мс",
+        "x": "24",
+        "y": "45",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.wakelock.average_duration"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Отправка: попытки и успех",
+        "x": "36",
+        "y": "9",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.2",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.3",
+          "value": "FFD54F"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.upload.count"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.upload.success"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.2",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.upload.failure"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.3",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.upload.retry"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0036"
+         }
+        ]
+       },
+       {
+        "type": "svggraph",
+        "name": "Очередь и потерянные записи",
+        "x": "36",
+        "y": "18",
+        "width": "36",
+        "height": "9",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color.0",
+          "value": "1F9CF0"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.color.1",
+          "value": "FF465C"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.dataset_type",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.fill",
+          "value": "1"
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.pending"
+          }
+         },
+         {
+          "type": "ITEM",
+          "name": "ds.0.itemids.1",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.storage.dropped"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.transparency",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "ds.0.width",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_lines",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "legend_statistic",
+          "value": "1"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0038"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Wakelock макс., мс",
+        "x": "36",
+        "y": "45",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.wakelock.max_duration"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Wakelock захватов",
+        "x": "48",
+        "y": "45",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.wakelock.acquire_count"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Self CPU, %",
+        "x": "60",
+        "y": "45",
+        "width": "12",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "AHWOTel APM",
+           "key": "apm.agent.self.cpu_fraction"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "0EC9AC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFD54F"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "10"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "FF465C"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "25"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "name": "Все метрики",
+      "widgets": [
+       {
+        "type": "honeycomb",
+        "name": "Все метрики APM (113)",
+        "width": "72",
+        "height": "20",
+        "fields": [
+         {
+          "type": "HOST",
+          "name": "hostids.0",
+          "value": {
+           "host": "AHWOTel APM"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "items.0",
+          "value": "*"
+         },
+         {
+          "type": "STRING",
+          "name": "primary_label",
+          "value": "{ITEM.NAME}"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0041"
+         }
+        ]
+       },
+       {
+        "type": "itemnavigator",
+        "name": "Навигатор по всем метрикам (группировка по категориям)",
+        "y": "20",
+        "width": "72",
+        "height": "20",
+        "fields": [
+         {
+          "type": "INTEGER",
+          "name": "group_by.0.attribute",
+          "value": "3"
+         },
+         {
+          "type": "STRING",
+          "name": "group_by.0.tag_name",
+          "value": "apm_category"
+         },
+         {
+          "type": "HOST",
+          "name": "hostids.0",
+          "value": {
+           "host": "AHWOTel APM"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "items.0",
+          "value": "*"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "G0042"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show_lines",
+          "value": "200"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "APM",
+    "pages": [
+     {
+      "widgets": [
+       {
+        "type": "svggraph",
+        "width": "36",
+        "height": "5",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "ds.0.color",
+          "value": "0040FF"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.hosts.0",
+          "value": "AHWOTel APM"
+         },
+         {
+          "type": "STRING",
+          "name": "ds.0.items.0",
+          "value": "agent.memory.native_used"
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "QDJUU"
+         },
+         {
+          "type": "INTEGER",
+          "name": "righty",
+          "value": "0"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Global view",
+    "auto_start": "YES",
+    "pages": [
+     {
+      "widgets": [
+       {
+        "type": "systeminfo",
+        "width": "23",
+        "height": "4"
+       },
+       {
+        "type": "hostavail",
+        "y": "4",
+        "width": "30",
+        "height": "3"
+       },
+       {
+        "type": "graph",
+        "x": "1",
+        "y": "8",
+        "width": "35",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: OEM: CPU time"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "FXJJR"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "1",
+        "y": "13",
+        "width": "36",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: CPU-время за интервал"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "ATZXC"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "1",
+        "y": "18",
+        "width": "36",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: Performance state"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "LYTDM"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "1",
+        "y": "23",
+        "width": "36",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: Накопитель: доступно, %"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "VYYZX"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "1",
+        "y": "28",
+        "width": "36",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: Память: доступно, %"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "IQTNN"
+         }
+        ]
+       },
+       {
+        "type": "toptriggers",
+        "x": "23",
+        "width": "24",
+        "height": "4",
+        "fields": [
+         {
+          "type": "GROUP",
+          "name": "groupids.0",
+          "value": {
+           "name": "GKM ORTP-AHWOTel"
+          }
+         },
+         {
+          "type": "GROUP",
+          "name": "groupids.1",
+          "value": {
+           "name": "PC_HOME_LAN"
+          }
+         },
+         {
+          "type": "GROUP",
+          "name": "groupids.2",
+          "value": {
+           "name": "Zabbix servers"
+          }
+         }
+        ]
+       },
+       {
+        "type": "gauge",
+        "name": "RABST02",
+        "x": "30",
+        "y": "4",
+        "width": "15",
+        "height": "3",
+        "fields": [
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "RABST02",
+           "key": "vm.memory.util"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "max",
+          "value": "100"
+         },
+         {
+          "type": "STRING",
+          "name": "min",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.2",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.3",
+          "value": "4"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.4",
+          "value": "5"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "36",
+        "y": "8",
+        "width": "36",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: OEM: CPU delta"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "WFGRG"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "37",
+        "y": "13",
+        "width": "35",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: OEM: оценка CPU"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "PINZK"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "37",
+        "y": "18",
+        "width": "35",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: Диагностический статус батареи"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "WURJE"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "37",
+        "y": "23",
+        "width": "35",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: Накопитель: использовано"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "JJYMT"
+         }
+        ]
+       },
+       {
+        "type": "graph",
+        "x": "37",
+        "y": "28",
+        "width": "35",
+        "height": "5",
+        "fields": [
+         {
+          "type": "GRAPH",
+          "name": "graphid.0",
+          "value": {
+           "host": "sm-t225 01257 Prometheus",
+           "name": "AHWOTel: Температура батареи"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "KZCPZ"
+         }
+        ]
+       },
+       {
+        "type": "gauge",
+        "name": "RABST02",
+        "x": "47",
+        "width": "13",
+        "height": "4",
+        "hide_header": "YES",
+        "fields": [
+         {
+          "type": "INTEGER",
+          "name": "angle",
+          "value": "270"
+         },
+         {
+          "type": "INTEGER",
+          "name": "desc_size",
+          "value": "8"
+         },
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "RABST02",
+           "key": "system.cpu.util"
+          }
+         },
+         {
+          "type": "STRING",
+          "name": "max",
+          "value": "100"
+         },
+         {
+          "type": "STRING",
+          "name": "min",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "scale_size",
+          "value": "11"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.2",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.3",
+          "value": "4"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.4",
+          "value": "5"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "42A5F5"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "0"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "9CCC65"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "20"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "FFEE58"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "40"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.3.color",
+          "value": "FFA726"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.3.threshold",
+          "value": "60"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.4.color",
+          "value": "FF7043"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.4.threshold",
+          "value": "80"
+         },
+         {
+          "type": "INTEGER",
+          "name": "th_arc_size",
+          "value": "9"
+         },
+         {
+          "type": "INTEGER",
+          "name": "th_show_arc",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "th_show_labels",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "units_bold",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "units_size",
+          "value": "24"
+         },
+         {
+          "type": "INTEGER",
+          "name": "value_arc_size",
+          "value": "30"
+         },
+         {
+          "type": "INTEGER",
+          "name": "value_bold",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "value_size",
+          "value": "24"
+         }
+        ]
+       },
+       {
+        "type": "clock",
+        "name": "Local time",
+        "x": "60",
+        "width": "12",
+        "hide_header": "YES",
+        "fields": [
+         {
+          "type": "INTEGER",
+          "name": "clock_type",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.2",
+          "value": "3"
+         },
+         {
+          "type": "INTEGER",
+          "name": "time_sec",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "tzone_format",
+          "value": "1"
+         }
+        ]
+       },
+       {
+        "type": "item",
+        "name": "Server performance",
+        "x": "60",
+        "y": "2",
+        "width": "12",
+        "hide_header": "YES",
+        "fields": [
+         {
+          "type": "INTEGER",
+          "name": "aggregate_function",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "decimal_size",
+          "value": "32"
+         },
+         {
+          "type": "STRING",
+          "name": "description",
+          "value": "Values per second"
+         },
+         {
+          "type": "INTEGER",
+          "name": "desc_h_pos",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "desc_v_pos",
+          "value": "0"
+         },
+         {
+          "type": "ITEM",
+          "name": "itemid.0",
+          "value": {
+           "host": "Zabbix server",
+           "key": "zabbix[wcache,values]"
+          }
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.0",
+          "value": "1"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.1",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "show.2",
+          "value": "5"
+         },
+         {
+          "type": "INTEGER",
+          "name": "sparkline.fill",
+          "value": "2"
+         },
+         {
+          "type": "INTEGER",
+          "name": "sparkline.width",
+          "value": "2"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.color",
+          "value": "DCEDC8"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.0.threshold",
+          "value": "20"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.color",
+          "value": "FFF9C4"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.1.threshold",
+          "value": "40"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.color",
+          "value": "FFCCBC"
+         },
+         {
+          "type": "STRING",
+          "name": "thresholds.2.threshold",
+          "value": "60"
+         },
+         {
+          "type": "INTEGER",
+          "name": "units_bold",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "units_show",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "value_h_pos",
+          "value": "0"
+         },
+         {
+          "type": "INTEGER",
+          "name": "value_size",
+          "value": "32"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Zabbix server",
+    "auto_start": "YES",
+    "pages": [
+     {
+      "widgets": [
+       {
+        "type": "map",
+        "width": "72",
+        "height": "4",
+        "fields": [
+         {
+          "type": "STRING",
+          "name": "reference",
+          "value": "FBPGZ"
+         },
+         {
+          "type": "MAP",
+          "name": "sysmapid.0",
+          "value": {
+           "name": "Local network"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

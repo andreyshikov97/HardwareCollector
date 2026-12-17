@@ -1,0 +1,2951 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 5782d7ea3e6e419d921eccbc01ff8353
+      name: Templates/Hardware
+  templates:
+    - uuid: 36e0b40a7ab64604b79da569891241de
+      template: 'HwCollector Hardware Metrics'
+      name: 'HwCollector Hardware Metrics'
+      description: |
+        Инвентаризация, сенсоры и метрики SMART, собираемые HwCollector 1.0.1
+        (автор: Andrey Shikov; PowerShell 5.1 + LibreHardwareMonitor + нативный Windows SMART)
+        передаются единым JSON-документом через UserParameter hwmetrics.get.
+        
+        Требования к наблюдаемому хосту:
+          * HwCollector 1.0.1 установлен через HwCollector-Setup-1.0.1.exe
+          * Zabbix Agent 2 с UserParameter hwmetrics.get
+          * TCP 10050 доступен с Zabbix Server
+        
+        Шаблон создаёт зависимые элементы через JSONPath, LLD для
+        дисков (общие, SATA SMART, NVMe SMART), GPU, модулей RAM и вентиляторов, а также
+        основные пороговые триггеры. Пороги задаются макросами {.*}, интервал обновления — {.COLLECT.INTERVAL}.
+      groups:
+        - name: Templates/Hardware
+      items:
+        - uuid: fae24a31041947989b0a18b6b05474a8
+          name: 'HwCollector: версия BIOS'
+          type: DEPENDENT
+          key: hwmetrics.board.bios_version
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.bios_version
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+        - uuid: 271eb2aaab0a497aae717ae34122615e
+          name: 'HwCollector: чипсет'
+          type: DEPENDENT
+          key: hwmetrics.board.chipset
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.chipset
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+        - uuid: b83c4fcd5c3a45d49cd6fa79a28f0c17
+          name: 'HwCollector: артикул материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.board.part_number
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.part_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+        - uuid: 09842036de9e42b186d1220d5a4cc70a
+          name: 'HwCollector: модель материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.board.product
+          history: 1d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.product
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+        - uuid: 9d02b3eacb2c4fddb6db1e40d50569cb
+          name: 'HwCollector: серийный номер материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.board.serial
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.serial_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+        - uuid: 32593ff04b694fa9ac28399bd6ad5349
+          name: 'HwCollector: время сбора'
+          type: DEPENDENT
+          key: hwmetrics.collected_at
+          history: 7d
+          trends: 7d
+          units: unixtime
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collected_at_unix
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: collector
+          triggers:
+            - uuid: 20379ebd285846f4ad16d6bd2c894add
+              expression: 'nodata(/HwCollector Hardware Metrics/hwmetrics.collected_at,{$HW.NODATA.PERIOD})=1'
+              name: 'HwCollector: нет данных об оборудовании'
+              priority: DISASTER
+              description: 'Агент не возвращает JSON-снимок в течение {$HW.NODATA.PERIOD}. Проверьте Zabbix Agent 2, UserParameter hwmetrics.get и сетевую доступность.'
+              tags:
+                - tag: component
+                  value: collector
+            - uuid: b01c111fe6324f04ba4c8c3b06078bd3
+              expression: 'now()-last(/HwCollector Hardware Metrics/hwmetrics.collected_at)>{$HW.DATA.AGE.MAX}'
+              name: 'HwCollector: снимок метрик устарел'
+              priority: WARNING
+              description: 'Агент отдаёт кэшированный снимок, но плановая задача не обновляла его дольше {$HW.DATA.AGE.MAX} секунд.'
+              tags:
+                - tag: component
+                  value: collector
+        - uuid: 60ce9b7563bb423cb72667ca66b2e9f7
+          name: 'HwCollector: длительность сбора'
+          type: DEPENDENT
+          key: hwmetrics.collector.duration
+          history: 7d
+          trends: 7d
+          units: ms
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collector.duration_ms
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: collector
+        - uuid: 24689f41e631485fa8af3ce937e55185
+          name: 'HwCollector: хост коллектора'
+          type: DEPENDENT
+          key: hwmetrics.collector.host
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collector.host
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: collector
+        - uuid: 0431bc99a18c48959367b4a4aa0a311d
+          name: 'HwCollector: версия коллектора'
+          type: DEPENDENT
+          key: hwmetrics.collector.version
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collector.version
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: collector
+        - uuid: 8e3b9f1297b0452085d4950b3d622bd0
+          name: 'HwCollector: работающих корпусных вентиляторов'
+          type: DEPENDENT
+          key: hwmetrics.cooling.case_fans_running
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.case_fans_running
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cooling
+        - uuid: 116c61e9bd6e40ea9c9133928f867674
+          name: 'HwCollector: обороты вентилятора CPU'
+          type: DEPENDENT
+          key: hwmetrics.cooling.cpu_fan_rpm
+          history: 7d
+          trends: 7d
+          units: rpm
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.cpu_fan_rpm
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cooling
+          triggers:
+            - uuid: 0bdcd459fe524a5ab5bbafa44fe2acf8
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.cooling.cpu_fan_rpm,5m)<{$HW.FAN.MIN.RPM}'
+              name: 'HwCollector: вентилятор CPU не вращается'
+              opdata: 'Текущее: {ITEM.LASTVALUE1} об/мин'
+              priority: HIGH
+              description: 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин в течение 5 минут. Проверьте подключение вентилятора и кулер.'
+              tags:
+                - tag: component
+                  value: cooling
+        - uuid: 9be9557060a14d35bef6dd7c6af703fb
+          name: 'HwCollector: работающих вентиляторов'
+          type: DEPENDENT
+          key: hwmetrics.cooling.fans_running
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.fans_running
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cooling
+        - uuid: d581a6a7b57b451d9460eac33811d6f6
+          name: 'HwCollector: всего вентиляторов'
+          type: DEPENDENT
+          key: hwmetrics.cooling.fans_total
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.fans_total
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cooling
+        - uuid: 0a2e211725104dac9358518f1a9b22e6
+          name: 'HwCollector: обнаружена СЖО'
+          type: DEPENDENT
+          key: hwmetrics.cooling.liquid_present
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.liquid_cooling_present
+              error_handler: DISCARD_VALUE
+            - type: BOOL_TO_DECIMAL
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cooling
+        - uuid: bde82a6a003547f2adf499738ee5200e
+          name: 'HwCollector: состояние СЖО'
+          type: DEPENDENT
+          key: hwmetrics.cooling.liquid_status
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.liquid_cooling_status
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cooling
+        - uuid: 6f68f946d80740e98d9f001ed183a8ed
+          name: 'HwCollector: обороты помпы'
+          type: DEPENDENT
+          key: hwmetrics.cooling.pump_rpm
+          history: 7d
+          trends: 7d
+          units: rpm
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.pump_rpm
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cooling
+        - uuid: 7a754dfffe5642118cd660e6c76e87ac
+          name: 'HwCollector: текущая частота CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.clock
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: MHz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.current_clock_mhz
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: bf5b4a9f30d04f66822e1142cb698faa
+          name: 'HwCollector: ядра CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.cores
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.cores
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 4b0b560e276843778e6e058056193e66
+          name: 'HwCollector: загрузка CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.load
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.load_pct
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+          triggers:
+            - uuid: 04644d3f304b48f8aa2deef2cc0142e6
+              expression: 'avg(/HwCollector Hardware Metrics/hwmetrics.cpu.load,5m)>{$HW.CPU.LOAD.MAX}'
+              name: 'HwCollector: высокая загрузка CPU'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Средняя загрузка CPU превышает {$HW.CPU.LOAD.MAX}% в течение 5 минут.'
+              tags:
+                - tag: component
+                  value: cpu
+        - uuid: 931a8ee879d942b7a4fe87d6f55d65a1
+          name: 'HwCollector: модель CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.name
+          history: 1d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.name
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 3ff7a97043664fa097b8e46e5da186f0
+          name: 'HwCollector: артикул CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.part_number
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.part_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: fe7cbb9adb484f0eb0701dc52880aedf
+          name: 'HwCollector: мощность CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.power
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: W
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.power_w
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 61d4fa2d6d5f483ea4d66e0e83377b1d
+          name: 'HwCollector: серийный номер CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.serial
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.serial_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 6402bea8ad7f4486975b6d9de0547d7b
+          name: 'HwCollector: сокет CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.socket
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.socket
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 1c31217fb5ab4ae69ecfca6737aef9dc
+          name: 'HwCollector: температура CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.temperature
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.temperature_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+          triggers:
+            - uuid: c02dcf901e55484382724b21eb446bfe
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.cpu.temperature,5m)>{$HW.CPU.TEMP.MAX}'
+              name: 'HwCollector: критическая температура CPU'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'Температура CPU превышает {$HW.CPU.TEMP.MAX} °C в течение 5 минут. Проверьте кулер, помпу и продув корпуса.'
+              tags:
+                - tag: component
+                  value: cpu
+        - uuid: 24f31629367647938679c35f8f5dadd0
+          name: 'HwCollector: максимальная температура ядер CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.temperature.max
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.temperature_max_core_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 5816559134054982982f3c40f86e4520
+          name: 'HwCollector: потоки CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.threads
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.threads
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 9699ec6ddd254651a4afd1f3e86a3dd0
+          name: 'HwCollector: напряжение ядра CPU'
+          type: DEPENDENT
+          key: hwmetrics.cpu.voltage
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.voltage_v
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: 3bdb11cb49fb493db5a51a9344fae706
+          name: 'HwCollector: исходный JSON'
+          key: hwmetrics.get
+          delay: '{$HW.COLLECT.INTERVAL}'
+          history: '0'
+          value_type: TEXT
+          description: 'Единый JSON-снимок со всеми аппаратными метриками. Master-item для всех зависимых элементов шаблона.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: b8de4f4ef8354bd2b417c95e9a824a55
+          name: 'HwCollector: количество GPU'
+          type: DEPENDENT
+          key: hwmetrics.gpu.count
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.count
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: gpu
+        - uuid: 12d4824b58b942e4b91017ce9006c3fd
+          name: 'HwCollector: температура горячей точки GPU'
+          type: DEPENDENT
+          key: hwmetrics.gpu.hotspot
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.temperatures.gpu_hotspot_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: gpu
+          triggers:
+            - uuid: 73a8d289a7aa467a810506abc7428bde
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.gpu.hotspot,5m)>{$HW.GPU.HOTSPOT.MAX}'
+              name: 'HwCollector: критическая температура горячей точки GPU'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'Температура горячей точки GPU превышает {$HW.GPU.HOTSPOT.MAX} °C в течение 5 минут. Проверьте охлаждение GPU и продув корпуса.'
+              tags:
+                - tag: component
+                  value: gpu
+        - uuid: 7cabc96e3a634a3696f110ce435bb412
+          name: 'HwCollector: максимальная загрузка GPU'
+          type: DEPENDENT
+          key: hwmetrics.gpu.load
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.gpu_load_pct
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: gpu
+        - uuid: 6ffd6485c6bc42dcad1de94cd648d34a
+          name: 'HwCollector: температура памяти GPU'
+          type: DEPENDENT
+          key: hwmetrics.gpu.memory_temperature
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.temperatures.gpu_memory_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: gpu
+        - uuid: b7ac96a4737a4f73b9c54ddde30fb238
+          name: 'HwCollector: максимальная температура GPU'
+          type: DEPENDENT
+          key: hwmetrics.gpu.temperature
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.gpu_temperature_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: gpu
+          triggers:
+            - uuid: dd31a3ccf2e1421ab029a6fc8bb48da1
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.gpu.temperature,5m)>{$HW.GPU.TEMP.MAX}'
+              name: 'HwCollector: высокая температура GPU'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Температура ядра GPU превышает {$HW.GPU.TEMP.MAX} °C в течение 5 минут.'
+              tags:
+                - tag: component
+                  value: gpu
+        - uuid: 21817d1ac2c146e489cc062bfdb1a06d
+          name: 'HwCollector: свободно слотов RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.slots_free
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.slots_free
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+        - uuid: e18d9d37ce9a4b98a00b2a94f2083302
+          name: 'HwCollector: всего слотов RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.slots_total
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.slots_total
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+        - uuid: ba860d168eca44b2a35c0d556c697ee1
+          name: 'HwCollector: занято слотов RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.slots_used
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.slots_used
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+        - uuid: 457015c41b7c488593ae4cc23a8591fa
+          name: 'HwCollector: частота RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.speed
+          history: 7d
+          trends: '0'
+          units: MHz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.speed_mts
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+        - uuid: c1ce32dd7d804ab4a872e4f72bcf18a3
+          name: 'HwCollector: максимальная температура RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.temperature
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.temperature_max_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+        - uuid: c7683ec864ef42788a6b314443a01037
+          name: 'HwCollector: объём RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.total
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: GB
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.total_gb
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+        - uuid: de46b73819364b28abdb231eb2103c9b
+          name: 'HwCollector: тип RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.type
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.type
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+        - uuid: 5c1a76badeb44f62ac4d82c55ed7d8d8
+          name: 'HwCollector: использование RAM'
+          type: DEPENDENT
+          key: hwmetrics.memory.used_pct
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.used_pct
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: memory
+          triggers:
+            - uuid: 12269f182fd343be8ea04e32c5fcabf1
+              expression: 'avg(/HwCollector Hardware Metrics/hwmetrics.memory.used_pct,5m)>{$HW.RAM.USED.MAX}'
+              name: 'HwCollector: высокая загрузка RAM'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Среднее использование RAM превышает {$HW.RAM.USED.MAX}% в течение 5 минут.'
+              tags:
+                - tag: component
+                  value: memory
+        - uuid: 55782f5dbfdd4b7789036911872d3557
+          name: 'HwCollector: суммарный объём дисков'
+          type: DEPENDENT
+          key: hwmetrics.storage.capacity_total
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: GB
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.smart_summary.total_capacity_gb
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+        - uuid: c013f71d956f408ea9d232cfaf32e2b2
+          name: 'HwCollector: всего дисков'
+          type: DEPENDENT
+          key: hwmetrics.storage.disks_total
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.smart_summary.disks_total
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+        - uuid: 01db8fd945d24f12b2a74e5dada71c59
+          name: 'HwCollector: количество HDD'
+          type: DEPENDENT
+          key: hwmetrics.storage.hdd_count
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.smart_summary.disks_hdd
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+        - uuid: 62bd2c83df2942b08162857e7dc82a28
+          name: 'HwCollector: минимальный ресурс диска'
+          type: DEPENDENT
+          key: hwmetrics.storage.health_min
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.disk_health_min_pct
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+          triggers:
+            - uuid: 7a1cc90e3ab34e02afb389c2271d0d24
+              expression: 'last(/HwCollector Hardware Metrics/hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.CRIT}'
+              name: 'HwCollector: критический ресурс диска'
+              opdata: 'Минимум: {ITEM.LASTVALUE1}%'
+              priority: HIGH
+              description: 'Оценка ресурса хотя бы одного диска ниже {$HW.DISK.HEALTH.CRIT}%. Замените диск как можно скорее.'
+              tags:
+                - tag: component
+                  value: storage
+            - uuid: 4d0dd2a2ca3340f098dc973b89e20ea6
+              expression: 'last(/HwCollector Hardware Metrics/hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.WARN}'
+              name: 'HwCollector: низкий ресурс диска'
+              opdata: 'Минимум: {ITEM.LASTVALUE1}%'
+              priority: WARNING
+              description: 'Оценка ресурса хотя бы одного диска ниже {$HW.DISK.HEALTH.WARN}%. Запланируйте замену и проверьте резервные копии.'
+              tags:
+                - tag: component
+                  value: storage
+        - uuid: a01d604104064666a1604d2c5b2c34ef
+          name: 'HwCollector: худший статус ресурса диска'
+          type: DEPENDENT
+          key: hwmetrics.storage.health_status
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.disk_status_worst
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+        - uuid: 18b0ca1f7dc345449a0dbf0376412414
+          name: 'HwCollector: максимальная загрузка диска'
+          type: DEPENDENT
+          key: hwmetrics.storage.load_max
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.disk_load_pct
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+        - uuid: 873a0e243288437a8aafdf70c5f82fd2
+          name: 'HwCollector: диски с ошибкой SMART'
+          type: DEPENDENT
+          key: hwmetrics.storage.smart_failed
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.smart_failed
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+          triggers:
+            - uuid: 69f0fa6f21a340d9b1e7848cd1ba8b87
+              expression: 'last(/HwCollector Hardware Metrics/hwmetrics.storage.smart_failed)>{$HW.SMART.FAIL.MAX}'
+              name: 'HwCollector: зафиксирована ошибка SMART'
+              opdata: 'Дисков: {ITEM.LASTVALUE1}'
+              priority: DISASTER
+              description: 'Хотя бы один диск сообщает общую ошибку SMART. Немедленно создайте резервную копию данных.'
+              tags:
+                - tag: component
+                  value: storage
+        - uuid: c4ea3480ef434c8ea8615b8b35751e17
+          name: 'HwCollector: количество SSD'
+          type: DEPENDENT
+          key: hwmetrics.storage.ssd_count
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.smart_summary.disks_ssd
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+        - uuid: 53808812801d4755bf229a4f5b3b0630
+          name: 'HwCollector: максимальная температура диска'
+          type: DEPENDENT
+          key: hwmetrics.storage.temperature_max
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.disk_temperature_max_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: storage
+          triggers:
+            - uuid: 6f2ffbcaf94f4b9c9af3487a29806234
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.storage.temperature_max,5m)>{$HW.DISK.TEMP.WARN}'
+              name: 'HwCollector: высокая температура диска'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Температура хотя бы одного диска превышает {$HW.DISK.TEMP.WARN} °C в течение 5 минут.'
+              tags:
+                - tag: component
+                  value: storage
+            - uuid: 11838eafab574c26bfcd669c0873c59a
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.storage.temperature_max,5m)>{$HW.DISK.TEMP.CRIT}'
+              name: 'HwCollector: критическая температура диска'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'Температура хотя бы одного диска превышает {$HW.DISK.TEMP.CRIT} °C в течение 5 минут.'
+              tags:
+                - tag: component
+                  value: storage
+        - uuid: b8526dfa620d4f1ca6691bf095ac9b41
+          name: 'HwCollector: общий статус оборудования'
+          type: DEPENDENT
+          key: hwmetrics.summary.health
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.health_status
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: summary
+          triggers:
+            - uuid: e18b8fa20807475f91d2d9a183738b76
+              expression: 'last(/HwCollector Hardware Metrics/hwmetrics.summary.health)<>"ok"'
+              name: 'HwCollector: состояние оборудования не в норме'
+              opdata: 'Статус: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Итоговый статус оборудования не ok. Проверьте массив issues в исходном JSON.'
+              tags:
+                - tag: component
+                  value: summary
+        - uuid: 80b02fa0c2504deb8daa016179e76eca
+          name: 'HwCollector: всего проблем'
+          type: DEPENDENT
+          key: hwmetrics.summary.issues
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.issues_total
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: summary
+        - uuid: b3063a9f7b7c48ad89adf53d4d8576c7
+          name: 'HwCollector: критических проблем'
+          type: DEPENDENT
+          key: hwmetrics.summary.issues_critical
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.issues_critical
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: summary
+          triggers:
+            - uuid: d35f8a5bff1540bfa9204ad9975c1a93
+              expression: 'last(/HwCollector Hardware Metrics/hwmetrics.summary.issues_critical)>0'
+              name: 'HwCollector: обнаружены критические проблемы оборудования'
+              opdata: 'Критических проблем: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Коллектор сообщил об одной или нескольких критических проблемах оборудования. Проверьте массив issues в исходном JSON.'
+              tags:
+                - tag: component
+                  value: summary
+        - uuid: 6a1226e981d44d7b94fc703c92ede771
+          name: 'HwCollector: предупреждений'
+          type: DEPENDENT
+          key: hwmetrics.summary.issues_warning
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.summary.issues_warning
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: summary
+        - uuid: aeda62b3fd834824b8a0a730027bee85
+          name: 'HwCollector: модель компьютера'
+          type: DEPENDENT
+          key: hwmetrics.system.model
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.model
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: system
+        - uuid: 61a433353fad4149905063edaa45aea9
+          name: 'HwCollector: имя ОС'
+          type: DEPENDENT
+          key: hwmetrics.system.os
+          history: 1d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.os_name
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: system
+        - uuid: d79fc6940e8e492fa44b76a6b6046bec
+          name: 'HwCollector: версия ОС'
+          type: DEPENDENT
+          key: hwmetrics.system.os_version
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.os_version
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: system
+        - uuid: c4cade381c07487d976b79070faf6845
+          name: 'HwCollector: серийный номер системы'
+          type: DEPENDENT
+          key: hwmetrics.system.serial
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.serial_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: system
+        - uuid: 2f5f94e540044462a59b6cdadd918767
+          name: 'HwCollector: аптайм'
+          type: DEPENDENT
+          key: hwmetrics.system.uptime
+          history: 7d
+          trends: 7d
+          units: uptime
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.uptime_seconds
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: system
+        - uuid: 731e2b81a6644ecd99eb701a4a469169
+          name: 'HwCollector: UUID системы'
+          type: DEPENDENT
+          key: hwmetrics.system.uuid
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.uuid
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: system
+        - uuid: 39e1bb81cdc44740a39ebdbb085137bc
+          name: 'HwCollector: температура чипсета'
+          type: DEPENDENT
+          key: hwmetrics.temperature.chipset
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.temperatures.chipset_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+          triggers:
+            - uuid: 19420757d2b64ebe8708f649fcde1766
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.temperature.chipset,5m)>{$HW.CHIPSET.TEMP.MAX}'
+              name: 'HwCollector: высокая температура чипсета'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Температура чипсета (PCH) превышает {$HW.CHIPSET.TEMP.MAX} °C в течение 5 минут.'
+              tags:
+                - tag: component
+                  value: motherboard
+        - uuid: 82d8b442260442fba8454d1b4cdbab8e
+          name: 'HwCollector: температура сокета CPU'
+          type: DEPENDENT
+          key: hwmetrics.temperature.cpu_socket
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.temperatures.cpu_socket_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: cpu
+        - uuid: c365f2855fc54e78b1e324debbb79223
+          name: 'HwCollector: температура материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.temperature.motherboard
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.temperatures.motherboard_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+        - uuid: 2b80ba28bf224deaafd0d1d6fb30bd41
+          name: 'HwCollector: температура VRM'
+          type: DEPENDENT
+          key: hwmetrics.temperature.vrm
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.temperatures.vrm_c
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: motherboard
+          triggers:
+            - uuid: 6e2f13a20b6544419965ed2f5d464b3a
+              expression: 'min(/HwCollector Hardware Metrics/hwmetrics.temperature.vrm,5m)>{$HW.VRM.TEMP.MAX}'
+              name: 'HwCollector: высокая температура VRM'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Температура VRM MOS превышает {$HW.VRM.TEMP.MAX} °C в течение 5 минут.'
+              tags:
+                - tag: component
+                  value: motherboard
+        - uuid: cce8dabbec234b6c8423486d8f982e04
+          name: 'HwCollector: линия +3.3 В'
+          type: DEPENDENT
+          key: hwmetrics.voltage.3v3
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.voltages.rail_3v3_v
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: voltage
+        - uuid: 6117ee7778e247d0920aa865f8577541
+          name: 'HwCollector: линия +5 В'
+          type: DEPENDENT
+          key: hwmetrics.voltage.5v
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.voltages.rail_5v_v
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: voltage
+        - uuid: c7c4da2286ad49e08dee3ec24b299df8
+          name: 'HwCollector: линия +12 В'
+          type: DEPENDENT
+          key: hwmetrics.voltage.12v
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.voltages.rail_12v_v
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: voltage
+        - uuid: 251ae1d68ccb42d18c5abb6f1ac1be03
+          name: 'HwCollector: напряжение батарейки CMOS'
+          type: DEPENDENT
+          key: hwmetrics.voltage.cmos
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.voltages.cmos_battery_v
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: voltage
+          triggers:
+            - uuid: 75036464948447af81c47633b815e997
+              expression: 'last(/HwCollector Hardware Metrics/hwmetrics.voltage.cmos)<{$HW.CMOS.MIN}'
+              name: 'HwCollector: низкое напряжение батарейки CMOS'
+              opdata: 'Текущее: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Напряжение батарейки CMOS ниже {$HW.CMOS.MIN} В. Замените батарейку CR2032, чтобы не потерять настройки BIOS.'
+              tags:
+                - tag: component
+                  value: voltage
+        - uuid: 785f8daf55124babb61c5b3eb46e73d9
+          name: 'HwCollector: напряжение DIMM'
+          type: DEPENDENT
+          key: hwmetrics.voltage.dimm
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.voltages.dimm_v
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: voltage
+        - uuid: d4c66d17cd094b8ea2580ca1d6823c25
+          name: 'HwCollector: напряжение ядра CPU (сенсор платы)'
+          type: DEPENDENT
+          key: hwmetrics.voltage.vcore
+          history: 7d
+          value_type: FLOAT
+          trends: 7d
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.voltages.cpu_core_v
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hwmetrics.get
+          tags:
+            - tag: component
+              value: voltage
+      discovery_rules:
+        - uuid: 143056225e5e40dbac2373fb99c14f3a
+          name: 'Обнаружение вентилятора CPU'
+          type: DEPENDENT
+          key: hwmetrics.discovery.cpu_fan
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#FAN_TYPE}'
+                value: cpu
+          description: 'Обнаруживает вентилятор CPU для триггера остановки.'
+          item_prototypes:
+            - uuid: a08c05c612a34ec38ee06f685f22a9e2
+              name: 'Вентилятор CPU [{#FAN_NAME}]: обороты'
+              type: DEPENDENT
+              key: 'hwmetrics.fan.cpu.rpm[{#FAN_ID}]'
+              history: 7d
+              trends: 7d
+              units: rpm
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.cooling.fan_map.{#FAN_ID}.rpm'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: cooling
+                - tag: fan
+                  value: '{#FAN_ID}'
+              trigger_prototypes:
+                - uuid: 13ace6a284fa403eb41ebe2b51046c18
+                  expression: 'min(/HwCollector Hardware Metrics/hwmetrics.fan.cpu.rpm[{#FAN_ID}],5m)<{$HW.FAN.MIN.RPM}'
+                  name: 'Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1} об/мин'
+                  priority: HIGH
+                  description: 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин в течение 5 минут.'
+                  tags:
+                    - tag: component
+                      value: cooling
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#FAN_ID}'
+              path: $.id
+            - lld_macro: '{#FAN_NAME}'
+              path: $.name
+            - lld_macro: '{#FAN_TYPE}'
+              path: $.type
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.fans
+        - uuid: ddb44517a9c545dfbd7cd1b5308d2db8
+          name: 'Обнаружение дисков'
+          type: DEPENDENT
+          key: hwmetrics.discovery.disks
+          description: 'Обнаруживает физические диски (HDD/SSD/NVMe) и их общие метрики SMART.'
+          item_prototypes:
+            - uuid: 9a911b734ab546139bd7906aa669b0fe
+              name: 'Диск [{#DISK_MODEL}]: объём'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.capacity[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: '0'
+              units: GB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.capacity_gb'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: 50cb6a11bc314d1992823d9fc676045d
+              name: 'Диск [{#DISK_MODEL}]: ресурс'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.health[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.health.percent'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 9ea33469e7f6489097ab2e3e678f4cb0
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.health[{#DISK_ID}])<{$HW.DISK.HEALTH.CRIT}'
+                  name: 'Диск [{#DISK_MODEL}]: критический ресурс'
+                  opdata: 'Ресурс: {ITEM.LASTVALUE1}%'
+                  priority: HIGH
+                  description: 'Оценка ресурса диска ниже {$HW.DISK.HEALTH.CRIT}%. Замените диск и проверьте резервные копии.'
+                  tags:
+                    - tag: component
+                      value: storage
+                - uuid: 1e1dc4fe9a324b75bc84229d2c8a4fbe
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.health[{#DISK_ID}])<{$HW.DISK.HEALTH.WARN}'
+                  name: 'Диск [{#DISK_MODEL}]: низкий ресурс'
+                  opdata: 'Ресурс: {ITEM.LASTVALUE1}%'
+                  priority: WARNING
+                  description: 'Оценка ресурса диска ниже {$HW.DISK.HEALTH.WARN}%. Проверьте атрибуты SMART и запланируйте замену.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: e4e95f26ba3c4c37926cf7916e4106ce
+              name: 'Диск [{#DISK_MODEL}]: статус ресурса'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.health_status[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.health.status'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: f55780f0a5e24222b53abdddef4861ac
+              name: 'Диск [{#DISK_MODEL}]: загрузка'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.load[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.load_pct'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: e72f93772338420d835060463c11b25c
+              name: 'Диск [{#DISK_MODEL}]: наработка, ч'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.power_on_hours[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              units: h
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.power_on_hours'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: 8fabf05651ef4be0b0d2b467437b53a0
+              name: 'Диск [{#DISK_MODEL}]: скорость чтения'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.read_bps[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: Bps
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.read_bps'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: 51a79831517f4972b619f46a24634167
+              name: 'Диск [{#DISK_MODEL}]: статус SMART'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.smart_status[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.status'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: fb0728a5a92c499aa7537684ad409706
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.smart_status[{#DISK_ID}])="FAILED"'
+                  name: 'Диск [{#DISK_MODEL}]: ошибка SMART'
+                  priority: DISASTER
+                  description: 'Общий статус SMART — FAILED (отказ). Немедленно создайте резервную копию данных.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: 0a57d7abc52d4c16a91cd840d32f11cd
+              name: 'Диск [{#DISK_MODEL}]: температура'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.temperature[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: °C
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.temperature_c'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 2a983788626d485dbbc72e80ee0f6e5f
+                  expression: 'min(/HwCollector Hardware Metrics/hwmetrics.disk.temperature[{#DISK_ID}],5m)>{$HW.DISK.TEMP.WARN}'
+                  name: 'Диск [{#DISK_MODEL}]: высокая температура'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Температура диска превышает {$HW.DISK.TEMP.WARN} °C в течение 5 минут.'
+                  tags:
+                    - tag: component
+                      value: storage
+                - uuid: 9676ca49f4eb4bf8b4af30cc8fe7faf1
+                  expression: 'min(/HwCollector Hardware Metrics/hwmetrics.disk.temperature[{#DISK_ID}],5m)>{$HW.DISK.TEMP.CRIT}'
+                  name: 'Диск [{#DISK_MODEL}]: критическая температура'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: AVERAGE
+                  description: 'Температура диска превышает {$HW.DISK.TEMP.CRIT} °C в течение 5 минут.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: eb820a534c1642fc80041c2948631ddc
+              name: 'Диск [{#DISK_MODEL}]: занято места'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.used_pct[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.used_pct'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 6d743afdc7f94cd2803ad51d23e2d818
+                  expression: 'min(/HwCollector Hardware Metrics/hwmetrics.disk.used_pct[{#DISK_ID}],30m)>{$HW.DISK.USED.MAX}'
+                  name: 'Диск [{#DISK_MODEL}]: том почти заполнен'
+                  opdata: 'Занято: {ITEM.LASTVALUE1}%'
+                  priority: WARNING
+                  description: 'Занятое место на диске превышает {$HW.DISK.USED.MAX}% в течение 30 минут.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: 09b47ae1c68c4a44be0be9a9a0225180
+              name: 'Диск [{#DISK_MODEL}]: скорость записи'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.write_bps[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: Bps
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.write_bps'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#DISK_BUS}'
+              path: $.bus_type
+            - lld_macro: '{#DISK_CAPACITY}'
+              path: $.capacity_gb
+            - lld_macro: '{#DISK_ID}'
+              path: $.id
+            - lld_macro: '{#DISK_INDEX}'
+              path: $.index
+            - lld_macro: '{#DISK_MEDIA}'
+              path: $.media_type
+            - lld_macro: '{#DISK_MODEL}'
+              path: $.model
+            - lld_macro: '{#DISK_SERIAL}'
+              path: $.serial_number
+            - lld_macro: '{#DISK_VOLUME}'
+              path: '$.volumes[0]'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.disks
+        - uuid: 585a62f72b6c4a84890157384cc3cfa2
+          name: 'Обнаружение NVMe-дисков (SMART)'
+          type: DEPENDENT
+          key: hwmetrics.discovery.disks.nvme
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#DISK_BUS}'
+                value: NVMe
+          description: 'Обнаруживает NVMe-диски для метрик износа, резерва и ошибок носителя.'
+          item_prototypes:
+            - uuid: 304c736fc09846adb7d1db2bd8b667a8
+              name: 'Диск [{#DISK_MODEL}]: NVMe доступный резерв'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.available_spare[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.available_spare'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 3e8038103e8f48d5bc6de2016d245123
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.available_spare[{#DISK_ID}])<{$HW.NVME.SPARE.MIN}'
+                  name: 'Диск [{#DISK_MODEL}]: низкий доступный резерв NVMe'
+                  opdata: 'Резерв: {ITEM.LASTVALUE1}%'
+                  priority: AVERAGE
+                  description: 'Доступный резерв NVMe опустился ниже {$HW.NVME.SPARE.MIN}%.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: 13c6beae7394408bb525aefd2675a6ca
+              name: 'Диск [{#DISK_MODEL}]: NVMe критическое предупреждение'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.critical_warning[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.critical_warning'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 239c44d330544ddab8e5b478b10bbc24
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.critical_warning[{#DISK_ID}])>0'
+                  name: 'Диск [{#DISK_MODEL}]: NVMe критическое предупреждение'
+                  opdata: 'Биты предупреждений: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Контроллер NVMe сообщает о критическом предупреждении.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: 5c89e804b8154a1c9ff25f0725116df7
+              name: 'Диск [{#DISK_MODEL}]: NVMe прочитано данных'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.data_read[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: GB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.data_read_gb'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: a637f8c09b994dd99715e675aac7466d
+              name: 'Диск [{#DISK_MODEL}]: NVMe записано данных'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.data_written[{#DISK_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: GB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.data_written_gb'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: 94755e5360a44dc2a9bc60b02d32847f
+              name: 'Диск [{#DISK_MODEL}]: NVMe ошибки носителя'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.media_errors[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.media_errors'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 833a3cbcd86e4019bf1272a8962f8acf
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.media_errors[{#DISK_ID}])>0'
+                  name: 'Диск [{#DISK_MODEL}]: обнаружены ошибки носителя NVMe'
+                  opdata: 'Ошибок: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Контроллер NVMe сообщил об ошибках носителя.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: 35783988e9804bb5b510a5481346f263
+              name: 'Диск [{#DISK_MODEL}]: NVMe износ'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.percentage_used[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.percentage_used'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: f032cbc53d3242ba8450b88fd3d30274
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.percentage_used[{#DISK_ID}])>{$HW.NVME.WEAR.MAX}'
+                  name: 'Диск [{#DISK_MODEL}]: высокий износ NVMe'
+                  opdata: 'Занято: {ITEM.LASTVALUE1}%'
+                  priority: WARNING
+                  description: 'Износ NVMe (процент износа) превысил {$HW.NVME.WEAR.MAX}%. Запланируйте замену диска.'
+                  tags:
+                    - tag: component
+                      value: storage
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#DISK_BUS}'
+              path: $.bus_type
+            - lld_macro: '{#DISK_CAPACITY}'
+              path: $.capacity_gb
+            - lld_macro: '{#DISK_ID}'
+              path: $.id
+            - lld_macro: '{#DISK_INDEX}'
+              path: $.index
+            - lld_macro: '{#DISK_MEDIA}'
+              path: $.media_type
+            - lld_macro: '{#DISK_MODEL}'
+              path: $.model
+            - lld_macro: '{#DISK_SERIAL}'
+              path: $.serial_number
+            - lld_macro: '{#DISK_VOLUME}'
+              path: '$.volumes[0]'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.disks
+        - uuid: 5e4de1ece23c45c18b4f700b9202f5ed
+          name: 'Обнаружение SATA-дисков (SMART)'
+          type: DEPENDENT
+          key: hwmetrics.discovery.disks.sata
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#DISK_BUS}'
+                value: SATA
+          description: 'Обнаруживает SATA-диски для счётчиков ATA SMART (переназначенные, нестабильные, некорректируемые, CRC).'
+          item_prototypes:
+            - uuid: 144a17e1856a494c9f9a0845a7ce396e
+              name: 'Диск [{#DISK_MODEL}]: ошибки CRC'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.crc_errors[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.crc_errors'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 8da1d336fdea4ee5939b674d63ef161b
+                  expression: 'change(/HwCollector Hardware Metrics/hwmetrics.disk.crc_errors[{#DISK_ID}])>0'
+                  name: 'Диск [{#DISK_MODEL}]: рост ошибок UDMA CRC'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Зарегистрированы новые ошибки UDMA CRC. Проверьте SATA-кабель и питание.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: afacc7080aae447888929166de76deab
+              name: 'Диск [{#DISK_MODEL}]: нестабильные сектора'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.pending[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.pending_sectors'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 914af53f640c4d9bad30d42cdb400cb6
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.pending[{#DISK_ID}])>0'
+                  name: 'Диск [{#DISK_MODEL}]: обнаружены нестабильные сектора'
+                  opdata: 'Ожидающих: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'На диске есть нестабильные сектора, ожидающие переназначения. Создайте резервную копию.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: cdd3a7ea667f4ea68b1b7a7646590a48
+              name: 'Диск [{#DISK_MODEL}]: переназначенные сектора'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.reallocated[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.reallocated_sectors'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: f3642a1767064a2688f49f14d24f0d79
+                  expression: 'change(/HwCollector Hardware Metrics/hwmetrics.disk.reallocated[{#DISK_ID}])>0'
+                  name: 'Диск [{#DISK_MODEL}]: рост переназначенных секторов'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Число переназначенных секторов увеличилось. Создайте резервную копию и проверьте диск.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: f6a7febc77d242b7bcf75ca18d3c6cee
+              name: 'Диск [{#DISK_MODEL}]: сообщённые некорректируемые ошибки'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.reported_uncorrect[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.reported_uncorrect'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 1c52950cd2aa47d0bcbc5ff48066bf99
+                  expression: 'change(/HwCollector Hardware Metrics/hwmetrics.disk.reported_uncorrect[{#DISK_ID}])>0'
+                  name: 'Диск [{#DISK_MODEL}]: рост сообщённых некорректируемых ошибок'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: AVERAGE
+                  description: 'Число сообщённых некорректируемых ошибок увеличилось.'
+                  tags:
+                    - tag: component
+                      value: storage
+            - uuid: f33d2d7ef3bf442483ad72bec2997b93
+              name: 'Диск [{#DISK_MODEL}]: некорректируемые сектора'
+              type: DEPENDENT
+              key: 'hwmetrics.disk.uncorrectable[{#DISK_ID}]'
+              history: 7d
+              trends: 7d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.uncorrectable_sectors'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 6d70997b8b2b4a8386ed214672eeb9f7
+                  expression: 'last(/HwCollector Hardware Metrics/hwmetrics.disk.uncorrectable[{#DISK_ID}])>0'
+                  name: 'Диск [{#DISK_MODEL}]: обнаружены некорректируемые сектора'
+                  opdata: 'Некорректируемых: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Обнаружены некорректируемые сектора. Создайте резервную копию и проверьте диск.'
+                  tags:
+                    - tag: component
+                      value: storage
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#DISK_BUS}'
+              path: $.bus_type
+            - lld_macro: '{#DISK_CAPACITY}'
+              path: $.capacity_gb
+            - lld_macro: '{#DISK_ID}'
+              path: $.id
+            - lld_macro: '{#DISK_INDEX}'
+              path: $.index
+            - lld_macro: '{#DISK_MEDIA}'
+              path: $.media_type
+            - lld_macro: '{#DISK_MODEL}'
+              path: $.model
+            - lld_macro: '{#DISK_SERIAL}'
+              path: $.serial_number
+            - lld_macro: '{#DISK_VOLUME}'
+              path: '$.volumes[0]'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.disks
+        - uuid: 58acf9125cfc43359b0bfc6c7b3434e8
+          name: 'Обнаружение вентиляторов'
+          type: DEPENDENT
+          key: hwmetrics.discovery.fans
+          description: 'Обнаруживает вентиляторы с достоверными оборотами (CPU, помпа, корпус).'
+          item_prototypes:
+            - uuid: ac0278c0e9814996a94051b3e8174394
+              name: 'Вентилятор [{#FAN_NAME}]: управление'
+              type: DEPENDENT
+              key: 'hwmetrics.fan.control[{#FAN_ID}]'
+              history: 7d
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.cooling.fan_map.{#FAN_ID}.control_pct'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: cooling
+                - tag: fan
+                  value: '{#FAN_ID}'
+            - uuid: f411faf0e31f450da24d42c3dd0c98a8
+              name: 'Вентилятор [{#FAN_NAME}]: обороты'
+              type: DEPENDENT
+              key: 'hwmetrics.fan.rpm[{#FAN_ID}]'
+              history: 7d
+              trends: 7d
+              units: rpm
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.cooling.fan_map.{#FAN_ID}.rpm'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: cooling
+                - tag: fan
+                  value: '{#FAN_ID}'
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#FAN_ID}'
+              path: $.id
+            - lld_macro: '{#FAN_NAME}'
+              path: $.name
+            - lld_macro: '{#FAN_TYPE}'
+              path: $.type
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.fans
+        - uuid: 40f709a6213044698376053586d0950d
+          name: 'Обнаружение GPU'
+          type: DEPENDENT
+          key: hwmetrics.discovery.gpus
+          description: 'Обнаруживает GPU и их сенсоры.'
+          item_prototypes:
+            - uuid: 2f8077adc00742ef823454133789f9f3
+              name: 'GPU [{#GPU_NAME}]: версия драйвера'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.driver[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_version'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 142c65567e4647abb0afb0f0693efef9
+              name: 'GPU [{#GPU_NAME}]: скорость вентилятора'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.fan_pct[{#GPU_ID}]'
+              history: 7d
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.fan_speed_pct'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 16123cdb590146e5bcd9f70cbfbae699
+              name: 'GPU [{#GPU_NAME}]: обороты вентилятора'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.fan_rpm[{#GPU_ID}]'
+              history: 7d
+              trends: 7d
+              units: rpm
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.fan_speed_rpm'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: c9b4c7c200ae415886d25c2705bb11bf
+              name: 'GPU [{#GPU_NAME}]: температура горячей точки'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.hotspot[{#GPU_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: °C
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.hotspot_c'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+              trigger_prototypes:
+                - uuid: 20722872b4e54406b87dd3a429cdc769
+                  expression: 'min(/HwCollector Hardware Metrics/hwmetrics.gpu.item.hotspot[{#GPU_ID}],5m)>{$HW.GPU.HOTSPOT.MAX}'
+                  name: 'GPU [{#GPU_NAME}]: критическая температура горячей точки'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Температура горячей точки GPU превышает {$HW.GPU.HOTSPOT.MAX} °C в течение 5 минут.'
+                  tags:
+                    - tag: component
+                      value: gpu
+            - uuid: 82882a5c891b4f13b04d5abef8e0f045
+              name: 'GPU [{#GPU_NAME}]: загрузка'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.load[{#GPU_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.load_pct'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 9564c396a2aa4143a8aa9e3c71d79fdf
+              name: 'GPU [{#GPU_NAME}]: температура памяти'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.memory_temperature[{#GPU_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: °C
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.memory_temp_c'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: dd1ca3cd0ca244248bc76942952e94c5
+              name: 'GPU [{#GPU_NAME}]: артикул'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.pn[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.pn'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: ea981f1e63e24f6d9b9a2e9d80748508
+              name: 'GPU [{#GPU_NAME}]: мощность'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.power[{#GPU_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: W
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.power_w'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: f77b69b98ae14aceb68e1584a87cb581
+              name: 'GPU [{#GPU_NAME}]: серийный номер'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.serial[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.serial_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: e32601037462436699d0f01fbc616274
+              name: 'GPU [{#GPU_NAME}]: температура'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.temperature[{#GPU_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: °C
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.temperature_c'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+              trigger_prototypes:
+                - uuid: 7899b754cb784f278abf42001c556822
+                  expression: 'min(/HwCollector Hardware Metrics/hwmetrics.gpu.item.temperature[{#GPU_ID}],5m)>{$HW.GPU.TEMP.MAX}'
+                  name: 'GPU [{#GPU_NAME}]: высокая температура'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Температура ядра GPU превышает {$HW.GPU.TEMP.MAX} °C в течение 5 минут.'
+                  tags:
+                    - tag: component
+                      value: gpu
+            - uuid: 3ce8a47a9b4a44ff8681d984bf8936a4
+              name: 'GPU [{#GPU_NAME}]: версия VBIOS'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.vbios[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vbios_version'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: ede66f58483c419dba2dd34586f8ead0
+              name: 'GPU [{#GPU_NAME}]: объём VRAM'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.vram_total[{#GPU_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: '0'
+              units: MB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vram_total_mb'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: e9530db436f34d8fb7bb1a3d28ea07dc
+              name: 'GPU [{#GPU_NAME}]: тип VRAM'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.vram_type[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vram_type'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 8e9f1eed79004264a248d411456ccc5b
+              name: 'GPU [{#GPU_NAME}]: использование VRAM'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.vram_used_pct[{#GPU_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vram_used_pct'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+              trigger_prototypes:
+                - uuid: c0fed4e4c6e244509b18577104d5e541
+                  expression: 'avg(/HwCollector Hardware Metrics/hwmetrics.gpu.item.vram_used_pct[{#GPU_ID}],5m)>{$HW.GPU.VRAM.MAX}'
+                  name: 'GPU [{#GPU_NAME}]: высокое использование VRAM'
+                  opdata: 'Занято: {ITEM.LASTVALUE1}%'
+                  priority: WARNING
+                  description: 'Использование VRAM превышает {$HW.GPU.VRAM.MAX}% в течение 5 минут.'
+                  tags:
+                    - tag: component
+                      value: gpu
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#GPU_ID}'
+              path: $.id
+            - lld_macro: '{#GPU_NAME}'
+              path: $.name
+            - lld_macro: '{#GPU_PARTNER}'
+              path: $.board_partner
+            - lld_macro: '{#GPU_PN}'
+              path: $.pn
+            - lld_macro: '{#GPU_VENDOR}'
+              path: $.vendor
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.gpus
+        - uuid: 766c5fe1a8304af5847214bd6c97ec59
+          name: 'Обнаружение помпы'
+          type: DEPENDENT
+          key: hwmetrics.discovery.pump
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#FAN_TYPE}'
+                value: pump
+          description: 'Обнаруживает помпы жидкостного охлаждения.'
+          item_prototypes:
+            - uuid: b4de981a1a77468e8688e1677eb53a4d
+              name: 'Помпа [{#FAN_NAME}]: обороты'
+              type: DEPENDENT
+              key: 'hwmetrics.fan.pump.rpm[{#FAN_ID}]'
+              history: 7d
+              trends: 7d
+              units: rpm
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.cooling.fan_map.{#FAN_ID}.rpm'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: cooling
+                - tag: fan
+                  value: '{#FAN_ID}'
+          trigger_prototypes:
+            - uuid: cd9b9df177b5421d857c34088ec92004
+              expression: 'last(/HwCollector Hardware Metrics/hwmetrics.cooling.liquid_present)=1 and min(/HwCollector Hardware Metrics/hwmetrics.fan.pump.rpm[{#FAN_ID}],3m)<{$HW.FAN.MIN.RPM}'
+              name: 'Помпа [{#FAN_NAME}]: помпа не работает'
+              opdata: 'Помпа: {ITEM.LASTVALUE1} об/мин'
+              priority: HIGH
+              description: 'Обнаружена СЖО, но обороты помпы ниже {$HW.FAN.MIN.RPM} об/мин в течение 3 минут.'
+              tags:
+                - tag: component
+                  value: cooling
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#FAN_ID}'
+              path: $.id
+            - lld_macro: '{#FAN_NAME}'
+              path: $.name
+            - lld_macro: '{#FAN_TYPE}'
+              path: $.type
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.fans
+        - uuid: 18d4e041ea184000af904fdf9e081285
+          name: 'Обнаружение модулей RAM'
+          type: DEPENDENT
+          key: hwmetrics.discovery.ram
+          description: 'Обнаруживает установленные модули RAM и данные SPD.'
+          item_prototypes:
+            - uuid: 25bcfe3bcd144f0aba64877ef8e89a7c
+              name: 'RAM [{#RAM_SLOT}]: производитель'
+              type: DEPENDENT
+              key: 'hwmetrics.ram.manufacturer[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.manufacturer'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: 1c64344f53104c2c8533e259700577f8
+              name: 'RAM [{#RAM_SLOT}]: артикул'
+              type: DEPENDENT
+              key: 'hwmetrics.ram.part_number[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.part_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: bf7538f5d3604492a8ac151ba58bf590
+              name: 'RAM [{#RAM_SLOT}]: серийный номер'
+              type: DEPENDENT
+              key: 'hwmetrics.ram.serial[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.serial_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: 9aa59b9729f340f59e925e89e63659f7
+              name: 'RAM [{#RAM_SLOT}]: объём'
+              type: DEPENDENT
+              key: 'hwmetrics.ram.size[{#RAM_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: '0'
+              units: GB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.size_gb'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: df8298feefb44d1e97129a26af2a17de
+              name: 'RAM [{#RAM_SLOT}]: частота'
+              type: DEPENDENT
+              key: 'hwmetrics.ram.speed[{#RAM_ID}]'
+              history: 7d
+              trends: '0'
+              units: MHz
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.configured_speed_mts'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: 9a4092186ce4494082443758db2d7552
+              name: 'RAM [{#RAM_SLOT}]: температура'
+              type: DEPENDENT
+              key: 'hwmetrics.ram.temperature[{#RAM_ID}]'
+              history: 7d
+              value_type: FLOAT
+              trends: 7d
+              units: °C
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.temperature_c'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+              trigger_prototypes:
+                - uuid: a5d1632a3c1a46bd8db30aa87ad0a569
+                  expression: 'min(/HwCollector Hardware Metrics/hwmetrics.ram.temperature[{#RAM_ID}],5m)>{$HW.RAM.TEMP.MAX}'
+                  name: 'RAM [{#RAM_SLOT}]: высокая температура'
+                  opdata: 'Текущее: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Температура DIMM превышает {$HW.RAM.TEMP.MAX} °C в течение 5 минут.'
+                  tags:
+                    - tag: component
+                      value: memory
+            - uuid: 1cf0252db3bd4a69ac59de9b2256b3af
+              name: 'RAM [{#RAM_SLOT}]: тип'
+              type: DEPENDENT
+              key: 'hwmetrics.ram.type[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.type'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.get
+              tags:
+                - tag: component
+                  value: memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+          master_item:
+            key: hwmetrics.get
+          lld_macro_paths:
+            - lld_macro: '{#RAM_ID}'
+              path: $.id
+            - lld_macro: '{#RAM_MANUFACTURER}'
+              path: $.manufacturer
+            - lld_macro: '{#RAM_PART}'
+              path: $.part_number
+            - lld_macro: '{#RAM_SERIAL}'
+              path: $.serial_number
+            - lld_macro: '{#RAM_SLOT}'
+              path: $.slot
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.modules
+      macros:
+        - macro: '{$HW.CHIPSET.TEMP.MAX}'
+          value: '80'
+          description: 'Порог температуры чипсета (PCH), °C.'
+        - macro: '{$HW.CMOS.MIN}'
+          value: '2.8'
+          description: 'Минимальное напряжение батарейки CMOS, В.'
+        - macro: '{$HW.COLLECT.INTERVAL}'
+          value: 1m
+          description: 'Интервал обновления master-item (согласуйте с расписанием задачи и CollectorMaxAgeSec).'
+        - macro: '{$HW.CPU.LOAD.MAX}'
+          value: '90'
+          description: 'Порог средней загрузки CPU, %.'
+        - macro: '{$HW.CPU.TEMP.MAX}'
+          value: '95'
+          description: 'Порог температуры CPU, °C.'
+        - macro: '{$HW.DATA.AGE.MAX}'
+          value: '180'
+          description: 'Максимальный допустимый возраст снимка, секунд (должен превышать интервал сбора; для 5m рекомендуется 960).'
+        - macro: '{$HW.DISK.HEALTH.CRIT}'
+          value: '40'
+          description: 'Критический порог ресурса диска, %.'
+        - macro: '{$HW.DISK.HEALTH.WARN}'
+          value: '70'
+          description: 'Порог предупреждения о ресурсе диска, %.'
+        - macro: '{$HW.DISK.TEMP.CRIT}'
+          value: '65'
+          description: 'Критический порог температуры диска, °C.'
+        - macro: '{$HW.DISK.TEMP.WARN}'
+          value: '55'
+          description: 'Порог предупреждения о температуре диска, °C.'
+        - macro: '{$HW.DISK.USED.MAX}'
+          value: '90'
+          description: 'Порог заполнения тома диска, %.'
+        - macro: '{$HW.FAN.MIN.RPM}'
+          value: '200'
+          description: 'Минимальные ожидаемые обороты вентилятора/помпы, об/мин.'
+        - macro: '{$HW.GPU.HOTSPOT.MAX}'
+          value: '95'
+          description: 'Порог температуры горячей точки GPU, °C.'
+        - macro: '{$HW.GPU.TEMP.MAX}'
+          value: '85'
+          description: 'Порог температуры ядра GPU, °C.'
+        - macro: '{$HW.GPU.VRAM.MAX}'
+          value: '95'
+          description: 'Порог использования VRAM, %.'
+        - macro: '{$HW.NODATA.PERIOD}'
+          value: 5m
+          description: 'Период отсутствия данных для аварийного триггера (для интервала 5m рекомендуется 15m).'
+        - macro: '{$HW.NVME.SPARE.MIN}'
+          value: '10'
+          description: 'Минимальный доступный резерв NVMe, %.'
+        - macro: '{$HW.NVME.WEAR.MAX}'
+          value: '90'
+          description: 'Порог износа NVMe (процент износа), %.'
+        - macro: '{$HW.RAM.TEMP.MAX}'
+          value: '65'
+          description: 'Порог температуры модулей DIMM, °C.'
+        - macro: '{$HW.RAM.USED.MAX}'
+          value: '90'
+          description: 'Порог среднего использования RAM, %.'
+        - macro: '{$HW.SMART.FAIL.MAX}'
+          value: '0'
+          description: 'Допустимое число дисков с ошибкой SMART.'
+        - macro: '{$HW.VRM.TEMP.MAX}'
+          value: '95'
+          description: 'Порог температуры VRM MOS, °C.'
+  triggers:
+    - uuid: 85868941c02046bd98bb24d854d3377a
+      expression: 'last(/HwCollector Hardware Metrics/hwmetrics.cooling.liquid_present)=1 and min(/HwCollector Hardware Metrics/hwmetrics.cooling.pump_rpm,3m)<{$HW.FAN.MIN.RPM}'
+      name: 'HwCollector: помпа СЖО не работает'
+      opdata: 'Помпа: {ITEM.LASTVALUE2} об/мин'
+      priority: HIGH
+      description: 'Обнаружена СЖО, но обороты помпы ниже {$HW.FAN.MIN.RPM} об/мин в течение 3 минут.'
+      tags:
+        - tag: component
+          value: cooling
