@@ -397,10 +397,10 @@ Add-Item (New-DepItem -Name 'HwCollector: предупреждений' -Key 'hw
 $triggers = New-Object System.Collections.ArrayList
 function Add-Trigger { param($Trigger) [void]$triggers.Add($Trigger) }
 
-Add-Trigger (New-Trigger -Name 'HwCollector: нет данных о состоянии оборудования' -Expression ('nodata(/{0}/hwmetrics.collected_at,{{$HW.NODATA.PERIOD}})=1' -f $T) -Priority 'DISASTER' -Component 'collector' `
-    -Description 'Агент Zabbix не возвращает документ hw_state.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.STATE.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.state.get и TCP 10050.')
-Add-Trigger (New-Trigger -Name 'HwCollector: снимок состояния устарел' -Expression ('now()-last(/{0}/hwmetrics.collected_at)>{{$HW.DATA.AGE.MAX}}' -f $T) -Priority 'WARNING' -Component 'collector' `
-    -Description 'Агент отдаёт кэшированный out\hw_state.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд. Проверьте службу HwCollector и logs\hwcollector-service.log.')
+Add-Trigger (New-Trigger -Name 'HwCollector: нет данных о состоянии оборудования' -Expression ('nodata(/{0}/hwmetrics.collected_at,{{$HW.STATE.NODATA.PERIOD}})=1' -f $T) -Priority 'DISASTER' -Component 'collector' `
+    -Description 'Агент Zabbix не возвращает документ hw_state.json в течение {$HW.STATE.NODATA.PERIOD} (интервал {$HW.STATE.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.state.get и TCP 10050.')
+Add-Trigger (New-Trigger -Name 'HwCollector: снимок состояния устарел' -Expression ('now()-last(/{0}/hwmetrics.collected_at)>{{$HW.STATE.DATA.AGE.MAX}}' -f $T) -Priority 'WARNING' -Component 'collector' `
+    -Description 'Агент отдаёт кэшированный out\hw_state.json, но служба HwCollector не обновляла его дольше {$HW.STATE.DATA.AGE.MAX} секунд. Проверьте службу HwCollector и logs\hwcollector-service.log.')
 Add-Trigger (New-Trigger -Name 'HwCollector: служба сбора не работает' -Expression ('last(/{0}/hwmetrics.collected_at)<1' -f $T) -Priority 'DISASTER' -Component 'collector' `
     -Description 'Коллектор не записал ни одного снимка состояния. Проверьте службу HwCollector.')
 
@@ -607,8 +607,8 @@ $pumpRule = New-DiscoveryRule -Name 'Обнаружение помпы' -Key 'hw
 # ---------------------------------------------------------------- state template macros
 $stateMacros = @(
     @{ macro = '{$HW.STATE.INTERVAL}'; value = '15m'; description = 'Интервал опроса hwmetrics.state.get; согласуйте с Service.StateIntervalMinutes в config\hwcollector.json.' },
-    @{ macro = '{$HW.NODATA.PERIOD}'; value = '45m'; description = 'Период отсутствия данных для аварийного триггера (3 интервала по 15m).' },
-    @{ macro = '{$HW.DATA.AGE.MAX}'; value = '1800'; description = 'Максимальный допустимый возраст state-снимка, секунд (30 мин = 2 интервала по 15m).' },
+    @{ macro = '{$HW.STATE.NODATA.PERIOD}'; value = '45m'; description = 'Период отсутствия данных для аварийного триггера (3 интервала по 15m).' },
+    @{ macro = '{$HW.STATE.DATA.AGE.MAX}'; value = '1800'; description = 'Максимальный допустимый возраст state-снимка, секунд (30 мин = 2 интервала по 15m).' },
     @{ macro = '{$HW.CPU.TEMP.MAX}'; value = '95'; description = 'Порог температуры CPU, °C.' },
     @{ macro = '{$HW.CPU.LOAD.MAX}'; value = '90'; description = 'Порог средней загрузки CPU (avg по 3 сборам), %.' },
     @{ macro = '{$HW.RAM.USED.MAX}'; value = '90'; description = 'Порог среднего использования RAM (avg по 3 сборам), %.' },
@@ -740,10 +740,10 @@ $invTriggers = New-Object System.Collections.ArrayList
 function Add-InvTrigger { param($Trigger) [void]$invTriggers.Add($Trigger) }
 $changeNote = 'Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
 
-Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: нет данных инвентаризации' -Expression ('nodata(/{0}/hwmetrics.inv.collected_at,{{$HW.NODATA.PERIOD}})=1' -f $TI) -Priority 'DISASTER' -Component 'inventory' `
-    -Description 'Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.')
-Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: данные инвентаризации устарели' -Expression ('now()-last(/{0}/hwmetrics.inv.collected_at)>{{$HW.DATA.AGE.MAX}}' -f $TI) -Priority 'WARNING' -Component 'inventory' `
-    -Description 'Агент отдаёт кэшированный out\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\hwcollector-service.log.')
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: нет данных инвентаризации' -Expression ('nodata(/{0}/hwmetrics.inv.collected_at,{{$HW.INVENTORY.NODATA.PERIOD}})=1' -f $TI) -Priority 'DISASTER' -Component 'inventory' `
+    -Description 'Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.INVENTORY.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.')
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: данные инвентаризации устарели' -Expression ('now()-last(/{0}/hwmetrics.inv.collected_at)>{{$HW.INVENTORY.DATA.AGE.MAX}}' -f $TI) -Priority 'WARNING' -Component 'inventory' `
+    -Description 'Агент отдаёт кэшированный out\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.INVENTORY.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\hwcollector-service.log.')
 
 Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилась конфигурация оборудования' -Expression ('change(/{0}/hwmetrics.inv.config_hash)<>0' -f $TI) -Priority 'HIGH' -Component 'inventory.hash' `
     -Description ('Изменился общий хеш конфигурации оборудования (config_hash). Обнаружена замена или переустановка комплектующего. ' + $changeNote))
@@ -883,8 +883,8 @@ $invDiskRule = New-DiscoveryRule -Name 'Инвентарь: накопители
 # ---------------------------------------------------------------- inventory template macros
 $inventoryMacros = @(
     @{ macro = '{$HW.INVENTORY.INTERVAL}'; value = '12h'; description = 'Интервал опроса hwmetrics.inventory.get; согласуйте с Service.InventoryIntervalHours в config\hwcollector.json.' },
-    @{ macro = '{$HW.NODATA.PERIOD}'; value = '26h'; description = 'Период отсутствия данных для аварийного триггера (интервал 12h с запасом).' },
-    @{ macro = '{$HW.DATA.AGE.MAX}'; value = '129600'; description = 'Максимальный допустимый возраст inventory-снимка, секунд (36 ч = 3 интервала по 12h).' }
+    @{ macro = '{$HW.INVENTORY.NODATA.PERIOD}'; value = '26h'; description = 'Период отсутствия данных для аварийного триггера (интервал 12h с запасом).' },
+    @{ macro = '{$HW.INVENTORY.DATA.AGE.MAX}'; value = '129600'; description = 'Максимальный допустимый возраст inventory-снимка, секунд (36 ч = 3 интервала по 12h).' }
 )
 
 $inventoryTemplate = [ordered]@{

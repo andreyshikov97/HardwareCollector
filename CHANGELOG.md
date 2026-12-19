@@ -34,7 +34,7 @@
 ### Изменено
 
 - Версия продукта, шаблонов и документации — `1.0.2`.
-- Интервалы сбора вынесены в макросы шаблонов: `{$HW.STATE.INTERVAL}=15m`, `{$HW.INVENTORY.INTERVAL}=12h`; контроль устаревания — `{$HW.NODATA.PERIOD}` (45m / 26h) и `{$HW.DATA.AGE.MAX}` (1800 / 129600 с).
+- Интервалы сбора вынесены в макросы шаблонов: `{$HW.STATE.INTERVAL}=15m`, `{$HW.INVENTORY.INTERVAL}=12h`; контроль устаревания — `{$HW.STATE.NODATA.PERIOD}` (45m) и `{$HW.STATE.DATA.AGE.MAX}` (1800 с), `{$HW.INVENTORY.NODATA.PERIOD}` (26h) и `{$HW.INVENTORY.DATA.AGE.MAX}` (129600 с); имена макросов не пересекаются между шаблонами.
 - Пороговые триггеры State используют `last()` для температур и порогов и `avg(...,#3)` для загрузок CPU/RAM/GPU VRAM и заполнения диска.
 - Накопители обнаружены тремя правилами State (`disks`, `disks.sata`, `disks.nvme`) и одним правилом Inventory; GPU — по одному правилу в каждом шаблоне; RAM — `hwmetrics.discovery.ram` / `hwmetrics.inv.discovery.ram`.
 - YAML-шаблоны в поставке: `zabbix_template_hwcollector_state.yaml` и `zabbix_template_hwcollector_inventory.yaml`.
@@ -57,7 +57,7 @@
 1. Отвязать от хостов и удалить шаблон `HwCollector Hardware Metrics` (ключ `hwmetrics.get` больше не существует).
 2. Импортировать `zabbix_template_hwcollector_state.yaml` и `zabbix_template_hwcollector_inventory.yaml` и привязать **оба** шаблона к хосту.
 3. Переустановить пакет `HwCollector-Setup-1.0.2.exe` (установщик сам удалит legacy-задачу, старый шаблон на диске, каталог `src` и кэш `out\hw_metrics.json`).
-4. Проверить: 306 items `hwmetrics.*` на хосте (120 шаблонных + 186 обнаруженных), 0 unsupported, оба master-ключа отвечают `"schema":2`, `Latest data` заполняется; старые дубли LLD-триггеров удалить (`trigger.delete`), ожидается 69 обнаруженных триггеров (41 State + 28 Inventory).
+4. Проверить: 309 items `hwmetrics.*` на хосте (120 шаблонных + 189 обнаруженных), 0 unsupported, оба master-ключа отвечают `"schema":2`, `Latest data` заполняется; старые дубли LLD-триггеров удалить (`trigger.delete`), ожидается 69 обнаруженных триггеров (41 State + 28 Inventory).
 
 ## [1.0.1] — 2026-12
 

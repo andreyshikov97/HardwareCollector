@@ -217,7 +217,7 @@ foreach ($key in 'hwmetrics.state.get', 'hwmetrics.inventory.get') {
 восстановлением `restart/60000` x3, `schema=2`, `version=1.0.2`,
 `mode=State` у `hw_state.json` и `mode=Inventory` у `hw_inventory.json`,
 `errors=0` (в State также `summary.health_status = ok` и пустой `issues`), а
-`zabbix_agent2.exe -t` для обоих ключей возвращает строку с `"schema":2` и
+`zabbix_agent2.exe -c <zabbix_agent2.conf> -t <ключ>` для обоих ключей возвращает строку с `"schema":2` и
 соответствующим `"mode"`. Признак штатной службы в
 `logs\hwcollector-service.log`: строки `Collection finished: mode=State, exit=0,
 duration=..., fresh=True` и `mode=Inventory`. В установленном каталоге не должно
@@ -267,23 +267,26 @@ UI: **Data collection → Templates → Import** — по очереди имп�
 `-StartupDelaySeconds`. В Zabbix интервалы опроса master-items и контроль
 устаревания настраиваются макросами шаблонов:
 
-| Контур | Интервал сбора (по умолчанию) | Макрос интервала опроса | `{$HW.NODATA.PERIOD}` | `{$HW.DATA.AGE.MAX}` |
+| Контур | Интервал сбора (по умолчанию) | Макрос интервала опроса | Макрос `nodata()` | Макрос возраста снимка |
 |---|---|---|---|---|
-| State | 15 мин (`Service.StateIntervalMinutes=15`) | `{$HW.STATE.INTERVAL}=15m` | `45m` | `1800` с (30 мин) |
-| Inventory | 12 ч (`Service.InventoryIntervalHours=12`) | `{$HW.INVENTORY.INTERVAL}=12h` | `26h` | `129600` с (36 ч) |
+| State | 15 мин (`Service.StateIntervalMinutes=15`) | `{$HW.STATE.INTERVAL}=15m` | `{$HW.STATE.NODATA.PERIOD}=45m` | `{$HW.STATE.DATA.AGE.MAX}=1800` с (30 мин) |
+| Inventory | 12 ч (`Service.InventoryIntervalHours=12`) | `{$HW.INVENTORY.INTERVAL}=12h` | `{$HW.INVENTORY.NODATA.PERIOD}=26h` | `{$HW.INVENTORY.DATA.AGE.MAX}=129600` с (36 ч) |
 
 Правила согласования:
 
 - `Service.StateIntervalMinutes` и `{$HW.STATE.INTERVAL}` должны совпадать,
   `Service.InventoryIntervalHours` и `{$HW.INVENTORY.INTERVAL}` — тоже; иначе
   Zabbix лишний раз опрашивает неизменённый кэш.
-- `{$HW.NODATA.PERIOD}` — с запасом больше интервала (45 мин = 3 × 15 мин;
-  26 ч для 12 ч), `{$HW.DATA.AGE.MAX}` — также с запасом (1800 с = 2 × 900 с;
+- `{$HW.STATE.NODATA.PERIOD}` / `{$HW.INVENTORY.NODATA.PERIOD}` — с запасом больше
+  интервала (45 мин = 3 × 15 мин; 26 ч для 12 ч), `{$HW.STATE.DATA.AGE.MAX}` /
+  `{$HW.INVENTORY.DATA.AGE.MAX}` — также с запасом (1800 с = 2 × 900 с;
   129600 с = 3 × 43200 с).
 - При смене интервала передайте новые `-StateIntervalMinutes` и/или
   `-InventoryIntervalHours` при запуске setup exe и обновите
-  `{$HW.STATE.INTERVAL}`/`{$HW.INVENTORY.INTERVAL}`, `{$HW.NODATA.PERIOD}`,
-  `{$HW.DATA.AGE.MAX}` для соответствующего шаблона на хосте или в его копии.
+  `{$HW.STATE.INTERVAL}`/`{$HW.INVENTORY.INTERVAL}` и пару
+  `{$HW.STATE.NODATA.PERIOD}`/`{$HW.STATE.DATA.AGE.MAX}` или
+  `{$HW.INVENTORY.NODATA.PERIOD}`/`{$HW.INVENTORY.DATA.AGE.MAX}` для соответствующего
+  шаблона на хосте или в его копии.
   **Если параметры не переданы, установщик выставит значения по умолчанию: 15 мин /
   12 ч / 3 с.**
 
@@ -308,8 +311,8 @@ UI: **Data collection → Templates → Import** — по очереди имп�
   `hwmetrics.fan.rpm[...]`, `hwmetrics.inv.ram.serial[...]`,
   `hwmetrics.inv.gpu.pn[gpu0]`, `hwmetrics.inv.disk.firmware[disk3]`.
 
-На стенде после привязки обоих шаблонов: 306 items с ключами `hwmetrics.*`
-(120 шаблонных + 186 обнаруженных LLD: 176 в State, 130 в Inventory),
+На стенде после привязки обоих шаблонов: 309 items с ключами `hwmetrics.*`
+(120 шаблонных + 189 обнаруженных LLD: 180 в State, 129 в Inventory),
 0 unsupported, 0 ошибок items; 11 LLD-правил без ошибок; 109 триггеров
 HwCollector (40 обычных + 69 обнаруженных LLD), 0 PROBLEM.
 
@@ -475,11 +478,11 @@ Timeout=30
 | `0x80131515` при загрузке LHM | Кириллица в пути к DLL | Разместить в `C:\ProgramData\HWCollector\lib`; установщик выравнивает `LhmLibraryPath` |
 | `Service 'HwCollector' did not stop` / `could not be removed` | Служба зависла или удаляется | Дождаться завершения `sc.exe delete`/перезагрузки, повторить установку |
 | Служба `Zabbix Agent 2` не найдена | Нестандартное имя службы/каталог | Передать `-AgentServiceName` и `-AgentConfDir` или установить агент стандартно |
-| `zabbix_get` с localhost отклонён | `Server=` не содержит 127.0.0.1 | Проверять через `zabbix_agent2.exe -t hwmetrics.state.get` / `hwmetrics.inventory.get` |
+| `zabbix_get` с localhost отклонён | `Server=` не содержит 127.0.0.1 | Проверять через `zabbix_agent2.exe -c <zabbix_agent2.conf> -t hwmetrics.state.get` / `-t hwmetrics.inventory.get` |
 | `Service started but both JSON files were not refreshed within 180 seconds` | Служба не смогла запустить коллектор или он падает | Проверить `logs\hwcollector-service.log`, `logs\hwcollect.log`, `config\hwcollector.json`, права на `out\`; запустить `hwcollector.exe -Mode State` вручную |
 | Нет данных в Zabbix, агент работает | Шаблоны не привязаны / привязан только один / не тот интерфейс | Привязать **оба** шаблона, проверить IP/порт интерфейса и `Server=` |
 | После пересборки шаблонов нет данных | Потеряна привязка к хосту (новый templateid) | Привязать оба шаблона заново |
-| Сразу после установки/смены интервала сработал «снимок … устарел» | Интервал службы больше `{$HW.DATA.AGE.MAX}` или макрос не обновлён | Согласовать `Service.*` и макросы шаблонов по таблице раздела 3.3 |
+| Сразу после установки/смены интервала сработал «снимок … устарел» | Интервал службы больше `{$HW.STATE.DATA.AGE.MAX}` / `{$HW.INVENTORY.DATA.AGE.MAX}` или макрос не обновлён | Согласовать `Service.*` и макросы шаблонов по таблице раздела 3.3 |
 | После обновления интервал стал 15 мин / 12 ч | setup без параметров перезаписал `Service.*` значениями по умолчанию | Запустить setup с нужными `-StateIntervalMinutes` / `-InventoryIntervalHours` |
 | В `out\` остался `hw_metrics.json` или `zabbix_template_hwcollector.yaml` | Установка 1.0.2 не завершилась | Повторить установку 1.0.2; legacy-файлы удаляются установщиком |
 | `ERROR: ... used by another process` при обновлении | Файл занят процессом вне `TargetRoot` или антивирусом | Установщик делает rename-aside и отложенное удаление; перезапустить setup или перезагрузить ПК, проверить антивирус |

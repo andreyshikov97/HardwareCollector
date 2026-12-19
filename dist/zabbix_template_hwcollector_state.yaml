@@ -184,11 +184,11 @@ zabbix_export:
             - tag: component
               value: collector
           triggers:
-            - uuid: e5cce01cd59c437ea91abb059399c63e
-              expression: 'nodata(/HwCollector Hardware State/hwmetrics.collected_at,{$HW.NODATA.PERIOD})=1'
+            - uuid: 464e74ec94bd48d7a4791b2a0b97812f
+              expression: 'nodata(/HwCollector Hardware State/hwmetrics.collected_at,{$HW.STATE.NODATA.PERIOD})=1'
               name: 'HwCollector: нет данных о состоянии оборудования'
               priority: DISASTER
-              description: 'Агент Zabbix не возвращает документ hw_state.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.STATE.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.state.get и TCP 10050.'
+              description: 'Агент Zabbix не возвращает документ hw_state.json в течение {$HW.STATE.NODATA.PERIOD} (интервал {$HW.STATE.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.state.get и TCP 10050.'
               tags:
                 - tag: component
                   value: collector
@@ -200,11 +200,11 @@ zabbix_export:
               tags:
                 - tag: component
                   value: collector
-            - uuid: db9b851b7525413aa0c0cdf3a863dd4f
-              expression: 'now()-last(/HwCollector Hardware State/hwmetrics.collected_at)>{$HW.DATA.AGE.MAX}'
+            - uuid: 9c489059caed4c40bac6e44bd19aa42a
+              expression: 'now()-last(/HwCollector Hardware State/hwmetrics.collected_at)>{$HW.STATE.DATA.AGE.MAX}'
               name: 'HwCollector: снимок состояния устарел'
               priority: WARNING
-              description: 'Агент отдаёт кэшированный out\hw_state.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд. Проверьте службу HwCollector и logs\hwcollector-service.log.'
+              description: 'Агент отдаёт кэшированный out\hw_state.json, но служба HwCollector не обновляла его дольше {$HW.STATE.DATA.AGE.MAX} секунд. Проверьте службу HwCollector и logs\hwcollector-service.log.'
               tags:
                 - tag: component
                   value: collector
@@ -3140,9 +3140,6 @@ zabbix_export:
         - macro: '{$HW.CPU.TEMP.MAX}'
           value: '95'
           description: 'Порог температуры CPU, °C.'
-        - macro: '{$HW.DATA.AGE.MAX}'
-          value: '1800'
-          description: 'Максимальный допустимый возраст state-снимка, секунд (30 мин = 2 интервала по 15m).'
         - macro: '{$HW.DISK.HEALTH.CRIT}'
           value: '40'
           description: 'Критический порог ресурса диска, %.'
@@ -3170,9 +3167,6 @@ zabbix_export:
         - macro: '{$HW.GPU.VRAM.MAX}'
           value: '95'
           description: 'Порог использования VRAM (avg по 3 сборам), %.'
-        - macro: '{$HW.NODATA.PERIOD}'
-          value: 45m
-          description: 'Период отсутствия данных для аварийного триггера (3 интервала по 15m).'
         - macro: '{$HW.NVME.SPARE.MIN}'
           value: '10'
           description: 'Минимальный доступный резерв NVMe, %.'
@@ -3188,9 +3182,15 @@ zabbix_export:
         - macro: '{$HW.SMART.FAIL.MAX}'
           value: '0'
           description: 'Допустимое число дисков с ошибкой SMART.'
+        - macro: '{$HW.STATE.DATA.AGE.MAX}'
+          value: '1800'
+          description: 'Максимальный допустимый возраст state-снимка, секунд (30 мин = 2 интервала по 15m).'
         - macro: '{$HW.STATE.INTERVAL}'
           value: 15m
           description: 'Интервал опроса hwmetrics.state.get; согласуйте с Service.StateIntervalMinutes в config\hwcollector.json.'
+        - macro: '{$HW.STATE.NODATA.PERIOD}'
+          value: 45m
+          description: 'Период отсутствия данных для аварийного триггера (3 интервала по 15m).'
         - macro: '{$HW.VRM.TEMP.MAX}'
           value: '95'
           description: 'Порог температуры VRM MOS, °C.'

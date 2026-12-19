@@ -225,19 +225,19 @@ zabbix_export:
             - tag: component
               value: inventory.collector
           triggers:
-            - uuid: 582a9885a26f482292dd6fe99959e1f6
-              expression: 'now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)>{$HW.DATA.AGE.MAX}'
+            - uuid: ab56688633b148c59707a8ac5a6f726f
+              expression: 'now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)>{$HW.INVENTORY.DATA.AGE.MAX}'
               name: 'HwCollector Инвентарь: данные инвентаризации устарели'
               priority: WARNING
-              description: 'Агент отдаёт кэшированный out\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\hwcollector-service.log.'
+              description: 'Агент отдаёт кэшированный out\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.INVENTORY.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\hwcollector-service.log.'
               tags:
                 - tag: component
                   value: inventory
-            - uuid: 1646032de2a44c028a015e06c5ed4d69
-              expression: 'nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.NODATA.PERIOD})=1'
+            - uuid: 6297a36f78cb4722b84f266abe0f0de6
+              expression: 'nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.INVENTORY.NODATA.PERIOD})=1'
               name: 'HwCollector Инвентарь: нет данных инвентаризации'
               priority: DISASTER
-              description: 'Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.'
+              description: 'Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.INVENTORY.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.'
               tags:
                 - tag: component
                   value: inventory
@@ -2147,12 +2147,12 @@ zabbix_export:
               parameters:
                 - $.memory.modules
       macros:
-        - macro: '{$HW.DATA.AGE.MAX}'
+        - macro: '{$HW.INVENTORY.DATA.AGE.MAX}'
           value: '129600'
           description: 'Максимальный допустимый возраст inventory-снимка, секунд (36 ч = 3 интервала по 12h).'
         - macro: '{$HW.INVENTORY.INTERVAL}'
           value: 12h
           description: 'Интервал опроса hwmetrics.inventory.get; согласуйте с Service.InventoryIntervalHours в config\hwcollector.json.'
-        - macro: '{$HW.NODATA.PERIOD}'
+        - macro: '{$HW.INVENTORY.NODATA.PERIOD}'
           value: 26h
           description: 'Период отсутствия данных для аварийного триггера (интервал 12h с запасом).'

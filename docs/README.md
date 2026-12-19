@@ -56,8 +56,8 @@
 | Zabbix | 8.0, `192.168.0.166` |
 | Агент | Zabbix Agent 2, пассивные проверки, TCP 10050 |
 
-Результат приёмочного прогона версии 1.0.2: **306 items `hwmetrics.*` на хосте
-(120 шаблонных + 186 обнаруженных LLD), 0 unsupported, 0 ошибок items, 0 PROBLEM**.
+Результат приёмочного прогона версии 1.0.2: **309 items `hwmetrics.*` на хосте
+(120 шаблонных + 189 обнаруженных LLD), 0 unsupported, 0 ошибок items, 0 PROBLEM**.
 Триггеров HwCollector на хосте: 40 общих + 69 обнаруженных LLD = 109 без ошибок
 вычисления после очистки дублей LLD. Размеры документов: `hw_state.json` ~12,8 КБ,
 `hw_inventory.json` ~11,2 КБ. Длительность сбора: State 15–17 с, Inventory 17–18 с;
@@ -97,9 +97,9 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
    agent указывает на этот компьютер.
 3. Для интервалов, отличных от 15 минут / 12 часов, согласовать параметры
    установщика, `config\hwcollector.json` и макросы шаблонов:
-   State — `{$HW.STATE.INTERVAL}`, `{$HW.NODATA.PERIOD}`, `{$HW.DATA.AGE.MAX}`;
-   Inventory — `{$HW.INVENTORY.INTERVAL}`, `{$HW.NODATA.PERIOD}`,
-   `{$HW.DATA.AGE.MAX}`.
+   State — `{$HW.STATE.INTERVAL}`, `{$HW.STATE.NODATA.PERIOD}`, `{$HW.STATE.DATA.AGE.MAX}`;
+   Inventory — `{$HW.INVENTORY.INTERVAL}`, `{$HW.INVENTORY.NODATA.PERIOD}`,
+   `{$HW.INVENTORY.DATA.AGE.MAX}`.
 4. Проверить `Latest data` по master-ключам `hwmetrics.state.get`,
    `hwmetrics.inventory.get` и зависимым items `hwmetrics.*` / `hwmetrics.inv.*`.
 
@@ -141,7 +141,7 @@ Legacy-задача `HWCollector`, старый шаблон в `C:\ProgramData\
   `memory_hash`, `gpu_hash`, `storage_hash`).
 - **Поставка:** скомпилированные `.exe` (`hwcollector.exe`, `hwcollector-service.exe`,
   `install.exe`, `uninstall.exe`) и единый пакет `HwCollector-Setup-1.0.2.exe`.
-- На стенде: 306 items (120 шаблонных + 186 LLD), 109 триггеров (40 общих + 69 LLD),
+- На стенде: 309 items (120 шаблонных + 189 LLD), 109 триггеров (40 общих + 69 LLD),
   0 unsupported, 0 ошибок, 0 PROBLEM.
 
 ### 1.0.1 (17.12.2026)

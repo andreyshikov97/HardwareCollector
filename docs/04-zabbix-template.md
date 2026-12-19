@@ -39,7 +39,7 @@ hwmetrics.cooling.liquid_present : JSONPATH $.cooling.liquid_cooling_present →
 hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
 ```
 
-Ошибки item в 1.0.2: на стенде `RABST02` — 0 unsupported, 0 ошибок (306 items `hwmetrics.*`).
+Ошибки item в 1.0.2: на стенде `RABST02` — 0 unsupported, 0 ошибок (309 items `hwmetrics.*`).
 
 ## 4. Макросы
 
@@ -48,8 +48,8 @@ hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running 
 | Макрос | Значение | Назначение |
 |---|---|---|
 | `{$HW.STATE.INTERVAL}` | `15m` | Интервал опроса `hwmetrics.state.get`; согласовать с `Service.StateIntervalMinutes` |
-| `{$HW.NODATA.PERIOD}` | `45m` | Период отсутствия данных для аварийного триггера (3 × интервал) |
-| `{$HW.DATA.AGE.MAX}` | `1800` | Максимальный допустимый возраст снимка State, с (30 мин = 2 × 900 с) |
+| `{$HW.STATE.NODATA.PERIOD}` | `45m` | Период отсутствия данных для аварийного триггера (3 × интервал) |
+| `{$HW.STATE.DATA.AGE.MAX}` | `1800` | Максимальный допустимый возраст снимка State, с (30 мин = 2 × 900 с) |
 | `{$HW.CPU.TEMP.MAX}` | `95` | Порог температуры CPU, °C |
 | `{$HW.CPU.LOAD.MAX}` | `90` | Порог средней загрузки CPU (`avg` по 3 сборам), % |
 | `{$HW.RAM.USED.MAX}` | `90` | Порог среднего использования RAM, % |
@@ -75,15 +75,15 @@ hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running 
 | Макрос | Значение | Назначение |
 |---|---|---|
 | `{$HW.INVENTORY.INTERVAL}` | `12h` | Интервал опроса `hwmetrics.inventory.get`; согласовать с `Service.InventoryIntervalHours` |
-| `{$HW.NODATA.PERIOD}` | `26h` | Период отсутствия данных инвентаризации (12 ч с запасом) |
-| `{$HW.DATA.AGE.MAX}` | `129600` | Максимальный возраст inventory-снимка, с (36 ч = 3 × 12 ч) |
+| `{$HW.INVENTORY.NODATA.PERIOD}` | `26h` | Период отсутствия данных инвентаризации (12 ч с запасом) |
+| `{$HW.INVENTORY.DATA.AGE.MAX}` | `129600` | Максимальный возраст inventory-снимка, с (36 ч = 3 × 12 ч) |
 
 ## 5. Триггеры State (20 обычных)
 
 | № | Имя | Выражение |
 |---|---|---|
-| 1 | HwCollector: нет данных о состоянии оборудования | `nodata(/HwCollector Hardware State/hwmetrics.collected_at,{$HW.NODATA.PERIOD})=1` |
-| 2 | HwCollector: снимок состояния устарел | `now()-last(/HwCollector Hardware State/hwmetrics.collected_at)>{$HW.DATA.AGE.MAX}` |
+| 1 | HwCollector: нет данных о состоянии оборудования | `nodata(/HwCollector Hardware State/hwmetrics.collected_at,{$HW.STATE.NODATA.PERIOD})=1` |
+| 2 | HwCollector: снимок состояния устарел | `now()-last(/HwCollector Hardware State/hwmetrics.collected_at)>{$HW.STATE.DATA.AGE.MAX}` |
 | 3 | HwCollector: служба сбора не работает | `last(/HwCollector Hardware State/hwmetrics.collected_at)<1` |
 | 4 | HwCollector: высокая загрузка CPU | `avg(/HwCollector Hardware State/hwmetrics.cpu.load,#3)>{$HW.CPU.LOAD.MAX}` |
 | 5 | HwCollector: критическая температура CPU | `last(/HwCollector Hardware State/hwmetrics.cpu.temperature)>{$HW.CPU.TEMP.MAX}` |
@@ -109,8 +109,8 @@ hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running 
 
 | № | Имя | Выражение |
 |---|---|---|
-| 1 | HwCollector Инвентарь: нет данных инвентаризации | `nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.NODATA.PERIOD})=1` |
-| 2 | HwCollector Инвентарь: данные инвентаризации устарели | `now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)>{$HW.DATA.AGE.MAX}` |
+| 1 | HwCollector Инвентарь: нет данных инвентаризации | `nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.INVENTORY.NODATA.PERIOD})=1` |
+| 2 | HwCollector Инвентарь: данные инвентаризации устарели | `now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)>{$HW.INVENTORY.DATA.AGE.MAX}` |
 | 3–4 | изменился S/N системы / изменился UUID системы | `change(...hwmetrics.inv.system.serial)<>0`, `change(...hwmetrics.inv.system.uuid)<>0` |
 | 5–6 | изменился P/N и S/N материнской платы | `change(...hwmetrics.inv.board.part_number)<>0`, `change(...hwmetrics.inv.board.serial)<>0` |
 | 7–9 | изменился P/N CPU, S/N CPU, идентификатор CPU (CPUID) | `change(...hwmetrics.inv.cpu.part_number)<>0`, `...cpu.serial...`, `...cpu.processor_id...` |
@@ -180,7 +180,7 @@ hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running 
 
 ## 11. Контрольные числа приёмки 1.0.2 (хост `RABST02`, id 10834)
 
-- Items с ключами `hwmetrics.*` на хосте: **306** = 120 шаблонных + 186 обнаруженных LLD (State 176, Inventory 130 — с учётом масштабирования под конкретное железо).
+- Items с ключами `hwmetrics.*` на хосте: **309** = 120 шаблонных + 189 обнаруженных LLD (State 180, Inventory 129 — с учётом масштабирования под конкретное железо).
 - Ошибок/unsupported items: **0**; LLD-правил с ошибками: **0**.
 - Триггеры HwCollector на хосте: **40 обычных** (20 State + 20 Inventory) + **69 обнаруженных LLD** (41 State + 28 Inventory) = **109**; PROBLEM: 0.
 - Проверка значений: `hwmetrics.cpu.max_clock` — числовой, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`.

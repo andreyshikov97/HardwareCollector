@@ -267,10 +267,10 @@ counter. Для SATA-диска с недоступными отдельными
   дополнительно имеют `DISCARD_UNCHANGED_HEARTBEAT` (1d в State, 1d в Inventory).
 - **Макросы порогов и интервалов.** Вынесены в `{$HW.*}` на уровне шаблонов и
   переопределяются на хосте без правки шаблона:
-  State — `{$HW.STATE.INTERVAL}=15m`, `{$HW.NODATA.PERIOD}=45m`,
-  `{$HW.DATA.AGE.MAX}=1800`, пороги температур/загрузок/ресурса/CMOS/вентиляторов
+  State — `{$HW.STATE.INTERVAL}=15m`, `{$HW.STATE.NODATA.PERIOD}=45m`,
+  `{$HW.STATE.DATA.AGE.MAX}=1800`, пороги температур/загрузок/ресурса/CMOS/вентиляторов
   (22 макроса); Inventory — `{$HW.INVENTORY.INTERVAL}=12h`,
-  `{$HW.NODATA.PERIOD}=26h`, `{$HW.DATA.AGE.MAX}=129600` (3 макроса).
+  `{$HW.INVENTORY.NODATA.PERIOD}=26h`, `{$HW.INVENTORY.DATA.AGE.MAX}=129600` (3 макроса).
 - **Триггеры замены комплектующих.** Inventory сравнивает `change(...)<>0` по
   хешам (`config_hash`, `hash.*`), счётчикам (`components_total`, `memory_modules`,
   `gpus`, `disks`), серийникам/артикулам/CPUID/UUID, а LLD-прототипы — по P/N,
@@ -289,7 +289,7 @@ counter. Для SATA-диска с недоступными отдельными
 | Период State | 15 мин по умолчанию (`Service.StateIntervalMinutes`, 1..1440) |
 | Период Inventory | 12 ч по умолчанию (`Service.InventoryIntervalHours`, 1..168) |
 | Размер setup exe | ~2,9 МБ (payload встроен) |
-| Состав стенда после установки | 306 items `hwmetrics.*`: 120 шаблонных + 186 LLD |
+| Состав стенда после установки | 309 items `hwmetrics.*`: 120 шаблонных + 189 LLD |
 
 Основное время уходит на LHM (инициализация и опрос сенсоров) и WMI/CIM. Если
 документ приблизится к 64 КБ, в первую очередь отключают `IncludeSmartAttributes`

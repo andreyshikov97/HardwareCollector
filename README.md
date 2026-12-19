@@ -72,11 +72,11 @@
 | Шаблон | Макрос | По умолчанию | Смысл |
 |---|---|---|---|
 | State | `{$HW.STATE.INTERVAL}` | `15m` | опрос `hwmetrics.state.get` |
-| State | `{$HW.NODATA.PERIOD}` | `45m` | период `nodata()` (3 интервала) |
-| State | `{$HW.DATA.AGE.MAX}` | `1800` | допустимый возраст state-снимка, с |
+| State | `{$HW.STATE.NODATA.PERIOD}` | `45m` | период `nodata()` (3 интервала) |
+| State | `{$HW.STATE.DATA.AGE.MAX}` | `1800` | допустимый возраст state-снимка, с |
 | Inventory | `{$HW.INVENTORY.INTERVAL}` | `12h` | опрос `hwmetrics.inventory.get` |
-| Inventory | `{$HW.NODATA.PERIOD}` | `26h` | период `nodata()` (интервал 12h с запасом) |
-| Inventory | `{$HW.DATA.AGE.MAX}` | `129600` | допустимый возраст inventory-снимка, с (36 ч) |
+| Inventory | `{$HW.INVENTORY.NODATA.PERIOD}` | `26h` | период `nodata()` (интервал 12h с запасом) |
+| Inventory | `{$HW.INVENTORY.DATA.AGE.MAX}` | `129600` | допустимый возраст inventory-снимка, с (36 ч) |
 
 При изменении интервалов согласуйте параметры установки, `config\hwcollector.json`
 и макросы обоих шаблонов на хосте. Подробные профили нагрузки, proxies и
@@ -117,7 +117,7 @@
   `memory_hash`, `gpu_hash`, `storage_hash`).
 - **Поставка:** скомпилированные `.exe` (`hwcollector.exe`, `hwcollector-service.exe`,
   `install.exe`, `uninstall.exe`) и единый пакет `HwCollector-Setup-1.0.2.exe`.
-- На стенде: 306 items (120 шаблонных + 186 LLD), 109 триггеров (40 общих + 69 LLD),
+- На стенде: 309 items (120 шаблонных + 189 LLD), 109 триггеров (40 общих + 69 LLD),
   0 unsupported, 0 ошибок, 0 PROBLEM.
 
 ### 1.0.1 (17.12.2026)

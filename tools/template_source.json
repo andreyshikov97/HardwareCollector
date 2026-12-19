@@ -27,12 +27,12 @@
                                                                {
                                                                    "description":  "Период отсутствия данных для аварийного триггера (3 интервала по 15m).",
                                                                    "value":  "45m",
-                                                                   "macro":  "{$HW.NODATA.PERIOD}"
+                                                                   "macro":  "{$HW.STATE.NODATA.PERIOD}"
                                                                },
                                                                {
                                                                    "description":  "Максимальный допустимый возраст state-снимка, секунд (30 мин = 2 интервала по 15m).",
                                                                    "value":  "1800",
-                                                                   "macro":  "{$HW.DATA.AGE.MAX}"
+                                                                   "macro":  "{$HW.STATE.DATA.AGE.MAX}"
                                                                },
                                                                {
                                                                    "description":  "Порог температуры CPU, °C.",
@@ -184,11 +184,11 @@
                                                                   "units":  "unixtime",
                                                                   "triggers":  [
                                                                                    {
-                                                                                       "uuid":  "e5cce01cd59c437ea91abb059399c63e",
-                                                                                       "expression":  "nodata(/HwCollector Hardware State/hwmetrics.collected_at,{$HW.NODATA.PERIOD})=1",
+                                                                                       "uuid":  "464e74ec94bd48d7a4791b2a0b97812f",
+                                                                                       "expression":  "nodata(/HwCollector Hardware State/hwmetrics.collected_at,{$HW.STATE.NODATA.PERIOD})=1",
                                                                                        "name":  "HwCollector: нет данных о состоянии оборудования",
                                                                                        "priority":  "DISASTER",
-                                                                                       "description":  "Агент Zabbix не возвращает документ hw_state.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.STATE.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.state.get и TCP 10050.",
+                                                                                       "description":  "Агент Zabbix не возвращает документ hw_state.json в течение {$HW.STATE.NODATA.PERIOD} (интервал {$HW.STATE.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.state.get и TCP 10050.",
                                                                                        "tags":  [
                                                                                                     {
                                                                                                         "tag":  "component",
@@ -197,11 +197,11 @@
                                                                                                 ]
                                                                                    },
                                                                                    {
-                                                                                       "uuid":  "db9b851b7525413aa0c0cdf3a863dd4f",
-                                                                                       "expression":  "now()-last(/HwCollector Hardware State/hwmetrics.collected_at)\u003e{$HW.DATA.AGE.MAX}",
+                                                                                       "uuid":  "9c489059caed4c40bac6e44bd19aa42a",
+                                                                                       "expression":  "now()-last(/HwCollector Hardware State/hwmetrics.collected_at)\u003e{$HW.STATE.DATA.AGE.MAX}",
                                                                                        "name":  "HwCollector: снимок состояния устарел",
                                                                                        "priority":  "WARNING",
-                                                                                       "description":  "Агент отдаёт кэшированный out\\hw_state.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд. Проверьте службу HwCollector и logs\\hwcollector-service.log.",
+                                                                                       "description":  "Агент отдаёт кэшированный out\\hw_state.json, но служба HwCollector не обновляла его дольше {$HW.STATE.DATA.AGE.MAX} секунд. Проверьте службу HwCollector и logs\\hwcollector-service.log.",
                                                                                        "tags":  [
                                                                                                     {
                                                                                                         "tag":  "component",
@@ -5356,12 +5356,12 @@
                                                                {
                                                                    "description":  "Период отсутствия данных для аварийного триггера (интервал 12h с запасом).",
                                                                    "value":  "26h",
-                                                                   "macro":  "{$HW.NODATA.PERIOD}"
+                                                                   "macro":  "{$HW.INVENTORY.NODATA.PERIOD}"
                                                                },
                                                                {
                                                                    "description":  "Максимальный допустимый возраст inventory-снимка, секунд (36 ч = 3 интервала по 12h).",
                                                                    "value":  "129600",
-                                                                   "macro":  "{$HW.DATA.AGE.MAX}"
+                                                                   "macro":  "{$HW.INVENTORY.DATA.AGE.MAX}"
                                                                }
                                                            ],
                                                 "items":  [
@@ -5418,11 +5418,11 @@
                                                                   "units":  "unixtime",
                                                                   "triggers":  [
                                                                                    {
-                                                                                       "uuid":  "1646032de2a44c028a015e06c5ed4d69",
-                                                                                       "expression":  "nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.NODATA.PERIOD})=1",
+                                                                                       "uuid":  "6297a36f78cb4722b84f266abe0f0de6",
+                                                                                       "expression":  "nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.INVENTORY.NODATA.PERIOD})=1",
                                                                                        "name":  "HwCollector Инвентарь: нет данных инвентаризации",
                                                                                        "priority":  "DISASTER",
-                                                                                       "description":  "Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.",
+                                                                                       "description":  "Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.INVENTORY.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.",
                                                                                        "tags":  [
                                                                                                     {
                                                                                                         "tag":  "component",
@@ -5431,11 +5431,11 @@
                                                                                                 ]
                                                                                    },
                                                                                    {
-                                                                                       "uuid":  "582a9885a26f482292dd6fe99959e1f6",
-                                                                                       "expression":  "now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)\u003e{$HW.DATA.AGE.MAX}",
+                                                                                       "uuid":  "ab56688633b148c59707a8ac5a6f726f",
+                                                                                       "expression":  "now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)\u003e{$HW.INVENTORY.DATA.AGE.MAX}",
                                                                                        "name":  "HwCollector Инвентарь: данные инвентаризации устарели",
                                                                                        "priority":  "WARNING",
-                                                                                       "description":  "Агент отдаёт кэшированный out\\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\\hwcollector-service.log.",
+                                                                                       "description":  "Агент отдаёт кэшированный out\\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.INVENTORY.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\\hwcollector-service.log.",
                                                                                        "tags":  [
                                                                                                     {
                                                                                                         "tag":  "component",
