@@ -119,6 +119,51 @@ Legacy-задача `HWCollector`, старый шаблон в `C:\ProgramData\
 | [05-operations.md](05-operations.md) | Эксплуатация, диагностика, типовые проблемы, API-проверки |
 | [06-roadmap.md](06-roadmap.md) | Масштабирование на тысячи устройств, развёртывание, ограничения и развитие |
 
+## Версии
+
+### 1.0.2 (19.12.2026)
+
+- **Два независимых контура сбора:** состояние — каждые 15 минут
+  (`out\hw_state.json`), инвентаризация — каждые 12 часов
+  (`out\hw_inventory.json`); оба — JSON `schema=2`.
+- **Два шаблона Zabbix 8.0:** `HwCollector Hardware State` (72 item, 20 триггеров,
+  8 LLD-правил, 41 прототип items, 21 прототип триггера, 22 макроса) и
+  `HwCollector Hardware Inventory` (48 item, 20 триггеров, 3 LLD-правила, 36
+  прототипов items, 8 прототипов триггеров, 3 макроса).
+- **Служба Windows `HwCollector`** вместо задачи планировщика: два независимых
+  расписания, автозапуск, перезапуск при сбое; master-items `hwmetrics.state.get`
+  и `hwmetrics.inventory.get` читают только готовый кэш.
+- **Параметры установщика** `-StateIntervalMinutes` и `-InventoryIntervalHours`
+  (вместо `-IntervalMinutes`); макросы `{$HW.STATE.INTERVAL}` / `{$HW.INVENTORY.INTERVAL}`.
+- **Триггеры замены комплектующих** по изменению 8-символьных SHA-256-хешей
+  конфигурации (`config_hash`, `system_hash`, `motherboard_hash`, `cpu_hash`,
+  `memory_hash`, `gpu_hash`, `storage_hash`).
+- **Поставка:** скомпилированные `.exe` (`hwcollector.exe`, `hwcollector-service.exe`,
+  `install.exe`, `uninstall.exe`) и единый пакет `HwCollector-Setup-1.0.2.exe`.
+- На стенде: 306 items (120 шаблонных + 186 LLD), 109 триггеров (40 общих + 69 LLD),
+  0 unsupported, 0 ошибок, 0 PROBLEM.
+
+### 1.0.1 (17.12.2026)
+
+- **Скомпилированные `.exe`** и единый установочный пакет
+  `HwCollector-Setup-1.0.1.exe` (~2,9 МБ); на целевом ПК нет PowerShell-скриптов.
+- **Один JSON-снимок** (`schema=1`, `out\hw_metrics.json`) → master-item
+  `hwmetrics.get` → dependent items и LLD в Zabbix.
+- **Один шаблон Zabbix 8.0** `HwCollector Hardware Metrics`: 71 item, 19 общих
+  триггеров, 8 LLD-правил, 46 прототипов items, 21 прототип триггера, 22 макроса.
+- **Сбор по расписанию задачи планировщика** от `SYSTEM`, настраиваемый интервал
+  `-IntervalMinutes` (1..1440) и `CollectorMaxAgeSec`.
+- Макросы `{$HW.COLLECT.INTERVAL}`, `{$HW.NODATA.PERIOD}`, `{$HW.DATA.AGE.MAX}`.
+- На стенде: 176 items (71 шаблонных + 105 LLD), 69 триггеров (19 общих + 50 LLD),
+  0 unsupported, 0 ошибок, 0 PROBLEM.
+
+### 1.0.0
+
+- Первая версия: универсальный коллектор аппаратных метрик и инвентаризации для
+  Zabbix — температуры, напряжения, загрузка CPU/GPU/RAM/дисков, вентиляторы, СЖО,
+  модели узлов, SMART и остаточный ресурс дисков. Один JSON-снимок, один шаблон
+  Zabbix, сбор по расписанию.
+
 ## Состав проекта
 
 ```
