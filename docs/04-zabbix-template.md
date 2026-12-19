@@ -1,251 +1,187 @@
-# Шаблон Zabbix
+# Шаблоны Zabbix 8.0 (1.0.2)
 
-## Что содержит шаблон
+## 1. Состав поставки
 
-| Параметр | Значение |
-|---|---|
-| Техническое имя | `HwCollector Hardware Metrics` |
-| Группа | `Templates/Hardware` |
-| Версия формата | Zabbix 8.0 |
-| Items | 71 (включая master `hwmetrics.get`) |
-| Триггеры | 19 |
-| LLD-правила | 8 |
-| Прототипы items | 46 |
-| Прототипы триггеров | 21 |
-| Макросы | 22 (пороги и интервалы `{$HW.*}`) |
-| Файл | `deploy\zabbix_template_hwcollector.yaml` (он же в `dist\` и в `C:\ProgramData\HWCollector\`) |
+| Шаблон | UUID | Items (вкл. master) | Триггеры | LLD-правила | Прототипы items | Прототипы триггеров | Макросы |
+|---|---|---|---|---|---|---|---|
+| `HwCollector Hardware State` | `8ed0127e8c234617896211295f0da253` | 72 | 20 | 8 | 41 | 21 | 22 |
+| `HwCollector Hardware Inventory` | `78863074df1e4c0bb5bc3f521b907fd0` | 48 | 20 | 3 | 36 | 8 | 3 |
 
-Все отображаемые наименования items, LLD-правил, триггеров, прототипов, описания,
-opdata и описания макросов — на русском языке. Технические ключи `hwmetrics.*`,
-JSONPath и имена макросов `{$HW.*}` остаются латинскими.
+- Группа шаблонов — `Templates/Hardware`.
+- Файлы: `deploy\zabbix_template_hwcollector_state.yaml`, `deploy\zabbix_template_hwcollector_inventory.yaml` (они же в `dist\` и в `C:\ProgramData\HWCollector\`).
+- Источник объектной модели — `tools\template_source.json` (генерируется `tests\build_template.ps1`).
+- Все отображаемые наименования items, LLD-правил, триггеров, описания и opdata — на русском; технические ключи `hwmetrics.*`, `hwmetrics.inv.*`, JSONPath и имена макросов `{$HW.*}` — латинские.
 
-Шаблон построен на схеме «master + dependent items». Master `hwmetrics.get` один раз
-забирает JSON, а все остальные items извлекают значения через JSONPath. Это
-уменьшает число обращений к агенту, упрощает LLD и позволяет использовать один
-таймаут на всю сборку.
+## 2. Схема master + dependent
 
-## Master-item
-
-| Свойство | Значение |
-|---|---|
-| Имя | `HwCollector: исходный JSON` |
-| Ключ | `hwmetrics.get` |
-| Тип | Zabbix agent (passive) |
-| Тип значения | Text |
-| Интервал | `{$HW.COLLECT.INTERVAL}` (по умолчанию `1m`) |
-| History | 0 |
-| Trends | 0 |
-| UserParameter | `"C:\ProgramData\HWCollector\hwcollector.exe" -Mode GetCached` |
-
-Особенность: при `history=0` у master нет истории, поэтому `item.get.lastclock`
-может быть `0`, а `nodata(hwmetrics.get,...)` неприменим. Для контроля
-работоспособности используется dependent item `hwmetrics.collected_at`
-(«HwCollector: время сбора», history 7d) и триггеры по нему.
-
-## Preprocessing
-
-| Шаг | Где применяется | Назначение |
-|---|---|---|
-| `JSONPATH` | все dependent items | Извлечение значения по пути |
-| `error_handler=DISCARD_VALUE` | большинство items | Пропустить отсутствующий путь |
-| `error_handler=CUSTOM_VALUE`, `params=0` | счётчики SMART, media errors | Считать отсутствующий счётчик нулём |
-| `BOOL_TO_DECIMAL` | `hwmetrics.cooling.liquid_present` | `true/false` → `1/0` |
-| `STR_REPLACE` (`null` → пусто) | все CHAR/TEXT items | Убрать литерал `null` из инвентарных полей |
-| `DISCARD_UNCHANGED_HEARTBEAT` (1d) | инвентарь и статусы | Редкие изменения не теряются |
-
-Числовые счётчики, которые могут отсутствовать у части дисков, дополнительно
-нормализуются в коллекторе до `0`; `CUSTOM_VALUE` остаётся страховкой на случай
-отсутствия самого пути.
-
-## Макросы порогов и интервалов
-
-Все макросы вынесены на уровень шаблона и наследуются хостом. Переопределяйте их в
-**Host → Macros**, не редактируя шаблон.
-
-| Макрос | По умолчанию | Смысл |
-|---|---|---|
-| `{$HW.COLLECT.INTERVAL}` | `1m` | Интервал опроса master-item; согласуйте с расписанием задачи и `CollectorMaxAgeSec` |
-| `{$HW.NODATA.PERIOD}` | `5m` | Период отсутствия данных для аварийного триггера; для интервала 5m рекомендуется `15m` |
-| `{$HW.DATA.AGE.MAX}` | `180` | Максимальный допустимый возраст снимка, с; должен превышать интервал сбора, для 5m рекомендуется `960`, для 15m — `2760` |
-| `{$HW.CPU.TEMP.MAX}` | `95` | CPU package, °C |
-| `{$HW.CPU.LOAD.MAX}` | `90` | Средняя загрузка CPU, % |
-| `{$HW.RAM.USED.MAX}` | `90` | Занято RAM, % |
-| `{$HW.RAM.TEMP.MAX}` | `65` | DIMM, °C |
-| `{$HW.GPU.TEMP.MAX}` | `85` | GPU core, °C |
-| `{$HW.GPU.HOTSPOT.MAX}` | `95` | Горячая точка GPU, °C |
-| `{$HW.GPU.VRAM.MAX}` | `95` | VRAM, % |
-| `{$HW.VRM.TEMP.MAX}` | `95` | VRM MOS, °C |
-| `{$HW.CHIPSET.TEMP.MAX}` | `80` | PCH, °C |
-| `{$HW.DISK.TEMP.WARN}` | `55` | Диск, предупреждение, °C |
-| `{$HW.DISK.TEMP.CRIT}` | `65` | Диск, критично, °C |
-| `{$HW.DISK.HEALTH.WARN}` | `70` | Остаточный ресурс диска, предупреждение, % |
-| `{$HW.DISK.HEALTH.CRIT}` | `40` | Остаточный ресурс диска, критично, % |
-| `{$HW.DISK.USED.MAX}` | `90` | Занято томом, % |
-| `{$HW.NVME.WEAR.MAX}` | `90` | NVMe Percentage Used, % |
-| `{$HW.NVME.SPARE.MIN}` | `10` | NVMe Available Spare, % |
-| `{$HW.CMOS.MIN}` | `2.8` | CMOS, В |
-| `{$HW.FAN.MIN.RPM}` | `200` | Минимальные обороты вентилятора/помпы |
-| `{$HW.SMART.FAIL.MAX}` | `0` | Допустимое число дисков с ошибкой SMART |
-
-## Триггеры
-
-Приоритеты: `WARNING` (2), `AVERAGE` (3), `HIGH` (4), `DISASTER` (5).
-
-| Триггер | Severity | Условие |
-|---|---|---|
-| HwCollector: нет данных об оборудовании | DISASTER | `nodata(...collected_at,{$HW.NODATA.PERIOD})=1` |
-| HwCollector: снимок метрик устарел | WARNING | `now()-last(...collected_at)>{$HW.DATA.AGE.MAX}` |
-| HwCollector: высокая загрузка CPU | WARNING | `avg(...cpu.load,5m)>{$HW.CPU.LOAD.MAX}` |
-| HwCollector: критическая температура CPU | HIGH | `min(...cpu.temperature,5m)>{$HW.CPU.TEMP.MAX}` |
-| HwCollector: высокая загрузка RAM | WARNING | `avg(...memory.used_pct,5m)>{$HW.RAM.USED.MAX}` |
-| HwCollector: высокая температура GPU | WARNING | `min(...gpu.temperature,5m)>{$HW.GPU.TEMP.MAX}` |
-| HwCollector: критическая температура горячей точки GPU | HIGH | `min(...gpu.hotspot,5m)>{$HW.GPU.HOTSPOT.MAX}` |
-| HwCollector: низкий ресурс диска | WARNING | `last(...storage.health_min)<{$HW.DISK.HEALTH.WARN}` |
-| HwCollector: критический ресурс диска | HIGH | `last(...storage.health_min)<{$HW.DISK.HEALTH.CRIT}` |
-| HwCollector: высокая температура диска | WARNING | `min(...storage.temperature_max,5m)>{$HW.DISK.TEMP.WARN}` |
-| HwCollector: критическая температура диска | AVERAGE | `min(...storage.temperature_max,5m)>{$HW.DISK.TEMP.CRIT}` |
-| HwCollector: зафиксирована ошибка SMART | DISASTER | `last(...storage.smart_failed)>{$HW.SMART.FAIL.MAX}` |
-| HwCollector: высокая температура VRM | WARNING | `min(...temperature.vrm,5m)>{$HW.VRM.TEMP.MAX}` |
-| HwCollector: высокая температура чипсета | WARNING | `min(...temperature.chipset,5m)>{$HW.CHIPSET.TEMP.MAX}` |
-| HwCollector: низкое напряжение батарейки CMOS | WARNING | `last(...voltage.cmos)<{$HW.CMOS.MIN}` |
-| HwCollector: вентилятор CPU не вращается | HIGH | `min(...cooling.cpu_fan_rpm,5m)<{$HW.FAN.MIN.RPM}` |
-| HwCollector: помпа СЖО не работает | HIGH | `last(...liquid_present)=1 and min(...pump_rpm,3m)<{$HW.FAN.MIN.RPM}` |
-| HwCollector: состояние оборудования не в норме | WARNING | `last(...summary.health)<>"ok"` |
-| HwCollector: обнаружены критические проблемы оборудования | WARNING | `last(...summary.issues_critical)>0` |
-
-Все условия используют макросы, поэтому значения по умолчанию можно менять на
-уровне хоста. В API Zabbix 8.0 выражение по умолчанию возвращается в свёрнутом
-виде (`{<functionid>}=1`); чтобы увидеть подставленные макросы, используйте
-`trigger.get` с `expandExpression=true`.
-
-## LLD-правила и прототипы триггеров
-
-| Правило | Ключ | Фильтр | Прототипы items | Прототипы триггеров |
-|---|---|---|---|---|
-| Обнаружение дисков | `hwmetrics.discovery.disks` | — | 10 | 6 |
-| Обнаружение SATA-дисков (SMART) | `hwmetrics.discovery.disks.sata` | `{#DISK_BUS} MATCHES_REGEX SATA` | 5 | 5 |
-| Обнаружение NVMe-дисков (SMART) | `hwmetrics.discovery.disks.nvme` | `{#DISK_BUS} MATCHES_REGEX NVMe` | 6 | 4 |
-| Обнаружение GPU | `hwmetrics.discovery.gpus` | — | 14 | 3 |
-| Обнаружение модулей RAM | `hwmetrics.discovery.ram` | — | 7 | 1 |
-| Обнаружение вентиляторов | `hwmetrics.discovery.fans` | — | 2 | 0 |
-| Обнаружение вентилятора CPU | `hwmetrics.discovery.cpu_fan` | `{#FAN_TYPE} MATCHES_REGEX cpu` | 1 | 1 |
-| Обнаружение помпы | `hwmetrics.discovery.pump` | `{#FAN_TYPE} MATCHES_REGEX pump` | 1 | 1 |
-
-Правила используют готовые карты (`storage_map`, `gpu_map`, `modules_map`,
-`fan_map`) и безопасные ID. Это защищает ключи items от пробелов и спецсимволов в
-моделях. LLD-макросы описаны в [03-metrics.md](03-metrics.md).
-
-Прототипы триггеров (все на русском языке):
-
-| Правило | Прототип триггера | Severity |
-|---|---|---|
-| Обнаружение дисков | Диск [{#DISK_MODEL}]: низкий ресурс | WARNING |
-| Обнаружение дисков | Диск [{#DISK_MODEL}]: критический ресурс | HIGH |
-| Обнаружение дисков | Диск [{#DISK_MODEL}]: ошибка SMART | DISASTER |
-| Обнаружение дисков | Диск [{#DISK_MODEL}]: высокая температура | WARNING |
-| Обнаружение дисков | Диск [{#DISK_MODEL}]: критическая температура | AVERAGE |
-| Обнаружение дисков | Диск [{#DISK_MODEL}]: том почти заполнен | WARNING |
-| Обнаружение SATA-дисков (SMART) | Диск [{#DISK_MODEL}]: рост переназначенных секторов | HIGH |
-| Обнаружение SATA-дисков (SMART) | Диск [{#DISK_MODEL}]: обнаружены нестабильные сектора | HIGH |
-| Обнаружение SATA-дисков (SMART) | Диск [{#DISK_MODEL}]: обнаружены некорректируемые сектора | HIGH |
-| Обнаружение SATA-дисков (SMART) | Диск [{#DISK_MODEL}]: рост сообщённых некорректируемых ошибок | AVERAGE |
-| Обнаружение SATA-дисков (SMART) | Диск [{#DISK_MODEL}]: рост ошибок UDMA CRC | WARNING |
-| Обнаружение NVMe-дисков (SMART) | Диск [{#DISK_MODEL}]: высокий износ NVMe | WARNING |
-| Обнаружение NVMe-дисков (SMART) | Диск [{#DISK_MODEL}]: низкий доступный резерв NVMe | AVERAGE |
-| Обнаружение NVMe-дисков (SMART) | Диск [{#DISK_MODEL}]: обнаружены ошибки носителя NVMe | HIGH |
-| Обнаружение NVMe-дисков (SMART) | Диск [{#DISK_MODEL}]: NVMe критическое предупреждение | HIGH |
-| Обнаружение GPU | GPU [{#GPU_NAME}]: высокая температура | WARNING |
-| Обнаружение GPU | GPU [{#GPU_NAME}]: критическая температура горячей точки | HIGH |
-| Обнаружение GPU | GPU [{#GPU_NAME}]: высокое использование VRAM | WARNING |
-| Обнаружение модулей RAM | RAM [{#RAM_SLOT}]: высокая температура | WARNING |
-| Обнаружение вентилятора CPU | Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается | HIGH |
-| Обнаружение помпы | Помпа [{#FAN_NAME}]: помпа не работает | HIGH |
-
-## Профили интервалов
-
-При изменении интервала сбора согласуйте параметр установщика, макросы шаблона и
-срок жизни кэша. Установщик сам выставляет `CollectorMaxAgeSec` и расписание
-задачи; макросы задаются на хосте или в копии шаблона для группы хостов.
-
-| Профиль | Установка | `{$HW.COLLECT.INTERVAL}` | `{$HW.NODATA.PERIOD}` | `{$HW.DATA.AGE.MAX}` | `CollectorMaxAgeSec` |
+| Шаблон | Master-ключ | Имя | Тип значения | Delay | History/Trends |
 |---|---|---|---|---|---|
-| Детальный (по умолчанию) | `-IntervalMinutes 1` | `1m` | `5m` | `180` | 300 с |
-| Стандартный для парка | `-IntervalMinutes 5` | `5m` | `15m` | `960` | 600 с |
-| Экономный | `-IntervalMinutes 15` | `15m` | `45m` | `2760` | 1800 с |
+| State | `hwmetrics.state.get` | HwCollector: состояние оборудования (JSON) | TEXT | `{$HW.STATE.INTERVAL}` | 0 / 0 |
+| Inventory | `hwmetrics.inventory.get` | HwCollector: инвентарь оборудования (JSON) | TEXT | `{$HW.INVENTORY.INTERVAL}` | 0 / 0 |
 
-Важно: если задача собирает снимок раз в 5 минут, а master опрашивается каждую
-минуту, Zabbix будет получать один и тот же кэш 5 раз (нагрузка на агент и сеть
-сохраняется); поэтому `{$HW.COLLECT.INTERVAL}` должен совпадать с интервалом задачи.
-Если макрос `{$HW.DATA.AGE.MAX}` оставить 180 с при интервале 5m, триггер «снимок
-метрик устарел» будет срабатывать постоянно.
+Master-items имеют `history = 0`, поэтому их `lastclock` может оставаться `0` — свежесть контролируется по dependent `hwmetrics.collected_at` и `hwmetrics.inv.collected_at` (триггеры `nodata`/«устарел»). Один запрос к агенту на весь шаблон снижает нагрузку и упрощает таймаут.
 
-## Теги
+## 3. Preprocessing
 
-Items и прототипы помечены тегом `component`:
+Для каждого dependent item цепочка:
 
-`collector`, `system`, `motherboard`, `cpu`, `memory`, `gpu`, `storage`, `cooling`.
+1. `JSONPATH` — извлечение значения; `error_handler: DISCARD_VALUE` (нет пути — нет ошибки, пустое значение);
+2. `STR_REPLACE` — `null` → `0` (числовые) или `null` → `` (CHAR/TEXT);
+3. `DISCARD_UNCHANGED_HEARTBEAT` `1d` — для идентификаторов, моделей и версий (не пишем историю без изменений);
+4. `BOOL_TO_DECIMAL` — для булевых: `hwmetrics.cooling.pump_present`, `hwmetrics.cooling.liquid_present`, `hwmetrics.cooling.case_fans_*` (как числовые), прототип `hwmetrics.fan.running[{#FAN_ID}]`.
 
-Это позволяет строить дашборды и действия по компонентам, не перечисляя ключи.
+Примеры (как в `template_source.json`):
 
-## Обновление и пересборка
-
-Шаблон генерируется скриптом `tests\build_template.ps1`:
-
-1. объектная модель → `tools\template_source.json`;
-2. удаление старого шаблона по имени;
-3. `configuration.import` с `format=json`;
-4. `configuration.export` с `format=yaml` → канонический YAML.
-
-После пересборки:
-
-- templateid меняется;
-- привязка к хосту теряется — привяжите шаблон заново;
-- обнаруженные items пересоздаются при следующем запуске LLD;
-- история новых items начинается заново;
-- нужно пересобрать дистрибутив (`tests\build_exe.ps1`), чтобы обновить YAML в
-  `payload.zip` и setup exe.
-
-Импорт YAML через API на стенде зависает (>45 с), поэтому YAML используется для
-ручного импорта и как переносимая копия, а автоматизация — только JSON.
-
-## Как добавить метрику
-
-1. Добавить поле в JSON-документ (обычно в `Providers.ps1`).
-2. В `tests\build_template.ps1` добавить item с русским именем:
-
-   ```powershell
-   Add-Item (New-DepItem -Name 'HwCollector: моя метрика' `
-       -Key 'hwmetrics.my.metric' -Path '$.my.metric' `
-       -ValueType 'FLOAT' -Units '%' -Component 'system')
-   ```
-
-3. При необходимости добавить триггер через `New-Trigger` (имя и описание — на
-   русском) и макрос в `$macros`.
-4. Пересобрать exe (`tests\build_exe.ps1`), пересобрать шаблон
-   (`tests\build_template.ps1`), импортировать/привязать, проверить Latest data.
-
-## Как изменить порог или интервал
-
-UI: **Data collection → Hosts → <хост> → Macros → Inherited and host macros**,
-переопределить `{$HW.*}`. Пересборка шаблона не требуется. Значения по умолчанию
-описаны в таблице макросов выше. Для тысяч хостов макросы можно массово обновить
-через Zabbix API (`host.update` / `usermacro.update`) или подготовить копии
-шаблона под профили интервалов.
-
-## Проверка шаблона через API
-
-```powershell
-# Все items хоста
-item.get: hostids=10834, output=["key_","state","error","lastclock"]
-
-# Триггеры с ошибками вычисления
-trigger.get: hostids=10834, filter={"state":1}, output=["description","error"]
-
-# Проверка подстановки макросов в выражения
-trigger.get: templateids=10858, output=["description","expression"], expandExpression=true
-
-# Привязка шаблона
-host.get: hostids=10834, selectParentTemplates=["templateid","host"]
+```
+hwmetrics.collected_at        : JSONPATH $.collected_at_unix → STR_REPLACE [null, 0]
+hwmetrics.collector.version   : JSONPATH $.collector.version → STR_REPLACE [null, ""] → HEARTBEAT 1d
+hwmetrics.cooling.liquid_present : JSONPATH $.cooling.liquid_cooling_present → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
+hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
 ```
 
-Подробные команды — в [05-operations.md](05-operations.md).
+Ошибки item в 1.0.2: на стенде `RABST02` — 0 unsupported, 0 ошибок (306 items `hwmetrics.*`).
+
+## 4. Макросы
+
+### State (22)
+
+| Макрос | Значение | Назначение |
+|---|---|---|
+| `{$HW.STATE.INTERVAL}` | `15m` | Интервал опроса `hwmetrics.state.get`; согласовать с `Service.StateIntervalMinutes` |
+| `{$HW.NODATA.PERIOD}` | `45m` | Период отсутствия данных для аварийного триггера (3 × интервал) |
+| `{$HW.DATA.AGE.MAX}` | `1800` | Максимальный допустимый возраст снимка State, с (30 мин = 2 × 900 с) |
+| `{$HW.CPU.TEMP.MAX}` | `95` | Порог температуры CPU, °C |
+| `{$HW.CPU.LOAD.MAX}` | `90` | Порог средней загрузки CPU (`avg` по 3 сборам), % |
+| `{$HW.RAM.USED.MAX}` | `90` | Порог среднего использования RAM, % |
+| `{$HW.RAM.TEMP.MAX}` | `65` | Порог температуры модулей DIMM, °C |
+| `{$HW.GPU.TEMP.MAX}` | `85` | Порог температуры ядра GPU, °C |
+| `{$HW.GPU.HOTSPOT.MAX}` | `95` | Порог температуры горячей точки GPU, °C |
+| `{$HW.GPU.VRAM.MAX}` | `95` | Порог использования VRAM (`avg` × 3), % |
+| `{$HW.VRM.TEMP.MAX}` | `95` | Порог температуры VRM MOS, °C |
+| `{$HW.CHIPSET.TEMP.MAX}` | `80` | Порог температуры чипсета (PCH), °C |
+| `{$HW.DISK.TEMP.WARN}` | `55` | Предупреждение о температуре диска, °C |
+| `{$HW.DISK.TEMP.CRIT}` | `65` | Критическая температура диска, °C |
+| `{$HW.DISK.HEALTH.WARN}` | `70` | Предупреждение о ресурсе диска, % |
+| `{$HW.DISK.HEALTH.CRIT}` | `40` | Критический ресурс диска, % |
+| `{$HW.DISK.USED.MAX}` | `90` | Порог заполнения тома (`avg` × 3), % |
+| `{$HW.NVME.WEAR.MAX}` | `90` | Порог износа NVMe, % |
+| `{$HW.NVME.SPARE.MIN}` | `10` | Минимальный доступный резерв NVMe, % |
+| `{$HW.CMOS.MIN}` | `2.8` | Минимальное напряжение батарейки CMOS, В |
+| `{$HW.FAN.MIN.RPM}` | `200` | Минимальные ожидаемые обороты вентилятора/помпы, об/мин |
+| `{$HW.SMART.FAIL.MAX}` | `0` | Допустимое число дисков с ошибкой SMART |
+
+### Inventory (3)
+
+| Макрос | Значение | Назначение |
+|---|---|---|
+| `{$HW.INVENTORY.INTERVAL}` | `12h` | Интервал опроса `hwmetrics.inventory.get`; согласовать с `Service.InventoryIntervalHours` |
+| `{$HW.NODATA.PERIOD}` | `26h` | Период отсутствия данных инвентаризации (12 ч с запасом) |
+| `{$HW.DATA.AGE.MAX}` | `129600` | Максимальный возраст inventory-снимка, с (36 ч = 3 × 12 ч) |
+
+## 5. Триггеры State (20 обычных)
+
+| № | Имя | Выражение |
+|---|---|---|
+| 1 | HwCollector: нет данных о состоянии оборудования | `nodata(/HwCollector Hardware State/hwmetrics.collected_at,{$HW.NODATA.PERIOD})=1` |
+| 2 | HwCollector: снимок состояния устарел | `now()-last(/HwCollector Hardware State/hwmetrics.collected_at)>{$HW.DATA.AGE.MAX}` |
+| 3 | HwCollector: служба сбора не работает | `last(/HwCollector Hardware State/hwmetrics.collected_at)<1` |
+| 4 | HwCollector: высокая загрузка CPU | `avg(/HwCollector Hardware State/hwmetrics.cpu.load,#3)>{$HW.CPU.LOAD.MAX}` |
+| 5 | HwCollector: критическая температура CPU | `last(/HwCollector Hardware State/hwmetrics.cpu.temperature)>{$HW.CPU.TEMP.MAX}` |
+| 6 | HwCollector: высокая загрузка RAM | `avg(/HwCollector Hardware State/hwmetrics.memory.used_pct,#3)>{$HW.RAM.USED.MAX}` |
+| 7 | HwCollector: высокая температура GPU | `last(/HwCollector Hardware State/hwmetrics.gpu.temperature)>{$HW.GPU.TEMP.MAX}` |
+| 8 | HwCollector: критическая температура горячей точки GPU | `last(/HwCollector Hardware State/hwmetrics.gpu.hotspot)>{$HW.GPU.HOTSPOT.MAX}` |
+| 9 | HwCollector: низкий ресурс диска | `last(...hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.WARN}` |
+| 10 | HwCollector: критический ресурс диска | `last(...hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.CRIT}` |
+| 11 | HwCollector: высокая температура диска | `last(...hwmetrics.storage.temperature_max)>{$HW.DISK.TEMP.WARN}` |
+| 12 | HwCollector: критическая температура диска | `last(...hwmetrics.storage.temperature_max)>{$HW.DISK.TEMP.CRIT}` |
+| 13 | HwCollector: зафиксирована ошибка SMART | `last(...hwmetrics.storage.smart_failed)>{$HW.SMART.FAIL.MAX}` |
+| 14 | HwCollector: высокая температура VRM | `last(...hwmetrics.temperature.vrm)>{$HW.VRM.TEMP.MAX}` |
+| 15 | HwCollector: высокая температура чипсета | `last(...hwmetrics.temperature.chipset)>{$HW.CHIPSET.TEMP.MAX}` |
+| 16 | HwCollector: низкое напряжение батарейки CMOS | `last(...hwmetrics.voltage.cmos)<{$HW.CMOS.MIN}` |
+| 17 | HwCollector: вентилятор CPU не вращается | `last(...hwmetrics.cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` |
+| 18 | HwCollector: помпа СЖО не работает | `last(...hwmetrics.cooling.liquid_present)=1 and last(...hwmetrics.cooling.pump_rpm)<{$HW.FAN.MIN.RPM}` |
+| 19 | HwCollector: состояние оборудования не в норме | `last(...hwmetrics.summary.health)<>"ok"` |
+| 20 | HwCollector: обнаружены критические проблемы оборудования | `last(...hwmetrics.summary.issues_critical)>0` |
+
+`...` = `/HwCollector Hardware State/`; в opdata используется `{ITEM.LASTVALUE1}` (или `{ITEM.LASTVALUE2}` для составного выражения). Триггеры 1–3 висят на `hwmetrics.collected_at`, поэтому реально отражают остановку службы, а не потерю отдельного сенсора.
+
+## 6. Триггеры Inventory (20 обычных)
+
+| № | Имя | Выражение |
+|---|---|---|
+| 1 | HwCollector Инвентарь: нет данных инвентаризации | `nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.NODATA.PERIOD})=1` |
+| 2 | HwCollector Инвентарь: данные инвентаризации устарели | `now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)>{$HW.DATA.AGE.MAX}` |
+| 3–4 | изменился S/N системы / изменился UUID системы | `change(...hwmetrics.inv.system.serial)<>0`, `change(...hwmetrics.inv.system.uuid)<>0` |
+| 5–6 | изменился P/N и S/N материнской платы | `change(...hwmetrics.inv.board.part_number)<>0`, `change(...hwmetrics.inv.board.serial)<>0` |
+| 7–9 | изменился P/N CPU, S/N CPU, идентификатор CPU (CPUID) | `change(...hwmetrics.inv.cpu.part_number)<>0`, `...cpu.serial...`, `...cpu.processor_id...` |
+| 10 | изменилась конфигурация оборудования | `change(...hwmetrics.inv.config_hash)<>0` |
+| 11–15 | изменилась система (S/N/UUID), материнская плата, процессор, конфигурация памяти, конфигурация GPU, конфигурация накопителей | `change(...hwmetrics.inv.hash.system)<>0`, `...hash.motherboard...`, `...hash.cpu...`, `...hash.memory...`, `...hash.gpu...`, `...hash.storage...` |
+| 16–20 | изменилось количество комплектующих / модулей памяти / GPU / накопителей | `change(...hwmetrics.inv.components_total)<>0`, `...memory_modules...`, `...gpus...`, `...disks...` |
+
+`...` = `/HwCollector Hardware Inventory/`; в opdata выводится `S/N: {ITEM.LASTVALUE1}`, `P/N: {ITEM.LASTVALUE1}`, `CPUID: ...`, `Комплектующих: ...` и т. п. Всего 20 обычных триггеров (2 на `collected_at` + 18 на `change()`).
+
+## 7. LLD-правила State (8) и прототипы
+
+| Правило (ключ) | Имя | Предобработка LLD | Фильтр | Прототипы items | Прототипы триггеров |
+|---|---|---|---|---|---|
+| `hwmetrics.discovery.disks` | Обнаружение дисков | JSONPath `$.storage.disks` | — | 10 | 6 |
+| `hwmetrics.discovery.disks.sata` | Обнаружение SATA-дисков (SMART) | JSONPath `$.storage.disks` | `{#DISK_BUS} MATCHES_REGEX SATA` | 5 | 5 |
+| `hwmetrics.discovery.disks.nvme` | Обнаружение NVMe-дисков (SMART) | JSONPath `$.storage.disks` | `{#DISK_BUS} MATCHES_REGEX NVMe` | 6 | 4 |
+| `hwmetrics.discovery.gpus` | Обнаружение GPU (сенсоры) | JSONPath `$.gpus.gpus` | — | 10 | 3 |
+| `hwmetrics.discovery.ram` | Обнаружение модулей RAM | JSONPath `$.memory.modules` | — | 5 | 1 |
+| `hwmetrics.discovery.fans` | Обнаружение вентиляторов | JSONPath `$.cooling.fans` | — | 3 | 0 |
+| `hwmetrics.discovery.cpu_fan` | Обнаружение вентилятора CPU | JSONPath `$.cooling.fans` | `{#FAN_TYPE} MATCHES_REGEX cpu` | 1 | 1 |
+| `hwmetrics.discovery.pump` | Обнаружение помпы | JSONPath `$.cooling.fans` | `{#FAN_TYPE} MATCHES_REGEX pump` | 1 | 1 |
+
+Макросы LLD для дисков: `{#DISK_ID}`, `{#DISK_INDEX}`, `{#DISK_MODEL}`, `{#DISK_MEDIA}`, `{#DISK_BUS}`, `{#DISK_CAPACITY}`, `{#DISK_VOLUME}`; GPU: `{#GPU_ID}`, `{#GPU_NAME}`, `{#GPU_VENDOR}`, `{#GPU_PARTNER}`; RAM: `{#RAM_ID}`, `{#RAM_SLOT}`, `{#RAM_BANK}`, `{#RAM_TYPE}`, `{#RAM_FORMFACTOR}`, `{#RAM_SIZE}`; вентиляторы: `{#FAN_ID}`, `{#FAN_NAME}`, `{#FAN_TYPE}`. Все фильтры — `evaltype: AND`.
+
+Прототипы items:
+
+- диски (10): `hwmetrics.disk.health`, `.health_status`, `.smart_status`, `.temperature`, `.load`, `.used_pct`, `.read_bps`, `.write_bps`, `.power_on_hours`, `.capacity`; пути `$.storage.storage_map.{#DISK_ID}.*`;
+- SATA (5): `.reallocated`, `.pending`, `.uncorrectable`, `.reported_uncorrect`, `.crc_errors` — все с триггерами (рост `change()>0` / `>0`);
+- NVMe (6): `.percentage_used`, `.available_spare`, `.media_errors`, `.critical_warning`, `.data_written`, `.data_read` — 4 триггера;
+- GPU (10): `hwmetrics.gpu.item.load|temperature|hotspot|memory_temperature|vram_total|vram_used_pct|fan_pct|fan_rpm|power|vram_type[{#GPU_ID}]` — 3 триггера (температура, горячая точка, VRAM);
+- RAM (5): `hwmetrics.ram.size|temperature|speed|type|form_factor[{#RAM_ID}]` — 1 триггер (температура);
+- вентиляторы (3): `hwmetrics.fan.rpm|control|running[{#FAN_ID}]` (`running` — `BOOL_TO_DECIMAL`);
+- CPU-вентилятор (1): `hwmetrics.fan.cpu.rpm[{#FAN_ID}]` — триггер «Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается»;
+- помпа (1): `hwmetrics.fan.pump.rpm[{#FAN_ID}]` — триггер «Помпа [{#FAN_NAME}]: помпа не работает» (`last(liquid_present)=1 and last(pump_rpm)<{$HW.FAN.MIN.RPM}`).
+
+## 8. LLD-правила Inventory (3) и прототипы
+
+| Правило (ключ) | Имя | JSONPath | Прототипы items | Прототипы триггеров |
+|---|---|---|---|---|
+| `hwmetrics.inv.discovery.ram` | Инвентарь: модули RAM (S/N, P/N, артикулы) | `$.memory.modules` | 10 | 2 |
+| `hwmetrics.inv.discovery.gpus` | Инвентарь: GPU (S/N, P/N, UUID, VBIOS) | `$.gpus.gpus` | 14 | 3 |
+| `hwmetrics.inv.discovery.disks` | Инвентарь: накопители (S/N, P/N, прошивки) | `$.storage.disks` | 12 | 3 |
+
+Макросы LLD Inventory: RAM — `{#RAM_ID}`, `{#RAM_SLOT}`, `{#RAM_BANK}`, `{#RAM_TYPE}`, `{#RAM_MANUFACTURER}`, `{#RAM_PART}`, `{#RAM_SERIAL}`, `{#RAM_SIZE}`; GPU — `{#GPU_ID}`, `{#GPU_NAME}`, `{#GPU_VENDOR}`, `{#GPU_PARTNER}`, `{#GPU_PN}`, `{#GPU_SERIAL}`, `{#GPU_UUID}`; диски — `{#DISK_ID}`, `{#DISK_INDEX}`, `{#DISK_MODEL}`, `{#DISK_MEDIA}`, `{#DISK_BUS}`, `{#DISK_CAPACITY}`, `{#DISK_VOLUME}`, `{#DISK_PART}`, `{#DISK_SERIAL}`. Ключи прототипов — `hwmetrics.inv.ram.*`, `hwmetrics.inv.gpu.*`, `hwmetrics.inv.disk.*`.
+
+Все 8 прототипов триггеров — `change(<...>)<>0` по артикулу, серийному номеру, UUID, прошивке (замена комплектующего).
+
+## 9. История и тренды
+
+| Контур | История | Тренды | Примечание |
+|---|---|---|---|
+| Master `hwmetrics.state.get` / `hwmetrics.inventory.get` | 0 | 0 | Свежесть — по dependent `collected_at` |
+| State: числовые метрики (температуры, напряжения, загрузки, объёмы) | 7d | 7d | Есть триггеры порогов |
+| State: строки и идентификаторы (модели, версии, статусы) | 1d | 0 | `DISCARD_UNCHANGED_HEARTBEAT` |
+| State: счётчики-структуры (`cpu.cores`, `threads`, `slots_*`, `gpu.count`, `fans_total`) | 7d | 0 | |
+| Inventory: все items и прототипы | 30d | 0 | Хеши и счётчики — с триггерами `change()` |
+
+## 10. Импорт, обновление и привязка
+
+1. Импорт через UI: **Data collection → Templates → Import** — по очереди оба YAML.
+2. Привязка: **Data collection → Hosts → <хост> → Templates** — добавить **оба** шаблона; у хоста должен быть интерфейс **Zabbix agent** (TCP 10050) на целевой ПК.
+3. Обновление уже привязанных шаблонов на работающем стенде — **in-place импорт** `tools\template_source.json` через API `configuration.import` (`format=json`, `rules.templates.updateExisting=true`) по стабильным UUID, затем экспорт YAML через `configuration.export` и выравнивание файлов в `deploy\`/`dist\`. Импорт YAML через API на стенде зависает (>45 с) — YAML использовать для UI и резервной копии.
+4. **Не запускать** полный `tests\build_template.ps1` на production-стенде: скрипт удаляет шаблоны и создаёт их заново с новыми `templateid`, привязка к хостам теряется, обнаруженные LLD-items пересоздаются. Полный запуск допустим только для генерации `template_source.json` и YAML при контролируемом пересоздании Stand.
+5. После пересборки шаблонов пересобрать дистрибутив (`tests\build_exe.ps1`), чтобы обновить YAML внутри `payload.zip` и setup exe.
+
+Проверка привязки (API): `host.get` с `selectParentTemplates: [templateid, name]` — должны присутствовать оба шаблона. Параметр `selectTemplates` в Zabbix 8.0 не используется.
+
+## 11. Контрольные числа приёмки 1.0.2 (хост `RABST02`, id 10834)
+
+- Items с ключами `hwmetrics.*` на хосте: **306** = 120 шаблонных + 186 обнаруженных LLD (State 176, Inventory 130 — с учётом масштабирования под конкретное железо).
+- Ошибок/unsupported items: **0**; LLD-правил с ошибками: **0**.
+- Триггеры HwCollector на хосте: **40 обычных** (20 State + 20 Inventory) + **69 обнаруженных LLD** (41 State + 28 Inventory) = **109**; PROBLEM: 0.
+- Проверка значений: `hwmetrics.cpu.max_clock` — числовой, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`.
+- Проверочное ускорение: `task.create` с `type: 6` (check now) для master-items `hwmetrics.state.get` и `hwmetrics.inventory.get`.

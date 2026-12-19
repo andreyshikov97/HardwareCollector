@@ -118,6 +118,7 @@ Legacy-задача `HWCollector`, старый шаблон в `C:\ProgramData\
 | [04-zabbix-template.md](04-zabbix-template.md) | Оба шаблона, master/dependent items, preprocessing, макросы, триггеры, LLD, обновление |
 | [05-operations.md](05-operations.md) | Эксплуатация, диагностика, типовые проблемы, API-проверки |
 | [06-roadmap.md](06-roadmap.md) | Масштабирование на тысячи устройств, развёртывание, ограничения и развитие |
+| [CHANGELOG.md](../CHANGELOG.md) | История версий 1.0.2, 1.0.1, 1.0.0 (для GitHub Releases) |
 
 ## Версии
 
