@@ -1,27 +1,43 @@
 #requires -Version 5.1
 <#
-    Installs HwCollector into an ASCII-only directory (default C:\ProgramData\HWCollector),
-    registers the scheduled collection task and the Zabbix Agent 2 user parameter.
+    Installs HwCollector 1.0.2 as a Windows service (no Task Scheduler):
+      * hwcollector-service.exe runs two independent collection schedules:
+          - State     every StateIntervalMinutes (default 15)  -> out\hw_state.json
+          - Inventory every InventoryIntervalHours (default 12) -> out\hw_inventory.json
+      * Zabbix Agent 2 exposes both cached documents through UserParameters
+        hwmetrics.state.get and hwmetrics.inventory.get.
+      * Two Zabbix templates are deployed next to the collector:
+          zabbix_template_hwcollector_state.yaml
+          zabbix_template_hwcollector_inventory.yaml
 
     Run from an elevated PowerShell prompt:
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\install.ps1
 
     Supported parameters:
-      -TargetRoot        Installation directory (default C:\ProgramData\HWCollector)
-      -IntervalMinutes   Scheduled collection interval, 1..1440 (default 1)
-      -SkipAgent         Do not create the user parameter or restart Zabbix Agent 2
-      -SkipTaskStart     Do not start the task immediately after installation
-      -Quiet             Suppress progress messages (for mass deployment)
+      -TargetRoot              Installation directory (ASCII path, default C:\ProgramData\HWCollector)
+      -ServiceName             Windows service name (default HwCollector)
+      -LegacyTaskName          Scheduled task to remove during migration (default HWCollector)
+      -StateIntervalMinutes    State collection interval, 1..1440 (default 15)
+      -InventoryIntervalHours  Inventory collection interval, 1..168 (default 12)
+      -StartupDelaySeconds     Service startup delay, 0..300 (default 3)
+      -AgentServiceName        Zabbix agent service (default Zabbix Agent 2)
+      -AgentConfDir            Zabbix agent include directory
+      -SkipAgent               Do not create user parameters or restart the agent
+      -SkipServiceStart        Register the service but do not start it
+      -Quiet                   Suppress progress messages
 #>
 [CmdletBinding()]
 param(
     [string]$TargetRoot = 'C:\ProgramData\HWCollector',
-    [string]$TaskName = 'HWCollector',
+    [string]$ServiceName = 'HwCollector',
+    [string]$LegacyTaskName = 'HWCollector',
     [string]$AgentServiceName = 'Zabbix Agent 2',
     [string]$AgentConfDir = 'C:\Program Files\Zabbix Agent 2\zabbix_agent2.d',
-    [ValidateRange(1, 1440)][int]$IntervalMinutes = 1,
+    [ValidateRange(1, 1440)][int]$StateIntervalMinutes = 15,
+    [ValidateRange(1, 168)][int]$InventoryIntervalHours = 12,
+    [ValidateRange(0, 300)][int]$StartupDelaySeconds = 3,
     [switch]$SkipAgent,
-    [switch]$SkipTaskStart,
+    [switch]$SkipServiceStart,
     [switch]$Quiet
 )
 
@@ -33,7 +49,6 @@ if ([string]::IsNullOrWhiteSpace($selfPath)) {
 if ([string]::IsNullOrWhiteSpace($selfPath)) { $selfPath = Join-Path (Get-Location).Path 'install.exe' }
 $deployRoot = Split-Path -Parent $selfPath
 $projectRoot = Split-Path -Parent $deployRoot
-$powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
 function Write-Step {
     param([string]$Message)
@@ -105,9 +120,8 @@ function Copy-FileRobust {
         }
     }
 
-    # The destination can be a loaded DLL or a running collector exe. Rename the
-    # locked file aside on the same volume, copy the new file, and schedule the
-    # old copy for deletion on the next reboot if it cannot be removed now.
+    # A running collector can hold the exe or DLL open briefly. Rename the locked
+    # file aside on the same volume, copy the new one and delete the old later.
     if (Test-Path -LiteralPath $Destination -PathType Leaf) {
         $aside = "{0}.old.{1}" -f $Destination, ([guid]::NewGuid().ToString('N').Substring(0, 8))
         Move-Item -LiteralPath $Destination -Destination $aside -Force -ErrorAction Stop
@@ -136,7 +150,7 @@ function Get-TargetCollectorProcesses {
         $cmd = [string]$proc.CommandLine
         $exe = [string]$proc.ExecutablePath
         $match = $false
-        if ($name -ieq 'hwcollector.exe') {
+        if ($name -ieq 'hwcollector.exe' -or $name -ieq 'hwcollector-service.exe') {
             if ($exe -and $exe.ToLowerInvariant().StartsWith($rootLower + '\')) { $match = $true }
             elseif ($cmd -and $cmd.ToLowerInvariant().Contains($rootLower)) { $match = $true }
         } elseif (($name -ieq 'powershell.exe' -or $name -ieq 'pwsh.exe') -and $cmd) {
@@ -147,27 +161,60 @@ function Get-TargetCollectorProcesses {
     return $result
 }
 
-function Stop-TargetCollector {
-    param(
-        [string]$Root,
-        [string]$Task
-    )
-    $task = Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue
-    if ($task) {
-        if ($task.State -eq 'Running') {
-            try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop } catch { }
-            $deadline = (Get-Date).AddSeconds(15)
-            while ((Get-Date) -lt $deadline) {
-                $state = (Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue).State
-                if ($state -ne 'Running') { break }
-                Start-Sleep -Milliseconds 500
-            }
+function Stop-HwService {
+    param([string]$Name)
+    $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+    if (-not $service) { return $false }
+    if ($service.Status -ne 'Stopped') {
+        try { Stop-Service -Name $Name -Force -ErrorAction Stop } catch { }
+        $deadline = (Get-Date).AddSeconds(35)
+        while ((Get-Date) -lt $deadline) {
+            $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+            if (-not $service -or $service.Status -eq 'Stopped') { break }
+            Start-Sleep -Milliseconds 500
+        }
+        $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -ne 'Stopped') {
+            throw "Service '$Name' did not stop (state: $($service.Status))."
         }
     }
+    return $true
+}
 
-    # Also stop collector processes started by the Zabbix agent or manually.
-    # They may hold the LHM DLLs or hwcollector.exe open during an upgrade.
-    $deadline = (Get-Date).AddSeconds(10)
+function Remove-HwService {
+    param([string]$Name)
+    if (-not (Get-Service -Name $Name -ErrorAction SilentlyContinue)) { return $false }
+    [void](Stop-HwService -Name $Name)
+    $deadline = (Get-Date).AddSeconds(30)
+    do {
+        & sc.exe delete $Name 2>$null | Out-Null
+        Start-Sleep -Milliseconds 500
+        $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+    } while ($service -and (Get-Date) -lt $deadline)
+    if ($service) { throw "Service '$Name' could not be removed (marked for deletion?)." }
+    return $true
+}
+
+function Remove-LegacyTask {
+    param([string]$TaskName)
+    $taskObj = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    if (-not $taskObj) { return $false }
+    if ($taskObj.State -eq 'Running') {
+        try { Stop-ScheduledTask -TaskName $TaskName -ErrorAction Stop } catch { }
+        $deadline = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $deadline) {
+            $state = (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue).State
+            if ($state -ne 'Running') { break }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
+    return $true
+}
+
+function Stop-TargetCollectorProcesses {
+    param([string]$Root)
+    $deadline = (Get-Date).AddSeconds(12)
     do {
         $procs = @(Get-TargetCollectorProcesses -Root $Root)
         if ($procs.Count -eq 0) { break }
@@ -178,33 +225,57 @@ function Stop-TargetCollector {
     } while ((Get-Date) -lt $deadline)
 }
 
+function Merge-HwConfiguration {
+    param([string]$DefaultConfigPath, [string]$ExistingConfigPath)
+    $default = Get-Content -LiteralPath $DefaultConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (-not (Test-Path -LiteralPath $ExistingConfigPath -PathType Leaf)) { return $default }
+    try {
+        $existing = Get-Content -LiteralPath $ExistingConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        Write-Warning "Existing configuration is not valid JSON and will be replaced: $ExistingConfigPath"
+        return $default
+    }
+    foreach ($prop in $existing.PSObject.Properties) {
+        $baseProp = $default.PSObject.Properties[$prop.Name]
+        if ($baseProp -and $baseProp.Value -is [PSCustomObject] -and $prop.Value -is [PSCustomObject]) {
+            foreach ($child in $prop.Value.PSObject.Properties) {
+                $childProp = $baseProp.Value.PSObject.Properties[$child.Name]
+                if ($childProp) { $baseProp.Value.($child.Name) = $child.Value }
+                else { $baseProp.Value | Add-Member -NotePropertyName $child.Name -NotePropertyValue $child.Value -Force }
+            }
+        } elseif ($baseProp) {
+            $default.($prop.Name) = $prop.Value
+        } else {
+            $default | Add-Member -NotePropertyName $prop.Name -NotePropertyValue $prop.Value -Force
+        }
+    }
+    return $default
+}
+
 try {
     if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         throw 'Administrator privileges are required. Start PowerShell as Administrator.'
     }
 
-    # Locate the payload: a compiled package (hwcollector.exe next to install.exe),
-    # dist\ after tests\build_exe.ps1, or deploy\bin\.
+    # The service host and collector require an ASCII path: ps2exe wrappers
+    # cannot be launched from some non-ASCII directories.
+    if ($TargetRoot -match '[^\x00-\x7F]') {
+        throw "TargetRoot must contain ASCII characters only: $TargetRoot"
+    }
+
     $payloadRoot = $null
-    $collectorExe = $null
     foreach ($candidateRoot in @($deployRoot, (Join-Path $projectRoot 'dist'), (Join-Path $projectRoot 'deploy\bin'))) {
-        $candidateExe = Join-Path $candidateRoot 'hwcollector.exe'
-        if (Test-Path -LiteralPath $candidateExe) {
+        if ((Test-Path -LiteralPath (Join-Path $candidateRoot 'hwcollector.exe')) -and
+            (Test-Path -LiteralPath (Join-Path $candidateRoot 'hwcollector-service.exe'))) {
             $payloadRoot = $candidateRoot
-            $collectorExe = $candidateExe
             break
         }
     }
-    $collectorScript = $null
-    if (-not $collectorExe) {
-        $candidateScript = Join-Path $projectRoot 'src\HwCollector.ps1'
-        if (Test-Path -LiteralPath $candidateScript) { $collectorScript = $candidateScript }
-    }
-    if (-not $collectorExe -and -not $collectorScript) {
-        throw "HwCollector payload not found near $deployRoot. Build it with tests\build_exe.ps1 or run install.ps1 from the source tree."
+    if (-not $payloadRoot) {
+        throw "HwCollector payload not found near $deployRoot. Build it with tests\build_exe.ps1."
     }
 
-    Write-Step "Installing HwCollector from $(if ($collectorExe) { $payloadRoot } else { $projectRoot }) to $TargetRoot"
+    Write-Step "Installing HwCollector 1.0.2 from $payloadRoot to $TargetRoot"
 
     $directories = @(
         $TargetRoot,
@@ -213,118 +284,112 @@ try {
         (Join-Path $TargetRoot 'out'),
         (Join-Path $TargetRoot 'logs')
     )
-    if ($collectorScript) {
-        $directories += (Join-Path $TargetRoot 'src')
-        $directories += (Join-Path $TargetRoot 'src\lib')
-    }
     foreach ($directory in $directories) {
         if (-not (Test-Path -LiteralPath $directory)) {
             New-Item -ItemType Directory -Force -Path $directory | Out-Null
         }
     }
 
-    # Stop the previous scheduled task and any running collector instances so
-    # files can be upgraded in place.
-    Stop-TargetCollector -Root $TargetRoot -Task $TaskName
+    # Stop the old service/task and any running collector instances before
+    # replacing binaries.
+    $hadService = Remove-HwService -Name $ServiceName
+    if ($hadService) { Write-Step "Previous service '$ServiceName' removed." }
+    if (Remove-LegacyTask -TaskName $LegacyTaskName) {
+        Write-Step "Legacy scheduled task '$LegacyTaskName' removed (Task Scheduler is no longer used)."
+    }
+    [void](Stop-HwService -Name $ServiceName)
+    Stop-TargetCollectorProcesses -Root $TargetRoot
 
-    $configDest = Join-Path $TargetRoot 'config\hwcollector.json'
-
-    if ($collectorExe) {
-        # Compiled payload: one exe, configuration and the LHM runtime.
-        $collectorDest = Join-Path $TargetRoot 'hwcollector.exe'
-        Copy-FileRobust -Source $collectorExe -Destination $collectorDest | Out-Null
-
-        $defaultConfig = Join-Path $payloadRoot 'config\hwcollector.json'
-        if (-not (Test-Path -LiteralPath $defaultConfig -PathType Leaf)) {
-            throw "Configuration template not found: $defaultConfig"
-        }
-        if (-not (Test-Path -LiteralPath $configDest -PathType Leaf)) {
-            Copy-FileRobust -Source $defaultConfig -Destination $configDest | Out-Null
-        }
-
-        $lhmSource = Join-Path $payloadRoot 'lib'
-        if (-not (Test-Path -LiteralPath (Join-Path $lhmSource 'LibreHardwareMonitorLib.dll'))) {
-            throw "LibreHardwareMonitor runtime not found at $lhmSource"
-        }
-        foreach ($dll in @(Get-ChildItem -LiteralPath $lhmSource -Filter '*.dll' -File)) {
-            Copy-FileRobust -Source $dll.FullName -Destination (Join-Path (Join-Path $TargetRoot 'lib') $dll.Name) | Out-Null
-        }
-
-        $templateSource = Join-Path $payloadRoot 'zabbix_template_hwcollector.yaml'
-        if (Test-Path -LiteralPath $templateSource -PathType Leaf) {
-            Copy-FileRobust -Source $templateSource -Destination (Join-Path $TargetRoot 'zabbix_template_hwcollector.yaml') | Out-Null
-        }
-        Write-Step 'Payload deployed (hwcollector.exe, config, LHM runtime, template).'
-    } else {
-        # Fallback for development: scripts and modules.
-        Copy-FileRobust -Source $collectorScript -Destination (Join-Path $TargetRoot 'src\HwCollector.ps1') | Out-Null
-        foreach ($module in @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src\lib') -Filter '*.ps1' -File)) {
-            Copy-FileRobust -Source $module.FullName -Destination (Join-Path (Join-Path $TargetRoot 'src\lib') $module.Name) | Out-Null
-        }
-        $defaultConfig = Join-Path $projectRoot 'config\hwcollector.json'
-        if (-not (Test-Path -LiteralPath $configDest -PathType Leaf)) {
-            Copy-FileRobust -Source $defaultConfig -Destination $configDest | Out-Null
-        }
-        $lhmSource = Join-Path $projectRoot 'tools\lhm-runtime'
-        if (-not (Test-Path -LiteralPath (Join-Path $lhmSource 'LibreHardwareMonitorLib.dll'))) {
-            throw "LibreHardwareMonitor runtime not found at $lhmSource"
-        }
-        foreach ($dll in @(Get-ChildItem -LiteralPath $lhmSource -Filter '*.dll' -File)) {
-            Copy-FileRobust -Source $dll.FullName -Destination (Join-Path (Join-Path $TargetRoot 'lib') $dll.Name) | Out-Null
-        }
-        Write-Step 'Payload deployed (scripts, config, LHM runtime).'
+    # Deploy binaries, runtime libraries and configuration defaults.
+    Copy-FileRobust -Source (Join-Path $payloadRoot 'hwcollector.exe') -Destination (Join-Path $TargetRoot 'hwcollector.exe') | Out-Null
+    Copy-FileRobust -Source (Join-Path $payloadRoot 'hwcollector-service.exe') -Destination (Join-Path $TargetRoot 'hwcollector-service.exe') | Out-Null
+    $lhmSource = Join-Path $payloadRoot 'lib'
+    if (-not (Test-Path -LiteralPath (Join-Path $lhmSource 'LibreHardwareMonitorLib.dll'))) {
+        throw "LibreHardwareMonitor runtime not found at $lhmSource"
+    }
+    foreach ($dll in @(Get-ChildItem -LiteralPath $lhmSource -Filter '*.dll' -File)) {
+        Copy-FileRobust -Source $dll.FullName -Destination (Join-Path (Join-Path $TargetRoot 'lib') $dll.Name) | Out-Null
     }
 
-    # Always align runtime paths and cache lifetime with the selected interval.
-    $cfg = Get-Content -LiteralPath $configDest -Raw -Encoding UTF8 | ConvertFrom-Json
+    # Configuration: start from the packaged defaults, preserve existing user
+    # values on upgrade, and align service schedule and paths.
+    $configDest = Join-Path $TargetRoot 'config\hwcollector.json'
+    $cfg = Merge-HwConfiguration -DefaultConfigPath (Join-Path $payloadRoot 'config\hwcollector.json') -ExistingConfigPath $configDest
     $cfg.LhmLibraryPath = Join-Path $TargetRoot 'lib\LibreHardwareMonitorLib.dll'
-    $cfg.CollectorMaxAgeSec = [int][Math]::Max(300, ($IntervalMinutes * 120))
+    if ([string]::IsNullOrWhiteSpace([string]$cfg.StateOutputPath)) { $cfg.StateOutputPath = 'out\hw_state.json' }
+    if ([string]::IsNullOrWhiteSpace([string]$cfg.InventoryOutputPath)) { $cfg.InventoryOutputPath = 'out\hw_inventory.json' }
+    if (-not $cfg.Service) { $cfg | Add-Member -NotePropertyName 'Service' -NotePropertyValue ([pscustomobject]@{}) -Force }
+    $cfg.Service | Add-Member -NotePropertyName 'StateIntervalMinutes' -NotePropertyValue $StateIntervalMinutes -Force
+    $cfg.Service | Add-Member -NotePropertyName 'InventoryIntervalHours' -NotePropertyValue $InventoryIntervalHours -Force
+    $cfg.Service | Add-Member -NotePropertyName 'StartupDelaySeconds' -NotePropertyValue $StartupDelaySeconds -Force
     $cfgJson = $cfg | ConvertTo-Json -Depth 10
     [IO.File]::WriteAllText($configDest, $cfgJson, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Step ("Configuration aligned: LHM path {0}, cache age {1} s." -f $cfg.LhmLibraryPath, $cfg.CollectorMaxAgeSec)
+    Write-Step ("Configuration aligned: state every {0} min, inventory every {1} h, startup delay {2} s." -f $StateIntervalMinutes, $InventoryIntervalHours, $StartupDelaySeconds)
 
-    # Scheduled task: run collection as SYSTEM at the configured interval.
-    if ($collectorExe) {
-        $action = New-ScheduledTaskAction -Execute (Join-Path $TargetRoot 'hwcollector.exe') -Argument '-Mode File' -WorkingDirectory $TargetRoot
-    } else {
-        $arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Mode File' -f (Join-Path $TargetRoot 'src\HwCollector.ps1')
-        $action = New-ScheduledTaskAction -Execute $powershellExe -Argument $arguments -WorkingDirectory $TargetRoot
+    # Zabbix templates and cleanup of legacy files.
+    $templateNames = @('zabbix_template_hwcollector_state.yaml', 'zabbix_template_hwcollector_inventory.yaml')
+    foreach ($templateName in $templateNames) {
+        $templateSource = Join-Path $payloadRoot $templateName
+        if (-not (Test-Path -LiteralPath $templateSource -PathType Leaf)) {
+            throw "Zabbix template not found in payload: $templateSource"
+        }
+        Copy-FileRobust -Source $templateSource -Destination (Join-Path $TargetRoot $templateName) | Out-Null
     }
-    $triggerInterval = New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(1)) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes) -RepetitionDuration (New-TimeSpan -Days 3650)
-    $triggerStartup = New-ScheduledTaskTrigger -AtStartup
-    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 1)
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($triggerStartup, $triggerInterval) -Principal $principal -Settings $settings -Description ("Collects Windows hardware metrics into {0}\out\hw_metrics.json for Zabbix (every {1} min)." -f $TargetRoot, $IntervalMinutes) -Force | Out-Null
-    Write-Step "Scheduled task '$TaskName' registered (SYSTEM, every $IntervalMinutes minute(s))."
-
-    # The compiled payload no longer needs the legacy script directory.
-    if ($collectorExe) {
-        $legacySrc = Join-Path $TargetRoot 'src'
-        if (Test-Path -LiteralPath $legacySrc) {
-            try { Remove-Item -LiteralPath $legacySrc -Recurse -Force -ErrorAction Stop }
-            catch { Write-Warning "Legacy script directory could not be removed now: $legacySrc" }
+    foreach ($legacyRelative in @('zabbix_template_hwcollector.yaml', 'src')) {
+        $legacyPath = Join-Path $TargetRoot $legacyRelative
+        if (Test-Path -LiteralPath $legacyPath) {
+            try { Remove-Item -LiteralPath $legacyPath -Recurse -Force -ErrorAction Stop } catch { }
         }
     }
 
-    if (-not $SkipTaskStart) {
-        $jsonPath = Join-Path $TargetRoot 'out\hw_metrics.json'
+    # Drop cache files (including the legacy 1.0.1 hw_metrics.json) so the new
+    # service performs an immediate first pass for both documents instead of
+    # waiting for the 15-minute/12-hour boundary.
+    foreach ($cacheRelative in @('out\hw_state.json', 'out\hw_inventory.json', 'out\hw_metrics.json')) {
+        $cachePath = Join-Path $TargetRoot $cacheRelative
+        if (Test-Path -LiteralPath $cachePath) {
+            try { Remove-Item -LiteralPath $cachePath -Force -ErrorAction Stop } catch { }
+        }
+    }
+
+    # Register the Windows service (no Task Scheduler). LocalSystem is the
+    # default account for New-Service; automatic start and restart on failure.
+    $serviceExe = Join-Path $TargetRoot 'hwcollector-service.exe'
+    New-Service -Name $ServiceName -BinaryPathName ('"{0}"' -f $serviceExe) `
+        -DisplayName 'HwCollector Hardware Collector' -StartupType Automatic -ErrorAction Stop | Out-Null
+    & sc.exe description $ServiceName 'HwCollector hardware metrics collector for Zabbix: state every 15 min, inventory twice a day.' 2>$null | Out-Null
+    & sc.exe failure $ServiceName reset= 86400 actions= restart/60000/restart/60000/restart/60000 2>$null | Out-Null
+    Write-Step "Windows service '$ServiceName' registered (automatic start, failure restart)."
+
+    $statePath = Join-Path $TargetRoot 'out\hw_state.json'
+    $inventoryPath = Join-Path $TargetRoot 'out\hw_inventory.json'
+    if (-not $SkipServiceStart) {
         $startTime = Get-Date
-        Start-ScheduledTask -TaskName $TaskName
-        $deadline = (Get-Date).AddSeconds(120)
-        $fresh = $false
+        Start-Service -Name $ServiceName -ErrorAction Stop
+        $deadline = (Get-Date).AddSeconds(180)
+        $stateReady = $false
+        $inventoryReady = $false
         while ((Get-Date) -lt $deadline) {
-            if (Test-Path -LiteralPath $jsonPath) {
-                $file = Get-Item -LiteralPath $jsonPath
-                if ($file.LastWriteTime -ge $startTime.AddSeconds(-2)) { $fresh = $true; break }
+            $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+            if (-not $service -or $service.Status -ne 'Running') { break }
+            if (-not $stateReady -and (Test-Path -LiteralPath $statePath)) {
+                $file = Get-Item -LiteralPath $statePath
+                if ($file.Length -gt 0 -and $file.LastWriteTime -ge $startTime.AddSeconds(-2)) { $stateReady = $true }
             }
+            if (-not $inventoryReady -and (Test-Path -LiteralPath $inventoryPath)) {
+                $file = Get-Item -LiteralPath $inventoryPath
+                if ($file.Length -gt 0 -and $file.LastWriteTime -ge $startTime.AddSeconds(-2)) { $inventoryReady = $true }
+            }
+            if ($stateReady -and $inventoryReady) { break }
             Start-Sleep -Seconds 2
         }
-        if ($fresh) {
-            $info = Get-ScheduledTaskInfo -TaskName $TaskName
-            $task = Get-ScheduledTask -TaskName $TaskName
-            Write-Step ("First snapshot written: {0} bytes, task state {1}, last result 0x{2:X}" -f (Get-Item -LiteralPath $jsonPath).Length, $task.State, $info.LastTaskResult)
+        $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -eq 'Running' -and $stateReady -and $inventoryReady) {
+            Write-Step ("Service running; first files: state {0:N0} bytes, inventory {1:N0} bytes." -f (Get-Item -LiteralPath $statePath).Length, (Get-Item -LiteralPath $inventoryPath).Length)
+        } elseif ($stateReady -and $inventoryReady) {
+            Write-Warning ("Data files were written, but service state is '{0}'." -f $(if ($service) { $service.Status } else { 'missing' }))
         } else {
-            Write-Warning "A fresh snapshot file was not created within 120 seconds: $jsonPath"
+            Write-Warning ("Service started but both JSON files were not refreshed within 180 seconds (state={0}, inventory={1})." -f $stateReady, $inventoryReady)
         }
     }
 
@@ -332,17 +397,15 @@ try {
         if (-not (Test-Path -LiteralPath $AgentConfDir)) {
             New-Item -ItemType Directory -Force -Path $AgentConfDir | Out-Null
         }
+        $collectorPath = Join-Path $TargetRoot 'hwcollector.exe'
         $userParameter = @(
-            '# Managed by HardwareCollector deploy\install.ps1',
-            $(if ($collectorExe) {
-                'UserParameter=hwmetrics.get,"{0}" -Mode GetCached' -f (Join-Path $TargetRoot 'hwcollector.exe')
-            } else {
-                'UserParameter=hwmetrics.get,"{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -Mode GetCached' -f $powershellExe, (Join-Path $TargetRoot 'src\HwCollector.ps1')
-            })
+            '# Managed by HwCollector 1.0.2 deploy\install.ps1',
+            ('UserParameter=hwmetrics.state.get,"{0}" -Mode GetState' -f $collectorPath),
+            ('UserParameter=hwmetrics.inventory.get,"{0}" -Mode GetInventory' -f $collectorPath)
         ) -join "`r`n"
         $userParameterPath = Join-Path $AgentConfDir 'hwmetrics.conf'
         [IO.File]::WriteAllText($userParameterPath, $userParameter + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
-        Write-Step "Zabbix user parameter written: $userParameterPath"
+        Write-Step "Zabbix user parameters written: $userParameterPath (state + inventory)"
 
         $service = Get-Service -Name $AgentServiceName -ErrorAction SilentlyContinue
         if ($service) {
@@ -362,7 +425,7 @@ try {
                 Write-Warning ("Service '{0}' did not reach Running state (current: {1})." -f $AgentServiceName, $(if ($service) { $service.Status } else { 'not found' }))
             }
         } else {
-            Write-Warning "Service '$AgentServiceName' was not found; user parameter is installed but the agent is not running."
+            Write-Warning "Service '$AgentServiceName' was not found; user parameters are installed but the agent is not running."
         }
 
         $firewallRule = Get-NetFirewallRule -DisplayName 'Zabbix Agent 2 (TCP 10050)' -ErrorAction SilentlyContinue
@@ -371,27 +434,31 @@ try {
             Write-Step 'Firewall rule for TCP 10050 created.'
         }
 
-        # Self-check through the agent test mode. A local zabbix_get is rejected because
-        # the agent only accepts passive connections from the Server= allow-list.
+        # Self-check both UserParameters through the agent test mode.
         $agentRoot = Split-Path -Parent $AgentConfDir
         $agentExe = Join-Path $agentRoot 'zabbix_agent2.exe'
         $agentConf = Join-Path $agentRoot 'zabbix_agent2.conf'
         if ((Test-Path -LiteralPath $agentExe) -and (Test-Path -LiteralPath $agentConf)) {
-            try {
-                $raw = (& $agentExe -c $agentConf -t 'hwmetrics.get' 2>$null) -join "`n"
-                if ($raw -match '"schema"\s*:\s*1') {
-                    Write-Step ("Agent check OK: {0} chars returned by hwmetrics.get" -f $raw.Length)
-                } else {
-                    Write-Warning ('Agent self-check returned unexpected output: ' + $raw.Substring(0, [Math]::Min(200, $raw.Length)))
+            foreach ($check in @(
+                @{ Key = 'hwmetrics.state.get'; Mode = 'State' },
+                @{ Key = 'hwmetrics.inventory.get'; Mode = 'Inventory' }
+            )) {
+                try {
+                    $raw = (& $agentExe -c $agentConf -t $check.Key 2>$null) -join "`n"
+                    $modePattern = '"mode"\s*:\s*"' + $check.Mode + '"'
+                    if ($raw -match '"schema"\s*:\s*2' -and $raw -match $modePattern) {
+                        Write-Step ("Agent check OK: {0} returned {1} chars (schema 2, mode {2})." -f $check.Key, $raw.Length, $check.Mode)
+                    } else {
+                        Write-Warning ("Agent self-check for {0} returned unexpected output: {1}" -f $check.Key, $raw.Substring(0, [Math]::Min(200, $raw.Length)))
+                    }
+                } catch {
+                    Write-Warning ("Agent self-check for {0} failed: {1}" -f $check.Key, $_.Exception.Message)
                 }
-            } catch {
-                Write-Warning "Agent self-check failed: $($_.Exception.Message)"
             }
         }
     }
 
-    # Clean up files renamed aside during an earlier upgrade, if they are no
-    # longer locked.
+    # Clean up files renamed aside during an earlier upgrade, if unlocked.
     foreach ($oldFile in @(Get-ChildItem -LiteralPath $TargetRoot -Recurse -File -Filter '*.old.*' -ErrorAction SilentlyContinue)) {
         [void](Remove-FileWithRetry -Path $oldFile.FullName)
     }
@@ -400,9 +467,12 @@ try {
     if (-not $Quiet) {
         Write-Host ''
         Write-Host 'Next steps:'
-        Write-Host ("  1. Import the Zabbix template: {0}" -f (Join-Path $TargetRoot 'zabbix_template_hwcollector.yaml'))
-        Write-Host '  2. Link the template to the host that has the interface pointing to this machine (TCP 10050).'
-        Write-Host '  3. Check Latest data for hwmetrics.* items.'
+        Write-Host ("  1. Import BOTH Zabbix templates:")
+        Write-Host ("       {0}" -f (Join-Path $TargetRoot 'zabbix_template_hwcollector_state.yaml'))
+        Write-Host ("       {0}" -f (Join-Path $TargetRoot 'zabbix_template_hwcollector_inventory.yaml'))
+        Write-Host '  2. Link both templates to the host (interface pointing to this machine, TCP 10050).'
+        Write-Host '     On upgrade from 1.0.1: unlink/delete the old HwCollector Hardware Metrics template.'
+        Write-Host ("  3. Check Latest data for hwmetrics.state.get (every {0} min) and hwmetrics.inventory.get (every {1} h)." -f $StateIntervalMinutes, $InventoryIntervalHours)
     }
     exit 0
 } catch {

@@ -4,7 +4,7 @@
     PowerShell 5.1 compatible. No external modules required.
 #>
 
-$script:HwCollectorVersion = '1.0.1'
+$script:HwCollectorVersion = '1.0.2'
 $script:HwPlaceholders = @(
     '', 'to be filled by o.e.m.', 'to be filled by oem', 'default string',
     'system serial number', 'system manufacturer', 'system product name',
@@ -140,6 +140,8 @@ function Get-HwConfiguration {
 
     $defaults = [ordered]@{
         OutputPath                = 'out\hw_metrics.json'
+        StateOutputPath           = 'out\hw_state.json'
+        InventoryOutputPath       = 'out\hw_inventory.json'
         SmartDetailsPath          = 'out\smart'
         LogPath                   = 'logs\hwcollect.log'
         LogLevel                  = 'INFO'
@@ -156,6 +158,11 @@ function Get-HwConfiguration {
         SmartCtlTimeoutSec        = 30
         CollectorMaxAgeSec        = 300
         CollectOnCacheMiss        = $false
+        Service                   = [ordered]@{
+            StateIntervalMinutes     = 15
+            InventoryIntervalHours   = 12
+            StartupDelaySeconds      = 3
+        }
         Zabbix                    = [ordered]@{
             Server     = '127.0.0.1'
             Host       = ''
@@ -177,6 +184,8 @@ function Get-HwConfiguration {
     if ([string]::IsNullOrWhiteSpace($baseDirectory)) { $baseDirectory = (Get-Location).Path }
 
     $defaults.OutputPath = Resolve-HwPath -Path $defaults.OutputPath -BaseDirectory $baseDirectory
+    $defaults.StateOutputPath = Resolve-HwPath -Path $defaults.StateOutputPath -BaseDirectory $baseDirectory
+    $defaults.InventoryOutputPath = Resolve-HwPath -Path $defaults.InventoryOutputPath -BaseDirectory $baseDirectory
     $defaults.SmartDetailsPath = Resolve-HwPath -Path $defaults.SmartDetailsPath -BaseDirectory $baseDirectory
     $defaults.LogPath = Resolve-HwPath -Path $defaults.LogPath -BaseDirectory $baseDirectory
     $defaults.LhmLibraryPath = Resolve-HwPath -Path $defaults.LhmLibraryPath -BaseDirectory $baseDirectory

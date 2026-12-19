@@ -7,42 +7,47 @@
   скомпилированных через ps2exe exe. Отдельные модули и `.ps1`-скрипты на целевом
   ПК не требуются и не устанавливаются.
 - Права локального администратора (или запуск от `SYSTEM` через GPO/SCCM/Intune).
-- Zabbix Server 8.0 (шаблон рассчитан на этот формат).
+- Zabbix Server 8.0 (оба шаблона рассчитаны на этот формат).
 - Zabbix Agent 2 на целевом хосте; установщик запускает службу, если она остановлена,
   и перезапускает её после изменения UserParameter.
 - Свободный входящий TCP 10050 от Zabbix Server/Proxy к агенту (пассивные проверки).
 - Каталог установки — только ASCII-путь. По умолчанию `C:\ProgramData\HWCollector`;
   кириллица в пути к `LibreHardwareMonitorLib.dll` приводит к ошибке загрузки
-  `0x80131515`.
+  `0x80131515`, а `TargetRoot` с не-ASCII символами отклоняется установщиком.
+- Служба Windows `HwCollector` (`hwcollector-service.exe`) — планировщик задач
+  Windows не используется.
 
 ## 1. Установка через единый setup exe
 
-Скопируйте на целевой ПК один файл — `dist\HwCollector-Setup-1.0.1.exe` — и
+Скопируйте на целевой ПК один файл — `dist\HwCollector-Setup-1.0.2.exe` — и
 запустите его от имени администратора (двойным щелчком с повышением прав или из
 консоли PowerShell, запущенной от администратора):
 
 ```powershell
 cd C:\Dist
-.\HwCollector-Setup-1.0.1.exe
+.\HwCollector-Setup-1.0.2.exe
 ```
 
 Для автоматической установки на парк без диалогов и паузы:
 
 ```powershell
-.\HwCollector-Setup-1.0.1.exe -Quiet -NoPause -IntervalMinutes 5
+.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
 ```
 
 Параметры setup exe:
 
 | Параметр | По умолчанию | Назначение |
 |---|---|---|
-| `-TargetRoot` | `C:\ProgramData\HWCollector` | Каталог установки, кэша и логов (только ASCII) |
-| `-TaskName` | `HWCollector` | Имя задачи планировщика |
-| `-AgentServiceName` | `Zabbix Agent 2` | Имя службы агента |
+| `-TargetRoot` | `C:\ProgramData\HWCollector` | Каталог установки, кэша и логов (только ASCII-путь) |
+| `-ServiceName` | `HwCollector` | Имя службы Windows |
+| `-LegacyTaskName` | `HWCollector` | Имя legacy-задачи планировщика, удаляемой при обновлении |
+| `-StateIntervalMinutes` | `15` | Интервал сбора State, 1..1440 минут (`out\hw_state.json`) |
+| `-InventoryIntervalHours` | `12` | Интервал сбора Inventory, 1..168 часов (`out\hw_inventory.json`) |
+| `-StartupDelaySeconds` | `3` | Задержка первого цикла после старта службы, 0..300 с |
+| `-AgentServiceName` | `Zabbix Agent 2` | Имя службы Zabbix Agent 2 |
 | `-AgentConfDir` | `C:\Program Files\Zabbix Agent 2\zabbix_agent2.d` | Каталог UserParameter-файлов |
-| `-IntervalMinutes` | `1` | Интервал сбора и опроса, 1..1440 минут |
-| `-SkipAgent` | — | Не создавать UserParameter и не трогать агент |
-| `-SkipTaskStart` | — | Не запускать задачу сразу после установки |
+| `-SkipAgent` | — | Не создавать UserParameter, не трогать агент и firewall |
+| `-SkipServiceStart` | — | Зарегистрировать службу, но не запускать её |
 | `-Uninstall` | — | Запустить удаление (`uninstall.exe` из payload) |
 | `-RemoveData` | — | При удалении удалить также каталог `TargetRoot` |
 | `-Quiet` | — | Без интерактивных сообщений (для массового развёртывания) |
@@ -54,88 +59,120 @@ cd C:\Dist
 
 ### Как устроен setup exe
 
-`HwCollector-Setup-1.0.1.exe` — скомпилированный `deploy\setup.ps1` со встроенным
+`HwCollector-Setup-1.0.2.exe` — скомпилированный `deploy\setup.ps1` со встроенным
 `payload.zip`. При запуске он:
 
 1. Проверяет наличие прав администратора.
-2. Распаковывает payload в `%TEMP%\HwCollectorSetup\pkg`.
+2. Распаковывает `%TEMP%\HwCollectorSetup\payload.zip` в
+   `%TEMP%\HwCollectorSetup\pkg`.
 3. Запускает `install.exe` (или `uninstall.exe` при `-Uninstall`) с переданными
    параметрами.
 4. Возвращает его код возврата и при успехе удаляет `%TEMP%\HwCollectorSetup`.
 
-`payload.zip` содержит: `hwcollector.exe`, `install.exe`, `uninstall.exe`,
-`config\hwcollector.json`, `lib\*.dll`, `zabbix_template_hwcollector.yaml`.
+`payload.zip` содержит: `hwcollector.exe`, `hwcollector-service.exe`,
+`install.exe`, `uninstall.exe`, `config\hwcollector.json`, `lib\*.dll` (runtime
+LibreHardwareMonitorLib и зависимости) и **оба** шаблона:
+`zabbix_template_hwcollector_state.yaml`,
+`zabbix_template_hwcollector_inventory.yaml`.
 
 ### Что делает установщик (`install.exe`)
 
-1. Проверяет права администратора.
-2. Создаёт каталоги `config`, `lib`, `out`, `logs` в `TargetRoot`.
-3. Останавливает задачу `HWCollector` и все процессы `hwcollector.exe` (а также
-   устаревшие процессы PowerShell со скриптом из `TargetRoot`), чтобы освободить
-   файлы при обновлении.
-4. Копирует `hwcollector.exe`, `config\hwcollector.json` (если конфигурации ещё нет),
-   `lib\*.dll` и `zabbix_template_hwcollector.yaml`. Файлы с совпадающим SHA256
-   пропускаются; при блокировке файл переименовывается в `*.old.<id>` на том же
-   томе, копируется новый, а старый удаляется или помечается на удаление при
-   перезагрузке (`MoveFileEx`).
-5. Сохраняет существующую конфигурацию, но выравнивает в ней
-   `LhmLibraryPath = <TargetRoot>\lib\LibreHardwareMonitorLib.dll` и
-   `CollectorMaxAgeSec = max(300, IntervalMinutes × 120)`.
-6. Удаляет устаревший каталог `src` (legacy-установка скриптов).
-7. Регистрирует задачу `HWCollector`: запуск от `SYSTEM` с максимальными правами,
-   триггеры «при старте системы» и «однократно через 1 минуту с повтором каждые
-   `IntervalMinutes` минут», `MultipleInstances=IgnoreNew`,
-   `ExecutionTimeLimit=10m`, до 2 перезапусков при сбое, запуск от батареи,
-   `StartWhenAvailable`. Действие:
+1. Проверяет права администратора и ASCII-путь `TargetRoot`.
+2. Находит payload рядом с собой, в `dist\` проекта или `deploy\bin\`; требует
+   наличия `hwcollector.exe` и `hwcollector-service.exe`.
+3. Создаёт каталоги `config`, `lib`, `out`, `logs` в `TargetRoot`.
+4. Удаляет ранее зарегистрированную службу `-ServiceName` (останавливает и
+   выполняет `sc.exe delete`), удаляет legacy-задачу планировщика
+   `-LegacyTaskName` (если осталась от 1.0.1) и завершает процессы коллектора,
+   запущенные из `TargetRoot`.
+5. Копирует `hwcollector.exe`, `hwcollector-service.exe`, `config\hwcollector.json`,
+   `lib\*.dll` и оба YAML-шаблона. Файлы с совпадающим SHA256 пропускаются; при
+   блокировке файл переименовывается в `*.old.<id>` на том же томе, копируется
+   новый, а старый удаляется или помечается на удаление при перезагрузке
+   (`MoveFileEx`).
+6. Объединяет существующую конфигурацию с упакованными значениями по умолчанию
+   (значения пользователя сохраняются), затем выравнивает:
+   - `LhmLibraryPath = <TargetRoot>\lib\LibreHardwareMonitorLib.dll`;
+   - `StateOutputPath = out\hw_state.json` и `InventoryOutputPath = out\hw_inventory.json`
+     (если пустые);
+   - `Service.StateIntervalMinutes`, `Service.InventoryIntervalHours`,
+     `Service.StartupDelaySeconds` — из параметров установщика (по умолчанию
+     15 минут / 12 часов / 3 секунды).
+7. Удаляет устаревшие артефакты 1.0.1: шаблон `zabbix_template_hwcollector.yaml`,
+   каталог `src`, кэши `out\hw_metrics.json`, `out\hw_state.json`,
+   `out\hw_inventory.json`. Удаление кэшей гарантирует немедленный первый сбор
+   обоих документов после старта службы, не дожидаясь границы 15 минут / 12 часов.
+8. Регистрирует службу Windows `HwCollector`:
 
    ```
-   C:\ProgramData\HWCollector\hwcollector.exe -Mode File
+   New-Service: "<TargetRoot>\hwcollector-service.exe", Automatic, LocalSystem
+   sc.exe description HwCollector "HwCollector hardware metrics collector for Zabbix: state every 15 min, inventory twice a day."
+   sc.exe failure HwCollector reset=86400 actions=restart/60000/restart/60000/restart/60000
    ```
 
-8. Если не указан `-SkipTaskStart`: запускает задачу и ждёт появления свежего
-   `out\hw_metrics.json` (до 120 с).
-9. Если не указан `-SkipAgent`: создаёт
-   `zabbix_agent2.d\hwmetrics.conf`:
+9. Если не указан `-SkipServiceStart`: запускает службу и ждёт до 180 с появления
+   обоих свежих файлов — `out\hw_state.json` и `out\hw_inventory.json` (mtime не
+   старше времени запуска с запасом 2 с). На стенде служба пишет State за ~15–17 с,
+   Inventory за ~17–18 с (плюс `StartupDelaySeconds`).
+10. Если не указан `-SkipAgent`: создаёт `zabbix_agent2.d\hwmetrics.conf`:
 
-   ```ini
-   # Managed by HardwareCollector deploy\install.ps1
-   UserParameter=hwmetrics.get,"C:\ProgramData\HWCollector\hwcollector.exe" -Mode GetCached
-   ```
+    ```ini
+    # Managed by HwCollector 1.0.2 deploy\install.ps1
+    UserParameter=hwmetrics.state.get,"C:\ProgramData\HWCollector\hwcollector.exe" -Mode GetState
+    UserParameter=hwmetrics.inventory.get,"C:\ProgramData\HWCollector\hwcollector.exe" -Mode GetInventory
+    ```
 
-10. Запускает службу `Zabbix Agent 2`, если она остановлена, или перезапускает её.
-11. Создаёт правило firewall `Zabbix Agent 2 (TCP 10050)` (входящее, TCP 10050,
-    профили Domain/Private), если правила ещё нет.
-12. Выполняет самопроверку:
-    `zabbix_agent2.exe -c <zabbix_agent2.conf> -t hwmetrics.get` — ожидается JSON с
-    `"schema":1`.
+11. Запускает службу `Zabbix Agent 2`, если она остановлена, или перезапускает её,
+    чтобы применить новые UserParameter. Создаёт правило firewall
+    `Zabbix Agent 2 (TCP 10050)` (входящее, TCP 10050, профили Domain/Private),
+    если правила ещё нет.
+12. Выполняет самопроверку обоих UserParameter через
+    `zabbix_agent2.exe -c <zabbix_agent2.conf> -t <ключ>`: ожидается JSON с
+    `"schema":2` и `"mode":"State"` / `"mode":"Inventory"`. При неожиданном ответе
+    выводится предупреждение (установка продолжается).
 13. Удаляет оставшиеся `*.old.*` от предыдущих обновлений, если они уже не заняты.
 
-Ожидаемый финал интерактивной установки:
+Ожидаемый финал интерактивной установки (стенд RABST02):
 
 ```
-[hh:mm:ss] Installing HwCollector from ... to C:\ProgramData\HWCollector
-[hh:mm:ss] Payload deployed (hwcollector.exe, config, LHM runtime, template).
-[hh:mm:ss] Configuration aligned: LHM path C:\ProgramData\HWCollector\lib\LibreHardwareMonitorLib.dll, cache age 300 s.
-[hh:mm:ss] Scheduled task 'HWCollector' registered (SYSTEM, every 1 minute(s)).
-[hh:mm:ss] First snapshot written: 27153 bytes, task state Running, last result 0x0
-[hh:mm:ss] Zabbix user parameter written: C:\Program Files\Zabbix Agent 2\zabbix_agent2.d\hwmetrics.conf
+[hh:mm:ss] Unpacking HwCollector 1.0.2 payload...
+[hh:mm:ss] Installing HwCollector 1.0.2 from ...\pkg to C:\ProgramData\HWCollector
+[hh:mm:ss] Previous service 'HwCollector' removed.
+[hh:mm:ss] Legacy scheduled task 'HWCollector' removed (Task Scheduler is no longer used).
+[hh:mm:ss] Configuration aligned: state every 15 min, inventory every 12 h, startup delay 3 s.
+[hh:mm:ss] Windows service 'HwCollector' registered (automatic start, failure restart).
+[hh:mm:ss] Service running; first files: state 12 805 bytes, inventory 11 152 bytes.
+[hh:mm:ss] Zabbix user parameters written: ...\zabbix_agent2.d\hwmetrics.conf (state + inventory)
 [hh:mm:ss] Service 'Zabbix Agent 2' is Running.
-[hh:mm:ss] Agent check OK: 27282 chars returned by hwmetrics.get
+[hh:mm:ss] Agent check OK: hwmetrics.state.get returned ... chars (schema 2, mode State).
+[hh:mm:ss] Agent check OK: hwmetrics.inventory.get returned ... chars (schema 2, mode Inventory).
 [hh:mm:ss] Installation complete.
+
+Next steps:
+  1. Import BOTH Zabbix templates:
+       C:\ProgramData\HWCollector\zabbix_template_hwcollector_state.yaml
+       C:\ProgramData\HWCollector\zabbix_template_hwcollector_inventory.yaml
+  2. Link both templates to the host (interface pointing to this machine, TCP 10050).
+     On upgrade from 1.0.1: unlink/delete the old HwCollector Hardware Metrics template.
+  3. Check Latest data for hwmetrics.state.get (every 15 min) and hwmetrics.inventory.get (every 12 h).
 ```
 
 ### Прямой запуск `install.exe`
 
 Если setup-обёртка не нужна, `dist\install.exe` можно запустить напрямую
-(параметры те же, кроме `-Uninstall`, `-RemoveData`, `-NoPause`):
+(поддерживаются `-TargetRoot`, `-ServiceName`, `-LegacyTaskName`,
+`-AgentServiceName`, `-AgentConfDir`, `-StateIntervalMinutes`,
+`-InventoryIntervalHours`, `-StartupDelaySeconds`, `-SkipAgent`,
+`-SkipServiceStart`, `-Quiet`; параметров `-Uninstall`, `-RemoveData`, `-NoPause`
+у него нет):
 
 ```powershell
-.\install.exe -Quiet -IntervalMinutes 5
+.\install.exe -Quiet -StateIntervalMinutes 15 -InventoryIntervalHours 12
 ```
 
 `install.exe` ищет payload в своём каталоге (`dist\`), в `dist\` относительно
-`deploy\` или в `deploy\bin\`; для работы нужны `hwcollector.exe`, `config\`,
-`lib\` и `zabbix_template_hwcollector.yaml` рядом.
+`deploy\` или в `deploy\bin\`; для работы нужны `hwcollector.exe`,
+`hwcollector-service.exe`, `config\`, `lib\` и оба YAML-шаблона рядом.
 
 ## 2. Проверка на хосте
 
@@ -144,101 +181,144 @@ cd C:\Dist
 (Get-Item C:\ProgramData\HWCollector\hwcollector.exe).VersionInfo |
     Select-Object FileVersion, ProductName, CompanyName, LegalCopyright
 
-# Состояние задачи и последний результат
-Get-ScheduledTask -TaskName HWCollector | Select-Object TaskName, State
-Get-ScheduledTaskInfo -TaskName HWCollector |
-    Select-Object LastRunTime, LastTaskResult, NextRunTime
-(Get-ScheduledTask -TaskName HWCollector).Triggers |
-    ForEach-Object { if ($_.Repetition) { $_.Repetition.Interval } }
+# Служба: состояние, тип запуска, восстановление при сбое
+Get-Service HwCollector | Select-Object Name, Status, StartType
+sc.exe qc HwCollector
+sc.exe qfailure HwCollector
 
-# Снимок и его размер
-Get-Item C:\ProgramData\HWCollector\out\hw_metrics.json |
-    Select-Object Length, LastWriteTime
+# Оба JSON-документа и их размеры
+Get-Item C:\ProgramData\HWCollector\out\hw_state.json,
+         C:\ProgramData\HWCollector\out\hw_inventory.json |
+    Select-Object Name, Length, LastWriteTime
 
 # Валидность JSON и ключевые поля
-$j = Get-Content C:\ProgramData\HWCollector\out\hw_metrics.json -Raw -Encoding UTF8 |
-    ConvertFrom-Json
-"schema=$($j.schema) version=$($j.collector.version) health=$($j.summary.health_status) errors=$(@($j.collector.errors).Count)"
+foreach ($name in 'hw_state.json', 'hw_inventory.json') {
+    $j = Get-Content "C:\ProgramData\HWCollector\out\$name" -Raw -Encoding UTF8 |
+        ConvertFrom-Json
+    "{0}: schema={1} version={2} mode={3} duration_ms={4} errors={5}" -f `
+        $name, $j.schema, $j.collector.version, $j.collector.mode,
+        $j.collector.duration_ms, @($j.collector.errors).Count
+}
 
-# Лог
+# Логи службы и коллектора
+Get-Content C:\ProgramData\HWCollector\logs\hwcollector-service.log -Tail 20 -Encoding UTF8
 Get-Content C:\ProgramData\HWCollector\logs\hwcollect.log -Tail 20 -Encoding UTF8
 
 # Проверка именно через агент (локальный zabbix_get будет отклонён allow-list)
-& 'C:\Program Files\Zabbix Agent 2\zabbix_agent2.exe' `
-    -c 'C:\Program Files\Zabbix Agent 2\zabbix_agent2.conf' `
-    -t hwmetrics.get
+$agent = 'C:\Program Files\Zabbix Agent 2'
+foreach ($key in 'hwmetrics.state.get', 'hwmetrics.inventory.get') {
+    $raw = & "$agent\zabbix_agent2.exe" -c "$agent\zabbix_agent2.conf" -t $key
+    "$key : " + (($raw -join "`n").Substring(0, 120))
+}
 ```
 
-Ожидается: `FileVersion = 1.0.1.0`, `CompanyName = Andrey Shikov`,
-`ProductName = HwCollector`, `LastTaskResult = 0`, `schema=1`,
-`version=1.0.1`, `health=ok`, `errors=0`, а `zabbix_agent2.exe -t hwmetrics.get`
-возвращает строку с `"schema":1`.
+Ожидается: `FileVersion = 1.0.2.0`, `CompanyName = Andrey Shikov`,
+`ProductName = HwCollector`, служба `Running` с `StartType = Automatic` и
+восстановлением `restart/60000` x3, `schema=2`, `version=1.0.2`,
+`mode=State` у `hw_state.json` и `mode=Inventory` у `hw_inventory.json`,
+`errors=0` (в State также `summary.health_status = ok` и пустой `issues`), а
+`zabbix_agent2.exe -t` для обоих ключей возвращает строку с `"schema":2` и
+соответствующим `"mode"`. Признак штатной службы в
+`logs\hwcollector-service.log`: строки `Collection finished: mode=State, exit=0,
+duration=..., fresh=True` и `mode=Inventory`. В установленном каталоге не должно
+быть legacy-файлов `out\hw_metrics.json`, `zabbix_template_hwcollector.yaml` и
+каталога `src`.
 
 Локальный `zabbix_get -s 127.0.0.1` не подходит: агент принимает пассивные
 подключения только с адресов из `Server=`, поэтому такой запрос отклоняется.
 
 ## 3. Настройка Zabbix
 
-### 3.1. Импорт шаблона
+### 3.1. Импорт обоих шаблонов
 
-UI: **Data collection → Templates → Import**, выбрать
-`C:\ProgramData\HWCollector\zabbix_template_hwcollector.yaml` (он же лежит в
-`dist\` и `deploy\`), включить создание новых элементов.
+UI: **Data collection → Templates → Import** — по очереди импортировать:
 
-Файл — канонический экспорт из Zabbix 8.0. Он содержит 71 item, 19 триггеров,
-8 LLD-правил, 46 прототипов items, 21 прототип триггеров и 22 макроса. Все
-отображаемые наименования items, LLD-правил, триггеров, описания и opdata — на
-русском языке; технические ключи `hwmetrics.*` и JSONPath остаются латинскими.
+- `C:\ProgramData\HWCollector\zabbix_template_hwcollector_state.yaml` →
+  `HwCollector Hardware State`;
+- `C:\ProgramData\HWCollector\zabbix_template_hwcollector_inventory.yaml` →
+  `HwCollector Hardware Inventory`.
+
+Оба файла — канонический экспорт из Zabbix 8.0 (они же в `dist\` и `deploy\`).
+Состав:
+
+| Шаблон | Items (вкл. master) | Триггеры | LLD-правила | Прототипы items | Прототипы триггеров | Макросы |
+|---|---|---|---|---|---|---|
+| `HwCollector Hardware State` | 72 (master `hwmetrics.state.get` + 71) | 20 | 8 | 41 | 21 | 22 |
+| `HwCollector Hardware Inventory` | 48 (master `hwmetrics.inventory.get` + 47) | 20 | 3 | 36 | 8 | 3 |
+
+Все отображаемые наименования items, LLD-правил, триггеров, описания и opdata —
+на русском языке; технические ключи `hwmetrics.*`, `hwmetrics.inv.*`, JSONPath и
+имена макросов `{$HW.*}` остаются латинскими.
 
 ### 3.2. Привязка к хосту
 
 1. Убедиться, что у хоста есть интерфейс **Zabbix agent** с IP целевой машины и
    портом 10050.
-2. **Data collection → Hosts → <хост> → Templates**, добавить
-   `HwCollector Hardware Metrics`.
-3. Проверить, что макросы `{$HW.*}` видны на хосте (наследуются из шаблона) и при
+2. **Data collection → Hosts → <хост> → Templates**, добавить **оба** шаблона:
+   `HwCollector Hardware State` и `HwCollector Hardware Inventory`.
+3. Проверить, что макросы `{$HW.*}` видны на хосте (наследуются из шаблонов) и при
    необходимости переопределить пороги и интервальные макросы на уровне хоста.
 
-### 3.3. Согласование интервала
+### 3.3. Согласование интервалов
 
-Интервал задачи установщика (`-IntervalMinutes`), период master-item
-(`{$HW.COLLECT.INTERVAL}`), период `nodata()` (`{$HW.NODATA.PERIOD}`) и допустимый
-возраст снимка (`{$HW.DATA.AGE.MAX}`) должны быть согласованы. По умолчанию
-установщик ставит 1 минуту, а шаблон — `1m` / `5m` / `180` с.
+Расписание задаётся в `config\hwcollector.json` (`Service.StateIntervalMinutes`,
+`Service.InventoryIntervalHours`, `Service.StartupDelaySeconds`) и параметрами
+установщика `-StateIntervalMinutes` / `-InventoryIntervalHours` /
+`-StartupDelaySeconds`. В Zabbix интервалы опроса master-items и контроль
+устаревания настраиваются макросами шаблонов:
 
-| Интервал сбора | `-IntervalMinutes` | `{$HW.COLLECT.INTERVAL}` | `{$HW.NODATA.PERIOD}` | `{$HW.DATA.AGE.MAX}` | `CollectorMaxAgeSec` (авто) |
-|---|---|---|---|---|---|
-| 1 минута (по умолчанию) | `1` | `1m` | `5m` | `180` | 300 с |
-| 5 минут | `5` | `5m` | `15m` | `960` | 600 с |
-| 15 минут | `15` | `15m` | `45m` | `2760` | 1800 с |
+| Контур | Интервал сбора (по умолчанию) | Макрос интервала опроса | `{$HW.NODATA.PERIOD}` | `{$HW.DATA.AGE.MAX}` |
+|---|---|---|---|---|
+| State | 15 мин (`Service.StateIntervalMinutes=15`) | `{$HW.STATE.INTERVAL}=15m` | `45m` | `1800` с (30 мин) |
+| Inventory | 12 ч (`Service.InventoryIntervalHours=12`) | `{$HW.INVENTORY.INTERVAL}=12h` | `26h` | `129600` с (36 ч) |
 
-При установке с `-IntervalMinutes 5` установщик сам выставит
-`CollectorMaxAgeSec=600` и расписание задачи на 5 минут; в Zabbix нужно
-переопределить три макроса (на хосте или в копии шаблона для парка). Подробные
-профили и расчёт нагрузки — в [06-roadmap.md](06-roadmap.md).
+Правила согласования:
+
+- `Service.StateIntervalMinutes` и `{$HW.STATE.INTERVAL}` должны совпадать,
+  `Service.InventoryIntervalHours` и `{$HW.INVENTORY.INTERVAL}` — тоже; иначе
+  Zabbix лишний раз опрашивает неизменённый кэш.
+- `{$HW.NODATA.PERIOD}` — с запасом больше интервала (45 мин = 3 × 15 мин;
+  26 ч для 12 ч), `{$HW.DATA.AGE.MAX}` — также с запасом (1800 с = 2 × 900 с;
+  129600 с = 3 × 43200 с).
+- При смене интервала передайте новые `-StateIntervalMinutes` и/или
+  `-InventoryIntervalHours` при запуске setup exe и обновите
+  `{$HW.STATE.INTERVAL}`/`{$HW.INVENTORY.INTERVAL}`, `{$HW.NODATA.PERIOD}`,
+  `{$HW.DATA.AGE.MAX}` для соответствующего шаблона на хосте или в его копии.
+  **Если параметры не переданы, установщик выставит значения по умолчанию: 15 мин /
+  12 ч / 3 с.**
 
 ### 3.4. Первые данные
 
-Через 1–2 минуты (для интервала 5m — после первого опроса master и следующего
-запуска LLD) в **Latest data** по фильтру `hwmetrics.` должны появиться значения:
+В течение первого цикла (обычно 15–40 с после запуска службы; установщик ждёт до
+180 с) появляются оба файла. После привязки шаблонов и первого опроса master-items
+в **Latest data** по фильтру `hwmetrics.` должны появиться значения:
 
-- `hwmetrics.collector.version` = `1.0.1`;
-- `hwmetrics.summary.health` = `ok`;
-- `hwmetrics.cpu.load` (HwCollector: загрузка CPU), `hwmetrics.cpu.temperature`
-  (HwCollector: температура CPU);
-- `hwmetrics.storage.disks_total` = 4 (на стенде);
+- State: `hwmetrics.collector.version` = `1.0.2`,
+  `hwmetrics.summary.health` = `ok`,
+  `hwmetrics.cpu.load` (HwCollector: загрузка CPU),
+  `hwmetrics.cpu.temperature` (HwCollector: температура CPU),
+  `hwmetrics.storage.disks_total` = 4 (на стенде),
+  `hwmetrics.collected_at` (unixtime);
+- Inventory: `hwmetrics.inv.collector.version` = `1.0.2`,
+  `hwmetrics.inv.config_hash` (8-символьный хеш),
+  `hwmetrics.inv.system.uuid`, `hwmetrics.inv.board.serial`,
+  `hwmetrics.inv.cpu.processor_id`, `hwmetrics.inv.collected_at`;
 - обнаруженные LLD-items: `hwmetrics.disk.health[disk0]`,
   `hwmetrics.gpu.item.temperature[gpu0]`, `hwmetrics.ram.size[...]`,
-  `hwmetrics.fan.rpm[...]`.
+  `hwmetrics.fan.rpm[...]`, `hwmetrics.inv.ram.serial[...]`,
+  `hwmetrics.inv.gpu.pn[gpu0]`, `hwmetrics.inv.disk.firmware[disk3]`.
 
-На стенде после привязки шаблона: 176 items (71 шаблонный + 105 обнаруженных LLD),
-175 не-master items с данными, 0 unsupported, 0 ошибок items и триггеров.
+На стенде после привязки обоих шаблонов: 306 items с ключами `hwmetrics.*`
+(120 шаблонных + 186 обнаруженных LLD: 176 в State, 130 в Inventory),
+0 unsupported, 0 ошибок items; 11 LLD-правил без ошибок; 109 триггеров
+HwCollector (40 обычных + 69 обнаруженных LLD), 0 PROBLEM.
 
-Особенность: master `hwmetrics.get` имеет `history=0`, поэтому его `lastclock`
-может быть `0`; наличие данных проверяйте по dependent items, в первую очередь по
-`hwmetrics.collected_at`.
+Особенность: master-items `hwmetrics.state.get` и `hwmetrics.inventory.get` имеют
+`history=0`, поэтому их `lastclock` может оставаться `0`; наличие данных
+проверяйте по dependent items `hwmetrics.collected_at` и
+`hwmetrics.inv.collected_at`.
 
-## 4. Автоматическая пересборка шаблона
+## 4. Автоматическая пересборка шаблонов
 
 Если нужно изменить состав items/триггеров, правится `tests\build_template.ps1` и
 запускается:
@@ -249,63 +329,95 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.p
 
 Скрипт:
 
-1. Генерирует `tools\template_source.json`.
-2. Удаляет существующий шаблон с именем `HwCollector Hardware Metrics`.
-3. Импортирует новый шаблон через `configuration.import` (`format=json`).
-4. Экспортирует канонический YAML в `deploy\zabbix_template_hwcollector.yaml`.
+1. Генерирует объектные модели обоих шаблонов → `tools\template_source.json`.
+2. Удаляет существующие шаблоны `HwCollector Hardware State` и
+   `HwCollector Hardware Inventory` (предварительно отвязывая их от хостов).
+3. Импортирует оба шаблона через `configuration.import` (`format=json`).
+4. Экспортирует канонические YAML в
+   `deploy\zabbix_template_hwcollector_state.yaml` и
+   `deploy\zabbix_template_hwcollector_inventory.yaml`.
 
-Параметры подключения: `-Server`, `-User`, `-Password`, `-TemplateName`.
-По умолчанию используются `http://192.168.0.166/api_jsonrpc.php`, `Admin`/`zabbix`.
-**Для production смените пароль и не храните его в скрипте.**
+Параметры подключения: `-Server`, `-User`, `-Password`, `-StateTemplateName`,
+`-InventoryTemplateName`, `-SkipImport` (только генерация source и YAML без
+обращения к Zabbix). По умолчанию используются
+`http://192.168.0.166/api_jsonrpc.php`, `Admin`/`zabbix`. **Для production смените
+пароль и не храните его в скрипте.**
 
-Важно: после пересборки templateid меняется, а привязка к хосту теряется. Нужно
-снова привязать шаблон к хосту. Импорт YAML через API на этом сервере зависает
-(>45 с), поэтому автоматизация использует JSON-импорт, а YAML — для ручного
-импорта и резервной копии. После пересборки шаблона пересоберите дистрибутив
-(`tests\build_exe.ps1`), чтобы обновить YAML внутри `payload.zip` и setup exe.
+Важно: полный запуск `build_template.ps1` пересоздаёт шаблоны с новыми
+`templateid`, снимает привязку с хостов, а обнаруженные LLD-items пересоздадутся
+при следующем цикле LLD. Для обновления уже привязанных шаблонов на работающем
+стенде используйте **in-place импорт** из `tools\template_source.json` через
+`configuration.import` по стабильным UUID (без удаления шаблонов), затем экспорт
+YAML через `configuration.export`; подробности — в
+[04-zabbix-template.md](04-zabbix-template.md). Импорт YAML через API на стенде
+зависает (>45 с), поэтому автоматизация использует JSON-импорт, а YAML — для
+ручного импорта и резервной копии. После пересборки шаблонов пересоберите
+дистрибутив (`tests\build_exe.ps1`), чтобы обновить YAML внутри `payload.zip` и
+setup exe.
 
 ## 5. Обновление
 
-Единый setup exe идемпотентен: повторный запуск обновляет файлы, задачу и
-UserParameter, сохраняя существующую конфигурацию (кроме выравниваемых
-`LhmLibraryPath` и `CollectorMaxAgeSec`).
+Единый setup exe идемпотентен. Повторный запуск обновляет exe, службу,
+UserParameter и шаблоны на диске, сохраняя пользовательские значения
+`config\hwcollector.json` (кроме выравниваемых `LhmLibraryPath`,
+`Service.*Interval*`, `Service.StartupDelaySeconds`).
 
 ```powershell
-# Обновление с сохранением интервала 5 минут
-.\HwCollector-Setup-1.0.1.exe -Quiet -NoPause -IntervalMinutes 5
+# Обновление с сохранением интервалов 15 мин / 12 ч
+.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
 
-# Обновление только логики сбора без немедленного запуска задачи
-.\HwCollector-Setup-1.0.1.exe -Quiet -NoPause -SkipTaskStart
+# Обновление с другими интервалами
+.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 5 -InventoryIntervalHours 6
+
+# Обновление без немедленного запуска службы
+.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -SkipServiceStart
 ```
 
-Что происходит при обновлении:
+Что происходит при обновлении с 1.0.1:
 
-- задача и процессы коллектора останавливаются, файлы копируются с пропуском
-  одинаковых по SHA256; заблокированные файлы заменяются через rename-aside и
-  отложенное удаление до перезагрузки;
-- `config\hwcollector.json` сохраняется, но в нём обновляются `LhmLibraryPath` и
-  `CollectorMaxAgeSec` (файл перезаписывается в отформатированном виде);
-- задача регистрируется заново с интервалом из `-IntervalMinutes`; **если параметр
-  не передан, интервал сбрасывается на 1 минуту**;
-- устаревший каталог `src` удаляется, оставшиеся `*.old.*` вычищаются;
-- агент перезапускается, выполняется самопроверка.
+- служба 1.0.2 и старая задача `HWCollector` (если есть) останавливаются, файлы
+  копируются с пропуском одинаковых по SHA256, заблокированные заменяются через
+  rename-aside/отложенное удаление;
+- `config\hwcollector.json` сохраняется и дополняется секцией `Service`;
+  выравниваются `LhmLibraryPath`, `StateOutputPath`, `InventoryOutputPath`,
+  `Service.StateIntervalMinutes`, `Service.InventoryIntervalHours`,
+  `Service.StartupDelaySeconds`;
+- регистрируется служба `HwCollector` (`Automatic`, `LocalSystem`, перезапуск при
+  сбое); **если параметры не переданы, интервалы сбрасываются на 15 мин / 12 ч /
+  3 с**;
+- удаляются legacy-задача `HWCollector`, шаблон
+  `C:\ProgramData\HWCollector\zabbix_template_hwcollector.yaml`, каталог `src`,
+  кэш `out\hw_metrics.json` и оба новых кэша (для немедленного первого сбора);
+- `hwmetrics.conf` перезаписывается: вместо одного `hwmetrics.get` прописываются
+  `hwmetrics.state.get` и `hwmetrics.inventory.get`; агент перезапускается;
+- служба запускается, установщик ждёт оба новых JSON-файла и проверяет оба
+  UserParameter.
 
-Обновление шаблона:
+Обновление Zabbix при переходе с 1.0.1:
 
-1. Пересобрать шаблон (раздел 4) или импортировать новый YAML в Zabbix.
-2. Привязать шаблон к хосту (после пересборки templateid новый).
-3. Проверить unsupported items и триггеры.
+1. В старом шаблоне `HwCollector Hardware Metrics` отвязать хост(ы) и удалить
+   шаблон (или оставить отвязанным до проверки); ключ `hwmetrics.get` больше не
+   существует.
+2. Импортировать `zabbix_template_hwcollector_state.yaml` и
+   `zabbix_template_hwcollector_inventory.yaml` (раздел 3.1).
+3. Привязать **оба** новых шаблона к хосту (раздел 3.2).
+4. Проверить unsupported items, триггеры и отсутствие ошибок LLD.
+
+Обновление шаблонов без пересоздания (для уже привязанных хостов): импортировать
+актуальный `tools\template_source.json` через `configuration.import` с
+`updateExisting=true` и экспортировать YAML; либо, если шаблон уже привязан и
+менять состав не нужно, пересобрать дистрибутив и переустановить пакет.
 
 ## 6. Удаление
 
 Через setup exe:
 
 ```powershell
-# Удалить задачу, UserParameter и перезапустить агент; данные сохранить
-.\HwCollector-Setup-1.0.1.exe -Uninstall
+# Удалить службу, legacy-задачу, UserParameter и перезапустить агент; данные сохранить
+.\HwCollector-Setup-1.0.2.exe -Uninstall
 
 # Полное удаление без диалогов, включая C:\ProgramData\HWCollector
-.\HwCollector-Setup-1.0.1.exe -Uninstall -RemoveData -Quiet -NoPause
+.\HwCollector-Setup-1.0.2.exe -Uninstall -RemoveData -Quiet -NoPause
 ```
 
 Или напрямую `dist\uninstall.exe`:
@@ -316,7 +428,8 @@ UserParameter, сохраняя существующую конфигураци�
 
 Что удаляется:
 
-- задача `HWCollector` (предварительно останавливается);
+- служба `HwCollector` (останавливается и удаляется через `sc.exe delete`);
+- legacy-задача `HWCollector`, если она ещё существует;
 - процессы коллектора, запущенные из `TargetRoot`;
 - файл `zabbix_agent2.d\hwmetrics.conf`;
 - запущенный агент перезапускается, чтобы сбросить UserParameter;
@@ -326,7 +439,8 @@ UserParameter, сохраняя существующую конфигураци�
 
 Что **не** удаляется автоматически:
 
-- шаблон и привязка к хосту в Zabbix (удалите вручную или через API);
+- шаблоны `HwCollector Hardware State` и `HwCollector Hardware Inventory`,
+  привязка к хосту и элементы данных в Zabbix (удалите вручную или через API);
 - правило firewall `Zabbix Agent 2 (TCP 10050)`, созданное установщиком (удалите
   вручную, если оно больше не нужно);
 - сам setup exe в каталоге распространения.
@@ -342,26 +456,32 @@ Hostname=RABST02
 Timeout=30
 ```
 
-`Timeout=30` нужен на случай синхронной сборки при отсутствии кэша: она занимает
-14–20 с. Для штатного режима `GetCached` ответ ~1,2 с, но 30 с даёт запас. В
-Zabbix Server/Proxy параметр `Timeout` для пассивных проверок также должен
-позволять ожидание до 30 с. UserParameter-файлы из `zabbix_agent2.d` подключаются
-автоматически; после изменения файла службу нужно перезапустить.
+Режимы `GetState`/`GetInventory` только читают готовые файлы и никогда не запускают
+сбор, поэтому штатный ответ занимает доли секунды (запуск exe + чтение JSON).
+`Timeout=30` оставляется с запасом на случай холодного старта/антивирусной
+проверки; если файла ещё нет, getter возвращает валидный JSON `schema=2` с
+`collected_at_unix=0` и `error`, а не запускает сбор. UserParameter-файлы из
+`zabbix_agent2.d` подключаются автоматически; после изменения файла службу нужно
+перезапустить.
 
 ## 8. Частые ошибки установки
 
 | Симптом | Причина | Решение |
 |---|---|---|
 | `Administrator privileges are required` | Запуск без повышения прав | Запустить setup exe от имени администратора |
-| `Setup payload not found` | Повреждён или переименован setup exe / запущен `install.exe` без payload рядом | Использовать `HwCollector-Setup-1.0.1.exe` из `dist\`; для `install.exe` держать рядом `hwcollector.exe`, `config\`, `lib\` |
+| `TargetRoot must contain ASCII characters only` | Кириллица/не-ASCII в `-TargetRoot` | Использовать ASCII-путь (по умолчанию `C:\ProgramData\HWCollector`) |
+| `Setup payload not found` | Повреждён или переименован setup exe / запущен `install.exe` без payload рядом | Использовать `HwCollector-Setup-1.0.2.exe` из `dist\`; для `install.exe` держать рядом `hwcollector.exe`, `hwcollector-service.exe`, `config\`, `lib\` и оба YAML |
+| `HwCollector payload not found near ...` | Запущен `install.exe` вне `dist\` без файлов payload | Скопировать `dist\` целиком или использовать setup exe |
 | `0x80131515` при загрузке LHM | Кириллица в пути к DLL | Разместить в `C:\ProgramData\HWCollector\lib`; установщик выравнивает `LhmLibraryPath` |
+| `Service 'HwCollector' did not stop` / `could not be removed` | Служба зависла или удаляется | Дождаться завершения `sc.exe delete`/перезагрузки, повторить установку |
 | Служба `Zabbix Agent 2` не найдена | Нестандартное имя службы/каталог | Передать `-AgentServiceName` и `-AgentConfDir` или установить агент стандартно |
-| `zabbix_get` с localhost отклонён | `Server=` не содержит 127.0.0.1 | Проверять через `zabbix_agent2.exe -t hwmetrics.get` |
-| Нет данных в Zabbix, агент работает | Шаблон не привязан или не тот интерфейс | Привязать шаблон, проверить IP/порт интерфейса и `Server=` |
-| `Timeout while executing a shell script` | Синхронная сборка дольше таймаута агента | Увеличить `Timeout` до 30 с, проверить кэш и задачу |
-| После пересборки шаблона нет данных | Потеряна привязка к хосту (новый templateid) | Привязать шаблон заново |
-| Сразу после установки сработал «снимок метрик устарел» | Интервал задачи больше `{$HW.DATA.AGE.MAX}` | Согласовать макросы по таблице раздела 3.3 |
-| После обновления интервал стал 1 минута | setup без `-IntervalMinutes` перерегистрировал задачу | Запустить setup с нужным `-IntervalMinutes` |
+| `zabbix_get` с localhost отклонён | `Server=` не содержит 127.0.0.1 | Проверять через `zabbix_agent2.exe -t hwmetrics.state.get` / `hwmetrics.inventory.get` |
+| `Service started but both JSON files were not refreshed within 180 seconds` | Служба не смогла запустить коллектор или он падает | Проверить `logs\hwcollector-service.log`, `logs\hwcollect.log`, `config\hwcollector.json`, права на `out\`; запустить `hwcollector.exe -Mode State` вручную |
+| Нет данных в Zabbix, агент работает | Шаблоны не привязаны / привязан только один / не тот интерфейс | Привязать **оба** шаблона, проверить IP/порт интерфейса и `Server=` |
+| После пересборки шаблонов нет данных | Потеряна привязка к хосту (новый templateid) | Привязать оба шаблона заново |
+| Сразу после установки/смены интервала сработал «снимок … устарел» | Интервал службы больше `{$HW.DATA.AGE.MAX}` или макрос не обновлён | Согласовать `Service.*` и макросы шаблонов по таблице раздела 3.3 |
+| После обновления интервал стал 15 мин / 12 ч | setup без параметров перезаписал `Service.*` значениями по умолчанию | Запустить setup с нужными `-StateIntervalMinutes` / `-InventoryIntervalHours` |
+| В `out\` остался `hw_metrics.json` или `zabbix_template_hwcollector.yaml` | Установка 1.0.2 не завершилась | Повторить установку 1.0.2; legacy-файлы удаляются установщиком |
 | `ERROR: ... used by another process` при обновлении | Файл занят процессом вне `TargetRoot` или антивирусом | Установщик делает rename-aside и отложенное удаление; перезапустить setup или перезагрузить ПК, проверить антивирус |
 | Антивирус блокирует exe | Эвристика к ps2exe-упакованным exe | Подписать exe (Authenticode) и добавить в исключения после пилотного теста |
 

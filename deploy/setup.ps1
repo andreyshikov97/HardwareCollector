@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-    HwCollector 1.0.1 setup bootstrap.
+    HwCollector 1.0.2 setup bootstrap.
     The distribution payload (payload.zip) is embedded by tests\build_exe.ps1 and
     extracted by ps2exe to %TEMP%\HwCollectorSetup\payload.zip at startup.
     The script unpacks it and runs install.exe (or uninstall.exe with -Uninstall).
@@ -8,12 +8,15 @@
 [CmdletBinding()]
 param(
     [string]$TargetRoot = 'C:\ProgramData\HWCollector',
-    [string]$TaskName = 'HWCollector',
+    [string]$ServiceName = 'HwCollector',
+    [string]$LegacyTaskName = 'HWCollector',
     [string]$AgentServiceName = 'Zabbix Agent 2',
     [string]$AgentConfDir = 'C:\Program Files\Zabbix Agent 2\zabbix_agent2.d',
-    [ValidateRange(1, 1440)][int]$IntervalMinutes = 1,
+    [ValidateRange(1, 1440)][int]$StateIntervalMinutes = 15,
+    [ValidateRange(1, 168)][int]$InventoryIntervalHours = 12,
+    [ValidateRange(0, 300)][int]$StartupDelaySeconds = 3,
     [switch]$SkipAgent,
-    [switch]$SkipTaskStart,
+    [switch]$SkipServiceStart,
     [switch]$Uninstall,
     [switch]$RemoveData,
     [switch]$Quiet,
@@ -47,7 +50,7 @@ try {
         else { throw "Setup payload not found: $zipPath" }
     }
 
-    Write-SetupStep 'Unpacking HwCollector 1.0.1 payload...'
+    Write-SetupStep 'Unpacking HwCollector 1.0.2 payload...'
     $pkgDir = Join-Path $setupDir 'pkg'
     if (Test-Path -LiteralPath $pkgDir) { Remove-Item -LiteralPath $pkgDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
@@ -61,16 +64,21 @@ try {
 
     $actionArgs = @(
         '-TargetRoot', $TargetRoot,
-        '-TaskName', $TaskName,
+        '-ServiceName', $ServiceName,
+        '-LegacyTaskName', $LegacyTaskName,
         '-AgentServiceName', $AgentServiceName,
         '-AgentConfDir', $AgentConfDir
     )
     if ($Uninstall) {
         if ($RemoveData) { $actionArgs += '-RemoveData' }
     } else {
-        $actionArgs += @('-IntervalMinutes', [string]$IntervalMinutes)
+        $actionArgs += @(
+            '-StateIntervalMinutes', [string]$StateIntervalMinutes,
+            '-InventoryIntervalHours', [string]$InventoryIntervalHours,
+            '-StartupDelaySeconds', [string]$StartupDelaySeconds
+        )
         if ($SkipAgent) { $actionArgs += '-SkipAgent' }
-        if ($SkipTaskStart) { $actionArgs += '-SkipTaskStart' }
+        if ($SkipServiceStart) { $actionArgs += '-SkipServiceStart' }
     }
     if ($Quiet) { $actionArgs += '-Quiet' }
 

@@ -1,5 +1,7 @@
 {
   "OutputPath": "out\\hw_metrics.json",
+  "StateOutputPath": "out\\hw_state.json",
+  "InventoryOutputPath": "out\\hw_inventory.json",
   "SmartDetailsPath": "out\\smart",
   "LogPath": "logs\\hwcollect.log",
   "LogLevel": "INFO",
@@ -16,6 +18,11 @@
   "SmartCtlTimeoutSec": 30,
   "CollectorMaxAgeSec": 300,
   "CollectOnCacheMiss": false,
+  "Service": {
+    "StateIntervalMinutes": 15,
+    "InventoryIntervalHours": 12,
+    "StartupDelaySeconds": 3
+  },
   "Zabbix": {
     "Server": "192.168.0.166",
     "Host": "",

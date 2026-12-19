@@ -1,20 +1,32 @@
 #requires -Version 5.1
 <#
-    HwCollector - universal Windows hardware metrics collector for Zabbix.
+    HwCollector 1.0.2 - universal Windows hardware metrics collector for Zabbix.
+
+    The Windows service ('HwCollector', hwcollector-service.exe) runs two
+    independent collection schedules and writes two JSON documents:
+
+      * State     - variable metrics and component models every 15 minutes
+                    (out\hw_state.json);
+      * Inventory - S/N, P/N, part numbers and configuration hashes twice a
+                    day (out\hw_inventory.json).
+
+    Zabbix Agent 2 reads the files through UserParameters:
+      hwmetrics.state.get     -> hwcollector.exe -Mode GetState
+      hwinventory.get         -> hwcollector.exe -Mode GetInventory
 
     Modes:
-      Stdout     - collect and print a single-line JSON document to stdout.
-      File       - collect and atomically write the JSON document to OutputPath.
-      Send       - collect and send the document to Zabbix via zabbix_sender.
-      GetCached  - print the cached document; collect on cache miss.
-
-    The script is designed to run from a scheduled task as SYSTEM every minute,
-    while a Zabbix UserParameter reads the cached file:
-      UserParameter=hwmetrics.get,powershell.exe -NoProfile ... -Mode GetCached
+      State         - collect and atomically write the state JSON document.
+      Inventory     - collect and atomically write the inventory JSON document.
+      GetState      - print the cached state JSON document (never collects).
+      GetInventory  - print the cached inventory JSON document (never collects).
+      Stdout        - collect the legacy full document and print it.
+      File          - collect the legacy full document into OutputPath.
+      Send          - collect and send the full document via zabbix_sender.
+      GetCached     - legacy mode: print the cached full document.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Stdout', 'File', 'Send', 'GetCached')]
+    [ValidateSet('State', 'Inventory', 'GetState', 'GetInventory', 'Stdout', 'File', 'Send', 'GetCached')]
     [string]$Mode = 'Stdout',
     [string]$ConfigPath,
     [string]$OutputPath,
@@ -43,7 +55,7 @@ if ((Split-Path -Leaf $scriptRoot) -eq 'src' -and (Test-Path -LiteralPath (Join-
     PowerShell 5.1 compatible. No external modules required.
 #>
 
-$script:HwCollectorVersion = '1.0.1'
+$script:HwCollectorVersion = '1.0.2'
 $script:HwPlaceholders = @(
     '', 'to be filled by o.e.m.', 'to be filled by oem', 'default string',
     'system serial number', 'system manufacturer', 'system product name',
@@ -179,6 +191,8 @@ function Get-HwConfiguration {
 
     $defaults = [ordered]@{
         OutputPath                = 'out\hw_metrics.json'
+        StateOutputPath           = 'out\hw_state.json'
+        InventoryOutputPath       = 'out\hw_inventory.json'
         SmartDetailsPath          = 'out\smart'
         LogPath                   = 'logs\hwcollect.log'
         LogLevel                  = 'INFO'
@@ -195,6 +209,11 @@ function Get-HwConfiguration {
         SmartCtlTimeoutSec        = 30
         CollectorMaxAgeSec        = 300
         CollectOnCacheMiss        = $false
+        Service                   = [ordered]@{
+            StateIntervalMinutes     = 15
+            InventoryIntervalHours   = 12
+            StartupDelaySeconds      = 3
+        }
         Zabbix                    = [ordered]@{
             Server     = '127.0.0.1'
             Host       = ''
@@ -216,6 +235,8 @@ function Get-HwConfiguration {
     if ([string]::IsNullOrWhiteSpace($baseDirectory)) { $baseDirectory = (Get-Location).Path }
 
     $defaults.OutputPath = Resolve-HwPath -Path $defaults.OutputPath -BaseDirectory $baseDirectory
+    $defaults.StateOutputPath = Resolve-HwPath -Path $defaults.StateOutputPath -BaseDirectory $baseDirectory
+    $defaults.InventoryOutputPath = Resolve-HwPath -Path $defaults.InventoryOutputPath -BaseDirectory $baseDirectory
     $defaults.SmartDetailsPath = Resolve-HwPath -Path $defaults.SmartDetailsPath -BaseDirectory $baseDirectory
     $defaults.LogPath = Resolve-HwPath -Path $defaults.LogPath -BaseDirectory $baseDirectory
     $defaults.LhmLibraryPath = Resolve-HwPath -Path $defaults.LhmLibraryPath -BaseDirectory $baseDirectory
@@ -2651,6 +2672,278 @@ function Get-HwStorageInfo {
     return [pscustomobject]$result
 }
 
+# ---- src\lib\Profiles.ps1 ----
+<#
+    HwCollector 1.0.2 - document projections.
+
+    The collector gathers one internal hardware document, then writes two
+    independent JSON files on different schedules:
+      * hw_state.json     - variable metrics and component models (15 minutes);
+      * hw_inventory.json - inventory identity: S/N, P/N, part numbers and the
+                            configuration hashes used for replacement triggers
+                            (twice a day).
+#>
+
+function Get-HwObjectField {
+    [CmdletBinding()]
+    param($Object, [string]$Name)
+    if ($null -eq $Object) { return $null }
+    $value = $null
+    if ($Object -is [System.Collections.IDictionary]) {
+        if ($Object.Contains($Name)) { $value = $Object[$Name] }
+    } else {
+        $property = $Object.PSObject.Properties[$Name]
+        if ($property) { $value = $property.Value }
+    }
+    if ($null -eq $value) { return $null }
+    if ($value -is [string] -or $value.GetType().IsValueType) { return $value }
+    # Do not let PowerShell unroll arrays/dictionaries into the pipeline: an
+    # empty array must remain an array, a one-element array must stay an array.
+    return ,$value
+}
+
+function Select-HwFields {
+    [CmdletBinding()]
+    param($Object, [string[]]$Names)
+    $result = [ordered]@{}
+    foreach ($name in $Names) {
+        $result[$name] = Get-HwObjectField -Object $Object -Name $name
+    }
+    return $result
+}
+
+function Get-HwShortHash {
+    [CmdletBinding()]
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+    if ($null -eq $Text) { $Text = '' }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
+        $hash = $sha.ComputeHash($bytes)
+    } finally {
+        $sha.Dispose()
+    }
+    return (($hash[0..7] | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+
+function ConvertTo-HwHashPart {
+    [CmdletBinding()]
+    param($Value)
+    if ($null -eq $Value) { return '' }
+    if ($Value -is [bool]) { if ($Value) { return '1' } else { return '0' } }
+    if ($Value -is [System.IFormattable]) {
+        return ([string]$Value.ToString($null, [Globalization.CultureInfo]::InvariantCulture)).Trim().ToUpperInvariant()
+    }
+    return ([string]$Value).Trim().ToUpperInvariant()
+}
+
+function Get-HwStateDocument {
+    [CmdletBinding()]
+    param($Document)
+
+    $state = [ordered]@{
+        schema            = 2
+        collector         = (Select-HwFields $Document.collector @('name', 'version', 'mode', 'host', 'fqdn', 'duration_ms', 'errors'))
+        collected_at      = (Get-HwObjectField $Document 'collected_at')
+        collected_at_unix = (Get-HwObjectField $Document 'collected_at_unix')
+        uptime_seconds    = (Get-HwObjectField $Document 'uptime_seconds')
+        system            = (Select-HwFields $Document.system @('hostname', 'manufacturer', 'model', 'os_name', 'os_version', 'os_build', 'os_architecture', 'last_boot', 'is_admin'))
+        motherboard       = (Select-HwFields $Document.motherboard @('manufacturer', 'product', 'version', 'chipset', 'chipset_source', 'bios_vendor', 'bios_version', 'bios_date', 'board_type'))
+        cpu               = (Select-HwFields $Document.cpu @('name', 'manufacturer', 'socket', 'cores', 'threads', 'current_clock_mhz', 'load_pct', 'temperature_c', 'temperature_max_core_c', 'power_w', 'voltage_v', 'source'))
+    }
+    $state.collector['mode'] = 'State'
+
+    # Memory: module identity is limited to slot/type/speed/size/temperature.
+    $memory = Select-HwFields $Document.memory @('total_gb', 'used_gb', 'free_gb', 'used_pct', 'type', 'speed_mts', 'voltage_v', 'slots_total', 'slots_used', 'slots_free', 'temperature_max_c')
+    $memoryModules = @()
+    $memoryMap = [ordered]@{}
+    foreach ($module in (Get-HwObjectField $Document.memory 'modules')) {
+        $item = Select-HwFields $module @('id', 'slot', 'bank', 'installed', 'size_gb', 'type', 'form_factor', 'configured_speed_mts', 'temperature_c')
+        $memoryModules += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $memoryMap[$id] = $item }
+    }
+    $memory['modules'] = @($memoryModules)
+    $memory['modules_map'] = $memoryMap
+    $state['memory'] = $memory
+
+    # GPUs: model/vendor/state only; serials, P/N and firmware live in inventory.
+    $gpuList = @()
+    $gpuMap = [ordered]@{}
+    foreach ($gpu in (Get-HwObjectField $Document.gpus 'gpus')) {
+        $item = Select-HwFields $gpu @('id', 'index', 'name', 'vendor', 'manufacturer', 'board_partner', 'vram_total_mb', 'vram_used_mb', 'vram_used_pct', 'vram_type', 'load_pct', 'temperature_c', 'hotspot_c', 'memory_temp_c', 'fan_speed_pct', 'fan_speed_rpm', 'power_w', 'virtual')
+        $gpuList += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $gpuMap[$id] = $item }
+    }
+    $state['gpus'] = [ordered]@{
+        count   = @($gpuList).Count
+        gpus    = @($gpuList)
+        gpu_map = $gpuMap
+    }
+
+    # Storage: model, capacity, health and runtime counters; no serial/firmware/attributes.
+    $diskList = @()
+    $diskMap = [ordered]@{}
+    foreach ($disk in (Get-HwObjectField $Document.storage 'disks')) {
+        $item = Select-HwFields $disk @('id', 'index', 'model', 'manufacturer', 'media_type', 'bus_type', 'interface', 'capacity_gb', 'temperature_c', 'power_on_hours', 'power_cycles', 'load_pct', 'read_bps', 'write_bps', 'queue_length', 'used_pct', 'free_gb', 'used_gb', 'volumes')
+        $sourceHealth = Get-HwObjectField $disk 'health'
+        $item['health'] = Select-HwFields $sourceHealth @('percent', 'status', 'reasons', 'source')
+        $sourceSmart = Get-HwObjectField $disk 'smart'
+        $item['smart'] = Select-HwFields $sourceSmart @('source', 'status', 'temperature_c', 'power_on_hours', 'power_cycles', 'percentage_used', 'available_spare', 'available_spare_threshold', 'media_errors', 'critical_warning', 'data_written_gb', 'data_read_gb', 'reallocated_sectors', 'pending_sectors', 'uncorrectable_sectors', 'crc_errors', 'reported_uncorrect', 'attributes_count')
+        $diskList += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $diskMap[$id] = $item }
+    }
+    $state['storage'] = [ordered]@{
+        disks         = @($diskList)
+        storage_map   = $diskMap
+        smart_summary = (Select-HwFields $Document.storage.smart_summary @('disks_total', 'disks_ssd', 'disks_hdd', 'health_min_pct', 'smart_failed', 'temperature_max_c', 'total_capacity_gb'))
+    }
+
+    # Cooling: names, RPM and controls (fan LLD is part of the state template).
+    $fanList = @()
+    $fanMap = [ordered]@{}
+    foreach ($fan in (Get-HwObjectField $Document.cooling 'fans')) {
+        $item = Select-HwFields $fan @('id', 'name', 'type', 'rpm', 'raw_rpm', 'plausible', 'control_pct', 'running')
+        $fanList += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $fanMap[$id] = $item }
+    }
+    $state['cooling'] = Select-HwFields $Document.cooling @('cpu_fan_rpm', 'pump_rpm', 'pump_present', 'case_fans_rpm', 'case_fans_running', 'liquid_cooling_present', 'liquid_cooling_status', 'liquid_cooling_devices', 'liquid_cooling_confidence', 'fans_implausible')
+    $state['cooling']['fans'] = @($fanList)
+    $state['cooling']['fan_map'] = $fanMap
+
+    $state['temperatures'] = Select-HwFields $Document.temperatures @('cpu_package_c', 'cpu_core_max_c', 'gpu_core_c', 'gpu_hotspot_c', 'gpu_memory_c', 'vrm_c', 'chipset_c', 'motherboard_c', 'cpu_socket_c', 'storage_max_c')
+    $state['voltages'] = Select-HwFields $Document.voltages @('cmos_battery_v', 'cpu_core_v', 'dimm_v', 'rail_12v_v', 'rail_5v_v', 'rail_3v3_v', 'source')
+    $state['summary'] = Select-HwFields $Document.summary @('health_status', 'issues_total', 'issues_critical', 'issues_warning', 'cpu_load_pct', 'cpu_temperature_c', 'gpu_load_pct', 'gpu_temperature_c', 'ram_used_pct', 'ram_total_gb', 'disk_load_pct', 'disk_temperature_max_c', 'disk_health_min_pct', 'disk_status_worst', 'smart_failed', 'fans_total', 'fans_running', 'fans_implausible', 'liquid_cooling_present', 'cmos_battery_v', 'uptime_seconds')
+    $issueList = @()
+    foreach ($issue in (Get-HwObjectField $Document 'issues')) {
+        $issueList += Select-HwFields $issue @('code', 'severity', 'message')
+    }
+    $state['issues'] = @($issueList)
+    return $state
+}
+
+function Get-HwInventoryDocument {
+    [CmdletBinding()]
+    param($Document)
+
+    $inventory = [ordered]@{
+        schema            = 2
+        collector         = (Select-HwFields $Document.collector @('name', 'version', 'mode', 'host', 'fqdn', 'duration_ms', 'errors'))
+        collected_at      = (Get-HwObjectField $Document 'collected_at')
+        collected_at_unix = (Get-HwObjectField $Document 'collected_at_unix')
+        uptime_seconds    = (Get-HwObjectField $Document 'uptime_seconds')
+        system            = (Select-HwFields $Document.system @('hostname', 'manufacturer', 'model', 'serial_number', 'uuid', 'os_name', 'os_version', 'os_build', 'os_architecture', 'last_boot', 'is_admin'))
+        motherboard       = (Select-HwFields $Document.motherboard @('manufacturer', 'product', 'part_number', 'part_number_source', 'serial_number', 'version', 'chipset', 'chipset_source', 'bios_vendor', 'bios_version', 'bios_date', 'board_type'))
+        cpu               = (Select-HwFields $Document.cpu @('name', 'manufacturer', 'part_number', 'serial_number', 'processor_id', 'socket', 'cores', 'threads', 'base_clock_mhz', 'max_clock_mhz', 'l2_cache_kb', 'l3_cache_kb'))
+    }
+    $inventory.collector['mode'] = 'Inventory'
+
+    # Memory inventory: SPD fields, including S/N and P/N.
+    $memory = Select-HwFields $Document.memory @('total_gb', 'type', 'speed_mts', 'voltage_v', 'slots_total', 'slots_used', 'slots_free')
+    $moduleFields = @('id', 'slot', 'bank', 'installed', 'size_gb', 'type', 'form_factor', 'speed_mts', 'configured_speed_mts', 'voltage_v', 'manufacturer', 'part_number', 'serial_number')
+    $modules = @()
+    $modulesMap = [ordered]@{}
+    foreach ($module in (Get-HwObjectField $Document.memory 'modules')) {
+        $item = Select-HwFields $module $moduleFields
+        $modules += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $modulesMap[$id] = $item }
+    }
+    $slots = @()
+    foreach ($slot in (Get-HwObjectField $Document.memory 'slots')) {
+        $slots += Select-HwFields $slot $moduleFields
+    }
+    $memory['modules'] = @($modules)
+    $memory['slots'] = @($slots)
+    $memory['modules_map'] = $modulesMap
+    $inventory['memory'] = $memory
+
+    # GPU inventory: PCI IDs, P/N, S/N, UUID, VBIOS/driver.
+    $gpuFields = @('id', 'index', 'name', 'vendor', 'manufacturer', 'board_partner', 'pn', 'pn_source', 'serial_number', 'uuid', 'pnp_device_id', 'vram_total_mb', 'vram_type', 'driver_version', 'driver_version_windows', 'driver_date', 'vbios_version', 'virtual')
+    $gpuList = @()
+    $gpuMap = [ordered]@{}
+    foreach ($gpu in (Get-HwObjectField $Document.gpus 'gpus')) {
+        $item = Select-HwFields $gpu $gpuFields
+        $gpuList += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $gpuMap[$id] = $item }
+    }
+    $inventory['gpus'] = [ordered]@{
+        count   = @($gpuList).Count
+        gpus    = @($gpuList)
+        gpu_map = $gpuMap
+    }
+
+    # Storage inventory: model, P/N, S/N, firmware, capacity, SMART identity/health.
+    $diskFields = @('id', 'index', 'model', 'manufacturer', 'part_number', 'serial_number', 'firmware', 'media_type', 'bus_type', 'interface', 'capacity_gb', 'volumes')
+    $smartFields = @('source', 'status', 'power_on_hours', 'power_cycles', 'percentage_used', 'available_spare', 'available_spare_threshold', 'media_errors', 'critical_warning', 'data_written_gb', 'data_read_gb', 'reallocated_sectors', 'pending_sectors', 'uncorrectable_sectors', 'crc_errors', 'reported_uncorrect')
+    $diskList = @()
+    $diskMap = [ordered]@{}
+    foreach ($disk in (Get-HwObjectField $Document.storage 'disks')) {
+        $item = Select-HwFields $disk $diskFields
+        $item['health'] = Select-HwFields (Get-HwObjectField $disk 'health') @('percent', 'status', 'reasons', 'source')
+        $item['smart'] = Select-HwFields (Get-HwObjectField $disk 'smart') $smartFields
+        $diskList += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $diskMap[$id] = $item }
+    }
+    $inventory['storage'] = [ordered]@{
+        disks         = @($diskList)
+        storage_map   = $diskMap
+        smart_summary = (Select-HwFields $Document.storage.smart_summary @('disks_total', 'disks_ssd', 'disks_hdd', 'health_min_pct', 'smart_failed', 'total_capacity_gb'))
+    }
+
+    # Configuration hashes: stable fingerprints used by replacement triggers.
+    $systemParts = @('manufacturer', 'model', 'serial_number', 'uuid') | ForEach-Object { ConvertTo-HwHashPart (Get-HwObjectField $inventory.system $_) }
+    $boardParts = @('manufacturer', 'product', 'serial_number', 'part_number', 'version') | ForEach-Object { ConvertTo-HwHashPart (Get-HwObjectField $inventory.motherboard $_) }
+    $cpuParts = @('name', 'manufacturer', 'part_number', 'serial_number', 'processor_id', 'socket') | ForEach-Object { ConvertTo-HwHashPart (Get-HwObjectField $inventory.cpu $_) }
+
+    $memoryLines = @()
+    foreach ($module in @($inventory.memory.modules | Sort-Object { [string](Get-HwObjectField $_ 'id') })) {
+        $parts = @('id', 'slot', 'size_gb', 'type', 'form_factor', 'manufacturer', 'part_number', 'serial_number') | ForEach-Object { ConvertTo-HwHashPart (Get-HwObjectField $module $_) }
+        $memoryLines += ($parts -join '|')
+    }
+    $gpuLines = @()
+    foreach ($gpu in @($inventory.gpus.gpus | Sort-Object { [int](Get-HwObjectField $_ 'index') })) {
+        $parts = @('index', 'name', 'vendor', 'board_partner', 'pn', 'serial_number', 'uuid', 'vram_total_mb', 'vram_type') | ForEach-Object { ConvertTo-HwHashPart (Get-HwObjectField $gpu $_) }
+        $gpuLines += ($parts -join '|')
+    }
+    $diskLines = @()
+    foreach ($disk in @($inventory.storage.disks | Sort-Object { [int](Get-HwObjectField $_ 'index') })) {
+        $parts = @('index', 'model', 'part_number', 'serial_number', 'capacity_gb', 'media_type', 'bus_type') | ForEach-Object { ConvertTo-HwHashPart (Get-HwObjectField $disk $_) }
+        $diskLines += ($parts -join '|')
+    }
+
+    $systemHash = Get-HwShortHash ($systemParts -join '|')
+    $boardHash = Get-HwShortHash ($boardParts -join '|')
+    $cpuHash = Get-HwShortHash ($cpuParts -join '|')
+    $memoryHash = Get-HwShortHash ($memoryLines -join ';')
+    $gpuHash = Get-HwShortHash ($gpuLines -join ';')
+    $storageHash = Get-HwShortHash ($diskLines -join ';')
+    $configHash = Get-HwShortHash ('{0}|{1}|{2}|{3}|{4}|{5}' -f $systemHash, $boardHash, $cpuHash, $memoryHash, $gpuHash, $storageHash)
+
+    $moduleCount = @($inventory.memory.modules).Count
+    $gpuCount = @($inventory.gpus.gpus).Count
+    $diskCount = @($inventory.storage.disks).Count
+    $inventory['inventory'] = [ordered]@{
+        config_hash       = $configHash
+        system_hash       = $systemHash
+        motherboard_hash  = $boardHash
+        cpu_hash          = $cpuHash
+        memory_hash       = $memoryHash
+        gpu_hash          = $gpuHash
+        storage_hash      = $storageHash
+        components_total  = (1 + 1 + 1 + $moduleCount + $gpuCount + $diskCount)
+        memory_modules    = $moduleCount
+        gpus              = $gpuCount
+        disks             = $diskCount
+    }
+    return $inventory
+}
+
 
 
 if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
@@ -3040,12 +3333,83 @@ function Get-HwFreshDocument {
     return [pscustomobject]@{ source = 'collector'; json = $json; age_sec = 0 }
 }
 
+function Get-HwCachedJson {
+    [CmdletBinding()]
+    param([string]$Path, [string]$Kind)
+    $cached = Read-HwCacheJson -Path $Path
+    if (-not [string]::IsNullOrWhiteSpace($cached)) { return $cached.Trim() }
+    $errorDocument = [ordered]@{
+        schema            = 2
+        collector         = [ordered]@{
+            name        = 'HwCollector'
+            version     = $script:HwCollectorVersion
+            mode        = $Kind
+            host        = (Get-HwHostName)
+            fqdn        = (Get-HwHostFqdn)
+            duration_ms = $null
+            errors      = @([ordered]@{ stage = 'cache'; message = "No $Kind JSON document found at '$Path'." })
+        }
+        collected_at      = (Get-HwIsoTimestamp)
+        collected_at_unix = 0
+        error             = "No $Kind JSON document found at '$Path'."
+    }
+    return (ConvertTo-HwJson -InputObject $errorDocument -Depth 6)
+}
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 $exitCode = 0
+$collectModes = @('State', 'Inventory', 'Stdout', 'File', 'Send', 'GetCached')
+$collectionMutex = $null
+$collectionMutexHeld = $false
 try {
+    if ($collectModes -contains $Mode) {
+        # Only one collection pass may run at a time (service, agent test or a
+        # manual start). Wait for the previous pass instead of racing LHM/SMART.
+        # A non-elevated console cannot create a Global mutex: fall back to Local.
+        try {
+            $collectionMutex = New-Object System.Threading.Mutex($false, 'Global\HwCollectorCollect')
+        } catch {
+            try { $collectionMutex = New-Object System.Threading.Mutex($false, 'Local\HwCollectorCollect') } catch { $collectionMutex = $null }
+        }
+        if ($collectionMutex) {
+            try {
+                $collectionMutexHeld = $collectionMutex.WaitOne([TimeSpan]::FromSeconds(240))
+            } catch [System.Threading.AbandonedMutexException] {
+                $collectionMutexHeld = $true
+            }
+            if (-not $collectionMutexHeld) {
+                throw 'Another HwCollector collection is already running.'
+            }
+        }
+    }
+
     switch ($Mode) {
+        'State' {
+            $document = Invoke-HwCollection -Config $config
+            $profile = Get-HwStateDocument -Document $document
+            $json = ConvertTo-HwJson -InputObject $profile -Depth 12
+            Write-HwJsonAtomic -Path $config.StateOutputPath -Json $json
+            $size = (Get-Item -LiteralPath $config.StateOutputPath).Length
+            Write-HwCollectorLog ('Collected state metrics: {0} bytes, {1} ms' -f $size, $document.collector.duration_ms)
+            if ($Pretty) { Write-Output $json }
+        }
+        'Inventory' {
+            $document = Invoke-HwCollection -Config $config
+            $profile = Get-HwInventoryDocument -Document $document
+            $json = ConvertTo-HwJson -InputObject $profile -Depth 12
+            Write-HwJsonAtomic -Path $config.InventoryOutputPath -Json $json
+            $size = (Get-Item -LiteralPath $config.InventoryOutputPath).Length
+            Write-HwCollectorLog ('Collected inventory: {0} bytes, {1} ms' -f $size, $document.collector.duration_ms)
+            if ($Pretty) { Write-Output $json }
+        }
+        'GetState' {
+            Write-Output (Get-HwCachedJson -Path $config.StateOutputPath -Kind 'State')
+        }
+        'GetInventory' {
+            Write-Output (Get-HwCachedJson -Path $config.InventoryOutputPath -Kind 'Inventory')
+        }
         'Stdout' {
             $document = Invoke-HwCollection -Config $config
             $json = ConvertTo-HwJson -InputObject $document -Pretty:$Pretty -Depth 12
@@ -3095,23 +3459,41 @@ try {
     }
 } catch {
     $exitCode = 1
-    Write-HwCollectorLog "Fatal: $($_.Exception.Message)" 'ERROR'
-    $errorJson = ConvertTo-HwJson -InputObject ([ordered]@{
-        schema            = 1
-        collector         = [ordered]@{
-            name        = 'HwCollector'
-            version     = $script:HwCollectorVersion
-            mode        = $Mode
-            host        = $env:COMPUTERNAME
-            fqdn        = $env:COMPUTERNAME
-            duration_ms = $null
-            errors      = @([ordered]@{ stage = 'collector'; message = $_.Exception.Message })
-        }
-        collected_at      = (Get-HwIsoTimestamp)
-        collected_at_unix = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        error             = $_.Exception.Message
-    }) -Depth 6
-    if ($Mode -eq 'Stdout' -or $Mode -eq 'GetCached') { Write-Output $errorJson }
-    elseif ($Mode -eq 'File') { try { Write-HwJsonAtomic -Path $config.OutputPath -Json $errorJson } catch { } }
+    $errorMessage = $_.Exception.Message
+    Write-HwCollectorLog "Fatal: $errorMessage" 'ERROR'
+    if ($Mode -in @('GetState', 'GetInventory')) {
+        $kind = if ($Mode -eq 'GetState') { 'State' } else { 'Inventory' }
+        Write-Output (ConvertTo-HwJson -InputObject ([ordered]@{
+            schema            = 2
+            collector         = [ordered]@{ name = 'HwCollector'; version = $script:HwCollectorVersion; mode = $kind; host = (Get-HwHostName); duration_ms = $null; errors = @([ordered]@{ stage = 'collector'; message = $errorMessage }) }
+            collected_at      = (Get-HwIsoTimestamp)
+            collected_at_unix = 0
+            error             = $errorMessage
+        }) -Depth 6)
+        $exitCode = 0
+    } else {
+        $errorJson = ConvertTo-HwJson -InputObject ([ordered]@{
+            schema            = 2
+            collector         = [ordered]@{
+                name        = 'HwCollector'
+                version     = $script:HwCollectorVersion
+                mode        = $Mode
+                host        = $env:COMPUTERNAME
+                fqdn        = $env:COMPUTERNAME
+                duration_ms = $null
+                errors      = @([ordered]@{ stage = 'collector'; message = $errorMessage })
+            }
+            collected_at      = (Get-HwIsoTimestamp)
+            collected_at_unix = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            error             = $errorMessage
+        }) -Depth 6
+        if ($Mode -eq 'Stdout' -or $Mode -eq 'GetCached') { Write-Output $errorJson }
+        elseif ($Mode -eq 'File') { try { Write-HwJsonAtomic -Path $config.OutputPath -Json $errorJson } catch { } }
+    }
+} finally {
+    if ($collectionMutex) {
+        if ($collectionMutexHeld) { try { $collectionMutex.ReleaseMutex() } catch { } }
+        try { $collectionMutex.Dispose() } catch { }
+    }
 }
 exit $exitCode

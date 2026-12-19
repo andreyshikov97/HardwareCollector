@@ -4,11 +4,13 @@
 
     Output (dist\ by default):
       hwcollector.exe           - self-contained collector (all lib scripts merged)
+      hwcollector-service.exe   - Windows service host (no Task Scheduler)
       install.exe               - installer
       uninstall.exe             - uninstaller
       config\hwcollector.json   - configuration
       lib\*.dll                 - LibreHardwareMonitor runtime
-      zabbix_template_hwcollector.yaml
+      zabbix_template_hwcollector_state.yaml      - state template (15m)
+      zabbix_template_hwcollector_inventory.yaml  - inventory/parts template (12h)
 
     Usage:
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_exe.ps1
@@ -28,8 +30,8 @@ $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if ([string]::IsNullOrWhiteSpace($OutputDir)) { $OutputDir = Join-Path $root 'dist' }
 $buildDir = Join-Path $root 'build'
 $defaultDist = Join-Path $root 'dist'
-$version = '1.0.1.0'
-$shortVersion = '1.0.1'
+$version = '1.0.2.0'
+$shortVersion = '1.0.2'
 
 if (-not (Get-Module -ListAvailable ps2exe)) {
     throw 'The ps2exe module is required. Install-Module ps2exe -Scope CurrentUser.'
@@ -89,7 +91,7 @@ $startMarker = '$scriptPath = $MyInvocation.MyCommand.Path'
 $start = $main.IndexOf($startMarker, [StringComparison]::Ordinal)
 if ($start -lt 0) { throw 'Cannot find the script-root block in HwCollector.ps1.' }
 
-$endMarker = ". (Join-Path `$scriptRoot 'lib\Providers.ps1')"
+$endMarker = ". (Join-Path `$scriptRoot 'lib\Profiles.ps1')"
 $end = $main.IndexOf($endMarker, [StringComparison]::Ordinal)
 if ($end -lt 0) { throw 'Cannot find the last dot-source line in HwCollector.ps1.' }
 $end = $main.IndexOf("`n", $end)
@@ -109,7 +111,7 @@ if ((Split-Path -Leaf $scriptRoot) -eq 'src' -and (Test-Path -LiteralPath (Join-
 }
 '@
 
-$libNames = @('Common.ps1', 'Smbios.ps1', 'Sensors.Lhm.ps1', 'Smart.ps1', 'Providers.ps1')
+$libNames = @('Common.ps1', 'Smbios.ps1', 'Sensors.Lhm.ps1', 'Smart.ps1', 'Providers.ps1', 'Profiles.ps1')
 $libBuilder = New-Object System.Text.StringBuilder
 foreach ($libName in $libNames) {
     $libPath = Join-Path $root ("src\lib\{0}" -f $libName)
@@ -136,7 +138,23 @@ Write-Host ("Merged collector: {0:N0} bytes, syntax OK" -f (Get-Item -LiteralPat
 
 $collectorExe = Join-Path $OutputDir 'hwcollector.exe'
 Invoke-HwCompile -InputFile $mergedPath -OutputFile $collectorExe -Title 'HwCollector' `
-    -Description 'Windows hardware metrics collector for Zabbix.'
+    -Description 'Windows hardware metrics collector for Zabbix (state every 15 min, inventory twice a day).'
+
+# ---------------------------------------------------------------------------
+# 1b. Compile the Windows service host (C# / .NET Framework 4.x, no external deps).
+# ---------------------------------------------------------------------------
+$serviceSource = Join-Path $root 'src\service\HwCollectorService.cs'
+$serviceExe = Join-Path $OutputDir 'hwcollector-service.exe'
+if (-not (Test-Path -LiteralPath $serviceSource)) { throw "Service source not found: $serviceSource" }
+$csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+if (-not (Test-Path -LiteralPath $csc)) { throw "C# compiler not found: $csc" }
+Write-Host ("Compiling HwCollectorService.cs -> {0}" -f $serviceExe)
+$cscArgs = '/nologo /target:exe /platform:x64 /optimize+ /out:"{0}" /reference:System.ServiceProcess.dll /reference:System.Web.Extensions.dll "{1}"' -f $serviceExe, $serviceSource
+$cscProcess = Start-Process -FilePath $csc -ArgumentList $cscArgs -Wait -PassThru -NoNewWindow
+if ($cscProcess.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $serviceExe)) {
+    throw ("Service host compilation failed with exit code {0}." -f $cscProcess.ExitCode)
+}
+Write-Host ("  OK: {0:N0} bytes" -f (Get-Item -LiteralPath $serviceExe).Length)
 
 # ---------------------------------------------------------------------------
 # 2. Stage the distribution payload.
@@ -154,9 +172,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $lhmSource 'LibreHardwareMonitorLib.
 }
 Copy-Item -Path (Join-Path $lhmSource '*.dll') -Destination $libTarget -Force
 
-$yamlSource = Join-Path $root 'deploy\zabbix_template_hwcollector.yaml'
-if (Test-Path -LiteralPath $yamlSource) {
-    Copy-Item -LiteralPath $yamlSource -Destination (Join-Path $OutputDir 'zabbix_template_hwcollector.yaml') -Force
+$yamlSources = @(
+    'zabbix_template_hwcollector_state.yaml',
+    'zabbix_template_hwcollector_inventory.yaml'
+)
+foreach ($yamlName in $yamlSources) {
+    $yamlSource = Join-Path $root ('deploy\' + $yamlName)
+    if (Test-Path -LiteralPath $yamlSource) {
+        Copy-Item -LiteralPath $yamlSource -Destination (Join-Path $OutputDir $yamlName) -Force
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -187,17 +211,43 @@ if (-not $SkipInstallers) {
 # 4. Optional smoke test of the compiled collector.
 # ---------------------------------------------------------------------------
 if ($TestCollector) {
-    Write-Host 'Running compiled collector smoke test (GetCached)...'
-    Push-Location $env:TEMP
+    # The compiled ps2exe collector cannot run from a path with non-ASCII
+    # characters (the repository path contains Cyrillic). The production path
+    # C:\ProgramData\HWCollector is ASCII; mirror that here for the smoke test.
+    Write-Host 'Running compiled collector smoke test (State + Inventory + getters)...'
+    $smokeRoot = Join-Path $env:ProgramData 'hwcollector-build-smoke'
+    if (Test-Path -LiteralPath $smokeRoot) { Remove-Item -LiteralPath $smokeRoot -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Join-Path $smokeRoot 'config') | Out-Null
     try {
-        $raw = (& $collectorExe -Mode GetCached -NoLog 2>&1) -join "`n"
+        Copy-Item -LiteralPath $collectorExe -Destination (Join-Path $smokeRoot 'hwcollector.exe') -Force
+        Copy-Item -LiteralPath (Join-Path $OutputDir 'config\hwcollector.json') -Destination (Join-Path $smokeRoot 'config\hwcollector.json') -Force
+        Copy-Item -LiteralPath (Join-Path $OutputDir 'lib') -Destination (Join-Path $smokeRoot 'lib') -Recurse -Force
+        $smokeConfigPath = Join-Path $smokeRoot 'config\hwcollector.json'
+        $smokeConfig = Get-Content -LiteralPath $smokeConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $smokeConfig.LhmLibraryPath = Join-Path $smokeRoot 'lib\LibreHardwareMonitorLib.dll'
+        [IO.File]::WriteAllText($smokeConfigPath, ($smokeConfig | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding($false)))
+        $smokeExe = Join-Path $smokeRoot 'hwcollector.exe'
+        Push-Location $smokeRoot
+        try {
+            & $smokeExe -Mode State -NoLog 2>&1 | Out-Null
+            & $smokeExe -Mode Inventory -NoLog 2>&1 | Out-Null
+            $stateRaw = (& $smokeExe -Mode GetState -NoLog 2>&1) -join "`n"
+            $inventoryRaw = (& $smokeExe -Mode GetInventory -NoLog 2>&1) -join "`n"
+        } finally {
+            Pop-Location
+        }
+        [IO.File]::WriteAllText((Join-Path $buildDir 'smoke_state.json'), $stateRaw, (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText((Join-Path $buildDir 'smoke_inventory.json'), $inventoryRaw, (New-Object Text.UTF8Encoding($false)))
+        if ($stateRaw -notmatch '"schema"\s*:\s*2' -or $stateRaw -notmatch '"mode"\s*:\s*"State"' -or $stateRaw -notmatch '"storage_map"\s*:\s*\{' -or $stateRaw -notmatch '"issues"\s*:\s*\[' -or $stateRaw -notmatch '"volumes"\s*:\s*\[' -or $stateRaw -match '"serial_number"\s*:\s*"[^"]' -or $stateRaw -match '"config_hash"') {
+            throw ('Collector smoke test failed (state): ' + $stateRaw.Substring(0, [Math]::Min(400, $stateRaw.Length)))
+        }
+        if ($inventoryRaw -notmatch '"schema"\s*:\s*2' -or $inventoryRaw -notmatch '"mode"\s*:\s*"Inventory"' -or $inventoryRaw -notmatch '"config_hash"' -or $inventoryRaw -notmatch '"part_number"' -or $inventoryRaw -notmatch '"storage_hash"' -or $inventoryRaw -notmatch '"volumes"\s*:\s*\[') {
+            throw ('Collector smoke test failed (inventory): ' + $inventoryRaw.Substring(0, [Math]::Min(400, $inventoryRaw.Length)))
+        }
+        Write-Host ("  OK: state JSON {0:N0} chars, inventory JSON {1:N0} chars" -f $stateRaw.Length, $inventoryRaw.Length)
     } finally {
-        Pop-Location
+        Remove-Item -LiteralPath $smokeRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
-    if ($raw -notmatch '"schema"\s*:\s*1') {
-        throw ('Collector smoke test failed: ' + $raw.Substring(0, [Math]::Min(400, $raw.Length)))
-    }
-    Write-Host ("  OK: {0:N0} chars of JSON" -f $raw.Length)
 }
 
 Write-Host ''

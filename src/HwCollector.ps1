@@ -1,20 +1,32 @@
 #requires -Version 5.1
 <#
-    HwCollector - universal Windows hardware metrics collector for Zabbix.
+    HwCollector 1.0.2 - universal Windows hardware metrics collector for Zabbix.
+
+    The Windows service ('HwCollector', hwcollector-service.exe) runs two
+    independent collection schedules and writes two JSON documents:
+
+      * State     - variable metrics and component models every 15 minutes
+                    (out\hw_state.json);
+      * Inventory - S/N, P/N, part numbers and configuration hashes twice a
+                    day (out\hw_inventory.json).
+
+    Zabbix Agent 2 reads the files through UserParameters:
+      hwmetrics.state.get     -> hwcollector.exe -Mode GetState
+      hwinventory.get         -> hwcollector.exe -Mode GetInventory
 
     Modes:
-      Stdout     - collect and print a single-line JSON document to stdout.
-      File       - collect and atomically write the JSON document to OutputPath.
-      Send       - collect and send the document to Zabbix via zabbix_sender.
-      GetCached  - print the cached document; collect on cache miss.
-
-    The script is designed to run from a scheduled task as SYSTEM every minute,
-    while a Zabbix UserParameter reads the cached file:
-      UserParameter=hwmetrics.get,powershell.exe -NoProfile ... -Mode GetCached
+      State         - collect and atomically write the state JSON document.
+      Inventory     - collect and atomically write the inventory JSON document.
+      GetState      - print the cached state JSON document (never collects).
+      GetInventory  - print the cached inventory JSON document (never collects).
+      Stdout        - collect the legacy full document and print it.
+      File          - collect the legacy full document into OutputPath.
+      Send          - collect and send the full document via zabbix_sender.
+      GetCached     - legacy mode: print the cached full document.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Stdout', 'File', 'Send', 'GetCached')]
+    [ValidateSet('State', 'Inventory', 'GetState', 'GetInventory', 'Stdout', 'File', 'Send', 'GetCached')]
     [string]$Mode = 'Stdout',
     [string]$ConfigPath,
     [string]$OutputPath,
@@ -42,6 +54,7 @@ if ((Split-Path -Leaf $scriptRoot) -eq 'src' -and (Test-Path -LiteralPath (Join-
 . (Join-Path $scriptRoot 'lib\Sensors.Lhm.ps1')
 . (Join-Path $scriptRoot 'lib\Smart.ps1')
 . (Join-Path $scriptRoot 'lib\Providers.ps1')
+. (Join-Path $scriptRoot 'lib\Profiles.ps1')
 
 if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
     $candidate = Join-Path $projectRoot 'config\hwcollector.json'
@@ -430,12 +443,83 @@ function Get-HwFreshDocument {
     return [pscustomobject]@{ source = 'collector'; json = $json; age_sec = 0 }
 }
 
+function Get-HwCachedJson {
+    [CmdletBinding()]
+    param([string]$Path, [string]$Kind)
+    $cached = Read-HwCacheJson -Path $Path
+    if (-not [string]::IsNullOrWhiteSpace($cached)) { return $cached.Trim() }
+    $errorDocument = [ordered]@{
+        schema            = 2
+        collector         = [ordered]@{
+            name        = 'HwCollector'
+            version     = $script:HwCollectorVersion
+            mode        = $Kind
+            host        = (Get-HwHostName)
+            fqdn        = (Get-HwHostFqdn)
+            duration_ms = $null
+            errors      = @([ordered]@{ stage = 'cache'; message = "No $Kind JSON document found at '$Path'." })
+        }
+        collected_at      = (Get-HwIsoTimestamp)
+        collected_at_unix = 0
+        error             = "No $Kind JSON document found at '$Path'."
+    }
+    return (ConvertTo-HwJson -InputObject $errorDocument -Depth 6)
+}
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 $exitCode = 0
+$collectModes = @('State', 'Inventory', 'Stdout', 'File', 'Send', 'GetCached')
+$collectionMutex = $null
+$collectionMutexHeld = $false
 try {
+    if ($collectModes -contains $Mode) {
+        # Only one collection pass may run at a time (service, agent test or a
+        # manual start). Wait for the previous pass instead of racing LHM/SMART.
+        # A non-elevated console cannot create a Global mutex: fall back to Local.
+        try {
+            $collectionMutex = New-Object System.Threading.Mutex($false, 'Global\HwCollectorCollect')
+        } catch {
+            try { $collectionMutex = New-Object System.Threading.Mutex($false, 'Local\HwCollectorCollect') } catch { $collectionMutex = $null }
+        }
+        if ($collectionMutex) {
+            try {
+                $collectionMutexHeld = $collectionMutex.WaitOne([TimeSpan]::FromSeconds(240))
+            } catch [System.Threading.AbandonedMutexException] {
+                $collectionMutexHeld = $true
+            }
+            if (-not $collectionMutexHeld) {
+                throw 'Another HwCollector collection is already running.'
+            }
+        }
+    }
+
     switch ($Mode) {
+        'State' {
+            $document = Invoke-HwCollection -Config $config
+            $profile = Get-HwStateDocument -Document $document
+            $json = ConvertTo-HwJson -InputObject $profile -Depth 12
+            Write-HwJsonAtomic -Path $config.StateOutputPath -Json $json
+            $size = (Get-Item -LiteralPath $config.StateOutputPath).Length
+            Write-HwCollectorLog ('Collected state metrics: {0} bytes, {1} ms' -f $size, $document.collector.duration_ms)
+            if ($Pretty) { Write-Output $json }
+        }
+        'Inventory' {
+            $document = Invoke-HwCollection -Config $config
+            $profile = Get-HwInventoryDocument -Document $document
+            $json = ConvertTo-HwJson -InputObject $profile -Depth 12
+            Write-HwJsonAtomic -Path $config.InventoryOutputPath -Json $json
+            $size = (Get-Item -LiteralPath $config.InventoryOutputPath).Length
+            Write-HwCollectorLog ('Collected inventory: {0} bytes, {1} ms' -f $size, $document.collector.duration_ms)
+            if ($Pretty) { Write-Output $json }
+        }
+        'GetState' {
+            Write-Output (Get-HwCachedJson -Path $config.StateOutputPath -Kind 'State')
+        }
+        'GetInventory' {
+            Write-Output (Get-HwCachedJson -Path $config.InventoryOutputPath -Kind 'Inventory')
+        }
         'Stdout' {
             $document = Invoke-HwCollection -Config $config
             $json = ConvertTo-HwJson -InputObject $document -Pretty:$Pretty -Depth 12
@@ -485,23 +569,41 @@ try {
     }
 } catch {
     $exitCode = 1
-    Write-HwCollectorLog "Fatal: $($_.Exception.Message)" 'ERROR'
-    $errorJson = ConvertTo-HwJson -InputObject ([ordered]@{
-        schema            = 1
-        collector         = [ordered]@{
-            name        = 'HwCollector'
-            version     = $script:HwCollectorVersion
-            mode        = $Mode
-            host        = $env:COMPUTERNAME
-            fqdn        = $env:COMPUTERNAME
-            duration_ms = $null
-            errors      = @([ordered]@{ stage = 'collector'; message = $_.Exception.Message })
-        }
-        collected_at      = (Get-HwIsoTimestamp)
-        collected_at_unix = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        error             = $_.Exception.Message
-    }) -Depth 6
-    if ($Mode -eq 'Stdout' -or $Mode -eq 'GetCached') { Write-Output $errorJson }
-    elseif ($Mode -eq 'File') { try { Write-HwJsonAtomic -Path $config.OutputPath -Json $errorJson } catch { } }
+    $errorMessage = $_.Exception.Message
+    Write-HwCollectorLog "Fatal: $errorMessage" 'ERROR'
+    if ($Mode -in @('GetState', 'GetInventory')) {
+        $kind = if ($Mode -eq 'GetState') { 'State' } else { 'Inventory' }
+        Write-Output (ConvertTo-HwJson -InputObject ([ordered]@{
+            schema            = 2
+            collector         = [ordered]@{ name = 'HwCollector'; version = $script:HwCollectorVersion; mode = $kind; host = (Get-HwHostName); duration_ms = $null; errors = @([ordered]@{ stage = 'collector'; message = $errorMessage }) }
+            collected_at      = (Get-HwIsoTimestamp)
+            collected_at_unix = 0
+            error             = $errorMessage
+        }) -Depth 6)
+        $exitCode = 0
+    } else {
+        $errorJson = ConvertTo-HwJson -InputObject ([ordered]@{
+            schema            = 2
+            collector         = [ordered]@{
+                name        = 'HwCollector'
+                version     = $script:HwCollectorVersion
+                mode        = $Mode
+                host        = $env:COMPUTERNAME
+                fqdn        = $env:COMPUTERNAME
+                duration_ms = $null
+                errors      = @([ordered]@{ stage = 'collector'; message = $errorMessage })
+            }
+            collected_at      = (Get-HwIsoTimestamp)
+            collected_at_unix = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            error             = $errorMessage
+        }) -Depth 6
+        if ($Mode -eq 'Stdout' -or $Mode -eq 'GetCached') { Write-Output $errorJson }
+        elseif ($Mode -eq 'File') { try { Write-HwJsonAtomic -Path $config.OutputPath -Json $errorJson } catch { } }
+    }
+} finally {
+    if ($collectionMutex) {
+        if ($collectionMutexHeld) { try { $collectionMutex.ReleaseMutex() } catch { } }
+        try { $collectionMutex.Dispose() } catch { }
+    }
 }
 exit $exitCode

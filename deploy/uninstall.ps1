@@ -1,12 +1,14 @@
 #requires -Version 5.1
 <#
-    Removes the HwCollector scheduled task and Zabbix user parameter.
+    Removes the HwCollector 1.0.2 Windows service, the legacy scheduled task
+    (if still present) and the Zabbix user parameter file.
     The data directory is kept unless -RemoveData is specified.
 #>
 [CmdletBinding()]
 param(
     [string]$TargetRoot = 'C:\ProgramData\HWCollector',
-    [string]$TaskName = 'HWCollector',
+    [string]$ServiceName = 'HwCollector',
+    [string]$LegacyTaskName = 'HWCollector',
     [string]$AgentServiceName = 'Zabbix Agent 2',
     [string]$AgentConfDir = 'C:\Program Files\Zabbix Agent 2\zabbix_agent2.d',
     [switch]$RemoveData,
@@ -31,7 +33,7 @@ function Get-TargetCollectorProcesses {
         $cmd = [string]$proc.CommandLine
         $exe = [string]$proc.ExecutablePath
         $match = $false
-        if ($name -ieq 'hwcollector.exe') {
+        if ($name -ieq 'hwcollector.exe' -or $name -ieq 'hwcollector-service.exe') {
             if ($exe -and $exe.ToLowerInvariant().StartsWith($rootLower + '\')) { $match = $true }
             elseif ($cmd -and $cmd.ToLowerInvariant().Contains($rootLower)) { $match = $true }
         } elseif (($name -ieq 'powershell.exe' -or $name -ieq 'pwsh.exe') -and $cmd) {
@@ -42,24 +44,9 @@ function Get-TargetCollectorProcesses {
     return $result
 }
 
-function Stop-TargetCollector {
-    param(
-        [string]$Root,
-        [string]$Task
-    )
-    $task = Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue
-    if ($task) {
-        if ($task.State -eq 'Running') {
-            try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop } catch { }
-            $deadline = (Get-Date).AddSeconds(15)
-            while ((Get-Date) -lt $deadline) {
-                $state = (Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue).State
-                if ($state -ne 'Running') { break }
-                Start-Sleep -Milliseconds 500
-            }
-        }
-    }
-    $deadline = (Get-Date).AddSeconds(10)
+function Stop-TargetCollectorProcesses {
+    param([string]$Root)
+    $deadline = (Get-Date).AddSeconds(12)
     do {
         $procs = @(Get-TargetCollectorProcesses -Root $Root)
         if ($procs.Count -eq 0) { break }
@@ -70,23 +57,53 @@ function Stop-TargetCollector {
     } while ((Get-Date) -lt $deadline)
 }
 
+function Remove-HwService {
+    param([string]$Name)
+    $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+    if (-not $service) { return $false }
+    if ($service.Status -ne 'Stopped') {
+        try { Stop-Service -Name $Name -Force -ErrorAction Stop } catch { }
+        $deadline = (Get-Date).AddSeconds(35)
+        while ((Get-Date) -lt $deadline) {
+            $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+            if (-not $service -or $service.Status -eq 'Stopped') { break }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    $deadline = (Get-Date).AddSeconds(30)
+    do {
+        & sc.exe delete $Name 2>$null | Out-Null
+        Start-Sleep -Milliseconds 500
+        $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+    } while ($service -and (Get-Date) -lt $deadline)
+    if ($service) { throw "Service '$Name' could not be removed." }
+    return $true
+}
+
 try {
     if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         throw 'Administrator privileges are required.'
     }
 
-    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-        Stop-TargetCollector -Root $TargetRoot -Task $TaskName
-        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
-        Write-Step "Scheduled task '$TaskName' removed."
-    } else {
-        Stop-TargetCollector -Root $TargetRoot -Task $TaskName
+    $removedService = Remove-HwService -Name $ServiceName
+    if ($removedService) { Write-Step "Windows service '$ServiceName' removed." }
+
+    $task = Get-ScheduledTask -TaskName $LegacyTaskName -ErrorAction SilentlyContinue
+    if ($task) {
+        if ($task.State -eq 'Running') {
+            try { Stop-ScheduledTask -TaskName $LegacyTaskName -ErrorAction Stop } catch { }
+            Start-Sleep -Seconds 1
+        }
+        Unregister-ScheduledTask -TaskName $LegacyTaskName -Confirm:$false
+        Write-Step "Legacy scheduled task '$LegacyTaskName' removed."
     }
+
+    Stop-TargetCollectorProcesses -Root $TargetRoot
 
     $userParameterPath = Join-Path $AgentConfDir 'hwmetrics.conf'
     if (Test-Path -LiteralPath $userParameterPath) {
         Remove-Item -LiteralPath $userParameterPath -Force
-        Write-Step "User parameter removed: $userParameterPath"
+        Write-Step "Zabbix user parameters removed: $userParameterPath"
     }
 
     $service = Get-Service -Name $AgentServiceName -ErrorAction SilentlyContinue
@@ -96,9 +113,7 @@ try {
     }
 
     if ($RemoveData) {
-        # Stop any agent-spawned collector process once more after the agent
-        # has reloaded its configuration.
-        Stop-TargetCollector -Root $TargetRoot -Task $TaskName
+        Stop-TargetCollectorProcesses -Root $TargetRoot
         if (Test-Path -LiteralPath $TargetRoot) {
             $removed = $false
             for ($attempt = 1; $attempt -le 6; $attempt++) {
@@ -107,7 +122,7 @@ try {
                     $removed = $true
                     break
                 } catch {
-                    Stop-TargetCollector -Root $TargetRoot -Task $TaskName
+                    Stop-TargetCollectorProcesses -Root $TargetRoot
                     Start-Sleep -Milliseconds 500
                 }
             }

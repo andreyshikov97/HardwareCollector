@@ -1,9 +1,21 @@
 ﻿#requires -Version 5.1
 <#
-    Builds the Zabbix 8.0 template for HwCollector:
-      1. Generates the template object model.
-      2. Imports it through configuration.import (format=json).
-      3. Exports the canonical YAML from Zabbix into deploy\zabbix_template_hwcollector.yaml.
+    Builds the TWO Zabbix 8.0 templates for HwCollector 1.0.2:
+      1. "HwCollector Hardware State"     - variable metrics, models, sensors, SMART
+                                            status from out\hw_state.json (UserParameter
+                                            hwmetrics.state.get, every {$HW.STATE.INTERVAL});
+      2. "HwCollector Hardware Inventory" - S/N, P/N, part numbers, firmware and
+                                            configuration hashes from out\hw_inventory.json
+                                            (UserParameter hwmetrics.inventory.get, every
+                                            {$HW.INVENTORY.INTERVAL}).
+
+    For each template the script:
+      * generates the template object model;
+      * writes tools\template_source.json with both source models;
+      * imports it through configuration.import (format=json);
+      * exports the canonical YAML from Zabbix into
+          deploy\zabbix_template_hwcollector_state.yaml
+          deploy\zabbix_template_hwcollector_inventory.yaml.
 
     Usage (from an elevated or normal prompt):
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.ps1
@@ -13,7 +25,8 @@ param(
     [string]$Server = 'http://192.168.0.166/api_jsonrpc.php',
     [string]$User = 'Admin',
     [string]$Password = 'zabbix',
-    [string]$TemplateName = 'HwCollector Hardware Metrics',
+    [string]$StateTemplateName = 'HwCollector Hardware State',
+    [string]$InventoryTemplateName = 'HwCollector Hardware Inventory',
     [switch]$SkipImport
 )
 
@@ -21,8 +34,9 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$jsonOut = Join-Path $root 'tools\template_source.json'
-$yamlOut = Join-Path $root 'deploy\zabbix_template_hwcollector.yaml'
+$sourceOut = Join-Path $root 'tools\template_source.json'
+$stateYamlOut = Join-Path $root 'deploy\zabbix_template_hwcollector_state.yaml'
+$inventoryYamlOut = Join-Path $root 'deploy\zabbix_template_hwcollector_inventory.yaml'
 $degC = [string][char]0x00B0 + 'C'
 
 function Get-Uuid {
@@ -40,7 +54,6 @@ function New-Tag {
     return [ordered]@{ tag = $Name; value = $Value }
 }
 
-$script:tagCache = @{}
 function Get-ItemTags {
     param([string]$Component, [string]$ExtraName, [string]$ExtraValue)
     $tags = @(New-Tag 'component' $Component)
@@ -50,14 +63,15 @@ function Get-ItemTags {
 
 function New-DepItem {
     param(
-        [string]$Name,
-        [string]$Key,
-        [string]$Path,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Key,
+        [Parameter(Mandatory = $true)][string]$Path,
         [string]$ValueType = 'FLOAT',
         [string]$Units,
         [string]$History = '7d',
         [string]$Trends = '7d',
         [string]$Component = 'system',
+        [string]$MasterKey = 'hwmetrics.state.get',
         [switch]$Heartbeat,
         [switch]$Boolean
     )
@@ -65,6 +79,10 @@ function New-DepItem {
     [void]$pre.Add([ordered]@{ type = 'JSONPATH'; parameters = @($Path); error_handler = 'DISCARD_VALUE' })
     if ($ValueType -eq 'CHAR' -or $ValueType -eq 'TEXT') {
         [void]$pre.Add([ordered]@{ type = 'STR_REPLACE'; parameters = @('null', '') })
+    } else {
+        # JSONPath returns the literal 'null' for nullable numbers; numeric
+        # item value types reject it, so treat null as 0 (unknown).
+        [void]$pre.Add([ordered]@{ type = 'STR_REPLACE'; parameters = @('null', '0') })
     }
     if ($Boolean) {
         [void]$pre.Add([ordered]@{ type = 'BOOL_TO_DECIMAL' })
@@ -73,19 +91,40 @@ function New-DepItem {
         [void]$pre.Add([ordered]@{ type = 'DISCARD_UNCHANGED_HEARTBEAT'; parameters = @('1d') })
     }
     $item = [ordered]@{
-        uuid         = Get-Uuid ("item:" + $Key)
-        name         = $Name
-        type         = 'DEPENDENT'
-        key          = $Key
-        value_type   = $ValueType
-        history      = $History
-        trends       = $Trends
-        preprocessing = @($pre)
-        master_item  = [ordered]@{ key = 'hwmetrics.get' }
-        tags         = @(New-Tag 'component' $Component)
+        uuid           = Get-Uuid ("v102:item:" + $Key)
+        name           = $Name
+        type           = 'DEPENDENT'
+        key            = $Key
+        value_type     = $ValueType
+        history        = $History
+        trends         = $Trends
+        preprocessing  = @($pre)
+        master_item    = [ordered]@{ key = $MasterKey }
+        tags           = @(New-Tag 'component' $Component)
     }
     if ($Units) { $item['units'] = $Units }
     return $item
+}
+
+function New-InvItem {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Key,
+        [Parameter(Mandatory = $true)][string]$Path,
+        [string]$ValueType = 'CHAR',
+        [string]$Units,
+        [string]$History = '30d',
+        [string]$Trends = '0',
+        [string]$Component = 'inventory',
+        [switch]$Heartbeat
+    )
+    $splat = @{
+        Name = $Name; Key = $Key; Path = $Path; ValueType = $ValueType
+        History = $History; Trends = $Trends; Component = $Component
+        MasterKey = 'hwmetrics.inventory.get'; Heartbeat = $Heartbeat
+    }
+    if ($PSBoundParameters.ContainsKey('Units')) { $splat['Units'] = $Units }
+    return New-DepItem @splat
 }
 
 function New-DepItemProto {
@@ -100,8 +139,10 @@ function New-DepItemProto {
         [string]$Component = 'system',
         [string]$LldName,
         [string]$LldValue,
+        [string]$MasterKey = 'hwmetrics.state.get',
         [string]$ErrorValue,
-        [object[]]$Triggers = @()
+        [object[]]$Triggers = @(),
+        [switch]$Boolean
     )
     $step = [ordered]@{ type = 'JSONPATH'; parameters = @($Path) }
     if ($PSBoundParameters.ContainsKey('ErrorValue')) {
@@ -114,9 +155,14 @@ function New-DepItemProto {
     [void]$steps.Add($step)
     if ($ValueType -eq 'CHAR' -or $ValueType -eq 'TEXT') {
         [void]$steps.Add([ordered]@{ type = 'STR_REPLACE'; parameters = @('null', '') })
+    } else {
+        [void]$steps.Add([ordered]@{ type = 'STR_REPLACE'; parameters = @('null', '0') })
+    }
+    if ($Boolean) {
+        [void]$steps.Add([ordered]@{ type = 'BOOL_TO_DECIMAL' })
     }
     $item = [ordered]@{
-        uuid          = Get-Uuid ("proto:" + $Key)
+        uuid          = Get-Uuid ("v102:proto:" + $Key)
         name          = $Name
         type          = 'DEPENDENT'
         key           = $Key
@@ -124,7 +170,7 @@ function New-DepItemProto {
         history       = $History
         trends        = $Trends
         preprocessing = @($steps)
-        master_item   = [ordered]@{ key = 'hwmetrics.get' }
+        master_item   = [ordered]@{ key = $MasterKey }
         tags          = Get-ItemTags -Component $Component -ExtraName $LldName -ExtraValue $LldValue
     }
     if ($Units) { $item['units'] = $Units }
@@ -132,17 +178,43 @@ function New-DepItemProto {
     return $item
 }
 
+function New-InvProto {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Key,
+        [Parameter(Mandatory = $true)][string]$Path,
+        [string]$ValueType = 'CHAR',
+        [string]$Units,
+        [string]$History = '30d',
+        [string]$Trends = '0',
+        [string]$Component = 'inventory',
+        [string]$LldName,
+        [string]$LldValue,
+        [string]$ErrorValue,
+        [object[]]$Triggers = @()
+    )
+    $splat = @{
+        Name = $Name; Key = $Key; Path = $Path; ValueType = $ValueType
+        History = $History; Trends = $Trends; Component = $Component
+        LldName = $LldName; LldValue = $LldValue; Triggers = $Triggers
+        MasterKey = 'hwmetrics.inventory.get'
+    }
+    if ($PSBoundParameters.ContainsKey('Units')) { $splat['Units'] = $Units }
+    if ($PSBoundParameters.ContainsKey('ErrorValue')) { $splat['ErrorValue'] = $ErrorValue }
+    return New-DepItemProto @splat
+}
+
 function New-Trigger {
     param(
-        [string]$Name,
-        [string]$Expression,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Expression,
         [string]$Priority = 'WARNING',
         [string]$Description,
         [string]$Component = 'system',
         [string]$Opdata
     )
     $trigger = [ordered]@{
-        uuid        = Get-Uuid ("trigger:" + $Expression)
+        uuid        = Get-Uuid ("v102:trigger:" + $Expression)
         expression  = $Expression
         name        = $Name
         priority    = $Priority
@@ -174,16 +246,18 @@ function New-DiscoveryRule {
         [object[]]$Macros,
         [object[]]$Prototypes,
         [object]$Filter,
-        [string]$Component
+        [string]$Component,
+        [string]$MasterKey = 'hwmetrics.state.get',
+        [string]$UuidSeed
     )
     $rule = [ordered]@{
-        uuid          = Get-Uuid ("lld:" + $Key)
-        name          = $Name
-        type          = 'DEPENDENT'
-        key           = $Key
-        description   = $Description
-        master_item   = [ordered]@{ key = 'hwmetrics.get' }
-        preprocessing = @([ordered]@{ type = 'JSONPATH'; parameters = @($Path) })
+        uuid            = Get-Uuid ("v102:lld:" + $(if ($UuidSeed) { $UuidSeed } else { $Key }))
+        name            = $Name
+        type            = 'DEPENDENT'
+        key             = $Key
+        description     = $Description
+        master_item     = [ordered]@{ key = $MasterKey }
+        preprocessing   = @([ordered]@{ type = 'JSONPATH'; parameters = @($Path) })
         lld_macro_paths = @($Macros)
         item_prototypes = @($Prototypes)
     }
@@ -196,46 +270,64 @@ function New-LldMacro {
     return [ordered]@{ lld_macro = $Macro; path = $Path }
 }
 
-$T = $TemplateName
+function Add-OwnedTriggers {
+    param([object]$Items, [object]$Triggers, [string]$TemplateName)
+    foreach ($trigger in @($Triggers)) {
+        $match = [regex]::Match([string]$trigger.expression, '/' + [regex]::Escape($TemplateName) + '/([^,\[\)]+)')
+        if (-not $match.Success) { throw ('Cannot resolve item for trigger: ' + $trigger.name) }
+        $ownerKey = $match.Groups[1].Value
+        $owner = @($Items | Where-Object { $_.key -eq $ownerKey }) | Select-Object -First 1
+        if (-not $owner) { throw ('Trigger owner item not found: ' + $ownerKey + ' (' + $trigger.name + ')') }
+        if (-not $owner.Contains('triggers')) { $owner['triggers'] = @() }
+        $owner['triggers'] = @($owner['triggers']) + $trigger
+    }
+}
+
+# ===========================================================================
+#  TEMPLATE 1: HwCollector Hardware State  (hw_state.json, 15 min)
+# ===========================================================================
+$T = $StateTemplateName
 $items = New-Object System.Collections.ArrayList
 function Add-Item { param($Item) [void]$items.Add($Item) }
 
-# ---------------------------------------------------------------- master + collector
+# ---------------------------------------------------------------- master
 Add-Item ([ordered]@{
-    uuid        = Get-Uuid 'item:hwmetrics.get'
-    name        = 'HwCollector: исходный JSON'
+    uuid        = Get-Uuid 'v102:item:hwmetrics.state.get'
+    name        = 'HwCollector: состояние оборудования (JSON)'
     type        = 'ZABBIX_PASSIVE'
-    key         = 'hwmetrics.get'
-    delay       = '{$HW.COLLECT.INTERVAL}'
+    key         = 'hwmetrics.state.get'
+    delay       = '{$HW.STATE.INTERVAL}'
     history     = '0'
     trends      = '0'
     value_type  = 'TEXT'
-    description = 'Единый JSON-снимок со всеми аппаратными метриками. Master-item для всех зависимых элементов шаблона.'
+    description = 'Документ out\hw_state.json: переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы, SMART-статусы. Обновляется службой HwCollector каждые {$HW.STATE.INTERVAL}. Master-item для всех зависимых элементов шаблона.'
     tags        = @(New-Tag 'component' 'raw')
 })
 
+# ---------------------------------------------------------------- collector + system
 Add-Item (New-DepItem -Name 'HwCollector: время сбора' -Key 'hwmetrics.collected_at' -Path '$.collected_at_unix' -ValueType 'UNSIGNED' -Units 'unixtime' -Component 'collector')
 Add-Item (New-DepItem -Name 'HwCollector: длительность сбора' -Key 'hwmetrics.collector.duration' -Path '$.collector.duration_ms' -ValueType 'UNSIGNED' -Units 'ms' -Component 'collector')
 Add-Item (New-DepItem -Name 'HwCollector: хост коллектора' -Key 'hwmetrics.collector.host' -Path '$.collector.host' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'collector' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: версия коллектора' -Key 'hwmetrics.collector.version' -Path '$.collector.version' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'collector' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: аптайм' -Key 'hwmetrics.system.uptime' -Path '$.uptime_seconds' -ValueType 'UNSIGNED' -Units 'uptime' -Component 'system')
 
-# ---------------------------------------------------------------- system / board / cpu
+Add-Item (New-DepItem -Name 'HwCollector: имя узла' -Key 'hwmetrics.system.hostname' -Path '$.system.hostname' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: производитель компьютера' -Key 'hwmetrics.system.manufacturer' -Path '$.system.manufacturer' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: модель компьютера' -Key 'hwmetrics.system.model' -Path '$.system.model' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: имя ОС' -Key 'hwmetrics.system.os' -Path '$.system.os_name' -ValueType 'TEXT' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: версия ОС' -Key 'hwmetrics.system.os_version' -Path '$.system.os_version' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
-Add-Item (New-DepItem -Name 'HwCollector: модель компьютера' -Key 'hwmetrics.system.model' -Path '$.system.model' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
-Add-Item (New-DepItem -Name 'HwCollector: серийный номер системы' -Key 'hwmetrics.system.serial' -Path '$.system.serial_number' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
-Add-Item (New-DepItem -Name 'HwCollector: UUID системы' -Key 'hwmetrics.system.uuid' -Path '$.system.uuid' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
 
+# ---------------------------------------------------------------- motherboard
+Add-Item (New-DepItem -Name 'HwCollector: производитель материнской платы' -Key 'hwmetrics.board.manufacturer' -Path '$.motherboard.manufacturer' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: модель материнской платы' -Key 'hwmetrics.board.product' -Path '$.motherboard.product' -ValueType 'TEXT' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
-Add-Item (New-DepItem -Name 'HwCollector: артикул материнской платы' -Key 'hwmetrics.board.part_number' -Path '$.motherboard.part_number' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
-Add-Item (New-DepItem -Name 'HwCollector: серийный номер материнской платы' -Key 'hwmetrics.board.serial' -Path '$.motherboard.serial_number' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: ревизия материнской платы' -Key 'hwmetrics.board.version' -Path '$.motherboard.version' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: чипсет' -Key 'hwmetrics.board.chipset' -Path '$.motherboard.chipset' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: версия BIOS' -Key 'hwmetrics.board.bios_version' -Path '$.motherboard.bios_version' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: дата BIOS' -Key 'hwmetrics.board.bios_date' -Path '$.motherboard.bios_date' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
 
+# ---------------------------------------------------------------- CPU
 Add-Item (New-DepItem -Name 'HwCollector: модель CPU' -Key 'hwmetrics.cpu.name' -Path '$.cpu.name' -ValueType 'TEXT' -History '1d' -Trends '0' -Component 'cpu' -Heartbeat)
-Add-Item (New-DepItem -Name 'HwCollector: артикул CPU' -Key 'hwmetrics.cpu.part_number' -Path '$.cpu.part_number' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'cpu' -Heartbeat)
-Add-Item (New-DepItem -Name 'HwCollector: серийный номер CPU' -Key 'hwmetrics.cpu.serial' -Path '$.cpu.serial_number' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'cpu' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: производитель CPU' -Key 'hwmetrics.cpu.manufacturer' -Path '$.cpu.manufacturer' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'cpu' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: сокет CPU' -Key 'hwmetrics.cpu.socket' -Path '$.cpu.socket' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'cpu' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: ядра CPU' -Key 'hwmetrics.cpu.cores' -Path '$.cpu.cores' -ValueType 'UNSIGNED' -Trends '0' -Component 'cpu')
 Add-Item (New-DepItem -Name 'HwCollector: потоки CPU' -Key 'hwmetrics.cpu.threads' -Path '$.cpu.threads' -ValueType 'UNSIGNED' -Trends '0' -Component 'cpu')
@@ -289,6 +381,7 @@ Add-Item (New-DepItem -Name 'HwCollector: линия +3.3 В' -Key 'hwmetrics.vo
 # ---------------------------------------------------------------- cooling + summary
 Add-Item (New-DepItem -Name 'HwCollector: обороты вентилятора CPU' -Key 'hwmetrics.cooling.cpu_fan_rpm' -Path '$.cooling.cpu_fan_rpm' -ValueType 'UNSIGNED' -Units 'rpm' -Component 'cooling')
 Add-Item (New-DepItem -Name 'HwCollector: обороты помпы' -Key 'hwmetrics.cooling.pump_rpm' -Path '$.cooling.pump_rpm' -ValueType 'UNSIGNED' -Units 'rpm' -Component 'cooling')
+Add-Item (New-DepItem -Name 'HwCollector: разъём помпы задействован' -Key 'hwmetrics.cooling.pump_present' -Path '$.cooling.pump_present' -ValueType 'UNSIGNED' -Component 'cooling' -Boolean)
 Add-Item (New-DepItem -Name 'HwCollector: обнаружена СЖО' -Key 'hwmetrics.cooling.liquid_present' -Path '$.cooling.liquid_cooling_present' -ValueType 'UNSIGNED' -Component 'cooling' -Boolean)
 Add-Item (New-DepItem -Name 'HwCollector: состояние СЖО' -Key 'hwmetrics.cooling.liquid_status' -Path '$.cooling.liquid_cooling_status' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'cooling' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: работающих корпусных вентиляторов' -Key 'hwmetrics.cooling.case_fans_running' -Path '$.cooling.case_fans_running' -ValueType 'UNSIGNED' -Component 'cooling')
@@ -300,39 +393,41 @@ Add-Item (New-DepItem -Name 'HwCollector: всего проблем' -Key 'hwmet
 Add-Item (New-DepItem -Name 'HwCollector: критических проблем' -Key 'hwmetrics.summary.issues_critical' -Path '$.summary.issues_critical' -ValueType 'UNSIGNED' -Component 'summary')
 Add-Item (New-DepItem -Name 'HwCollector: предупреждений' -Key 'hwmetrics.summary.issues_warning' -Path '$.summary.issues_warning' -ValueType 'UNSIGNED' -Component 'summary')
 
-# ---------------------------------------------------------------- triggers
+# ---------------------------------------------------------------- state triggers
 $triggers = New-Object System.Collections.ArrayList
 function Add-Trigger { param($Trigger) [void]$triggers.Add($Trigger) }
 
-Add-Trigger (New-Trigger -Name 'HwCollector: нет данных об оборудовании' -Expression ('nodata(/{0}/hwmetrics.collected_at,{{$HW.NODATA.PERIOD}})=1' -f $T) -Priority 'DISASTER' -Component 'collector' `
-    -Description 'Агент не возвращает JSON-снимок в течение {$HW.NODATA.PERIOD}. Проверьте Zabbix Agent 2, UserParameter hwmetrics.get и сетевую доступность.')
-Add-Trigger (New-Trigger -Name 'HwCollector: снимок метрик устарел' -Expression ('now()-last(/{0}/hwmetrics.collected_at)>{{$HW.DATA.AGE.MAX}}' -f $T) -Priority 'WARNING' -Component 'collector' `
-    -Description 'Агент отдаёт кэшированный снимок, но плановая задача не обновляла его дольше {$HW.DATA.AGE.MAX} секунд.')
+Add-Trigger (New-Trigger -Name 'HwCollector: нет данных о состоянии оборудования' -Expression ('nodata(/{0}/hwmetrics.collected_at,{{$HW.NODATA.PERIOD}})=1' -f $T) -Priority 'DISASTER' -Component 'collector' `
+    -Description 'Агент Zabbix не возвращает документ hw_state.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.STATE.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.state.get и TCP 10050.')
+Add-Trigger (New-Trigger -Name 'HwCollector: снимок состояния устарел' -Expression ('now()-last(/{0}/hwmetrics.collected_at)>{{$HW.DATA.AGE.MAX}}' -f $T) -Priority 'WARNING' -Component 'collector' `
+    -Description 'Агент отдаёт кэшированный out\hw_state.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд. Проверьте службу HwCollector и logs\hwcollector-service.log.')
+Add-Trigger (New-Trigger -Name 'HwCollector: служба сбора не работает' -Expression ('last(/{0}/hwmetrics.collected_at)<1' -f $T) -Priority 'DISASTER' -Component 'collector' `
+    -Description 'Коллектор не записал ни одного снимка состояния. Проверьте службу HwCollector.')
 
-Add-Trigger (New-Trigger -Name 'HwCollector: критическая температура CPU' -Expression ('min(/{0}/hwmetrics.cpu.temperature,5m)>{{$HW.CPU.TEMP.MAX}}' -f $T) -Priority 'HIGH' -Component 'cpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Температура CPU превышает {$HW.CPU.TEMP.MAX} °C в течение 5 минут. Проверьте кулер, помпу и продув корпуса.')
-Add-Trigger (New-Trigger -Name 'HwCollector: высокая загрузка CPU' -Expression ('avg(/{0}/hwmetrics.cpu.load,5m)>{{$HW.CPU.LOAD.MAX}}' -f $T) -Priority 'WARNING' -Component 'cpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Средняя загрузка CPU превышает {$HW.CPU.LOAD.MAX}% в течение 5 минут.')
-Add-Trigger (New-Trigger -Name 'HwCollector: высокая загрузка RAM' -Expression ('avg(/{0}/hwmetrics.memory.used_pct,5m)>{{$HW.RAM.USED.MAX}}' -f $T) -Priority 'WARNING' -Component 'memory' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Среднее использование RAM превышает {$HW.RAM.USED.MAX}% в течение 5 минут.')
+Add-Trigger (New-Trigger -Name 'HwCollector: критическая температура CPU' -Expression ('last(/{0}/hwmetrics.cpu.temperature)>{{$HW.CPU.TEMP.MAX}}' -f $T) -Priority 'HIGH' -Component 'cpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Температура CPU превышает {$HW.CPU.TEMP.MAX} °C по последнему сбору. Проверьте кулер, помпу и продув корпуса.')
+Add-Trigger (New-Trigger -Name 'HwCollector: высокая загрузка CPU' -Expression ('avg(/{0}/hwmetrics.cpu.load,#3)>{{$HW.CPU.LOAD.MAX}}' -f $T) -Priority 'WARNING' -Component 'cpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Средняя загрузка CPU по трём последним сборам (около 45 минут при интервале 15m) превышает {$HW.CPU.LOAD.MAX}%.')
+Add-Trigger (New-Trigger -Name 'HwCollector: высокая загрузка RAM' -Expression ('avg(/{0}/hwmetrics.memory.used_pct,#3)>{{$HW.RAM.USED.MAX}}' -f $T) -Priority 'WARNING' -Component 'memory' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Среднее использование RAM по трём последним сборам превышает {$HW.RAM.USED.MAX}%.')
 
-Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура GPU' -Expression ('min(/{0}/hwmetrics.gpu.temperature,5m)>{{$HW.GPU.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Температура ядра GPU превышает {$HW.GPU.TEMP.MAX} °C в течение 5 минут.')
-Add-Trigger (New-Trigger -Name 'HwCollector: критическая температура горячей точки GPU' -Expression ('min(/{0}/hwmetrics.gpu.hotspot,5m)>{{$HW.GPU.HOTSPOT.MAX}}' -f $T) -Priority 'HIGH' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Температура горячей точки GPU превышает {$HW.GPU.HOTSPOT.MAX} °C в течение 5 минут. Проверьте охлаждение GPU и продув корпуса.')
+Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура GPU' -Expression ('last(/{0}/hwmetrics.gpu.temperature)>{{$HW.GPU.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Температура ядра GPU превышает {$HW.GPU.TEMP.MAX} °C по последнему сбору.')
+Add-Trigger (New-Trigger -Name 'HwCollector: критическая температура горячей точки GPU' -Expression ('last(/{0}/hwmetrics.gpu.hotspot)>{{$HW.GPU.HOTSPOT.MAX}}' -f $T) -Priority 'HIGH' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Температура горячей точки GPU превышает {$HW.GPU.HOTSPOT.MAX} °C. Проверьте охлаждение GPU и продув корпуса.')
 
-Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура VRM' -Expression ('min(/{0}/hwmetrics.temperature.vrm,5m)>{{$HW.VRM.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'motherboard' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Температура VRM MOS превышает {$HW.VRM.TEMP.MAX} °C в течение 5 минут.')
-Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура чипсета' -Expression ('min(/{0}/hwmetrics.temperature.chipset,5m)>{{$HW.CHIPSET.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'motherboard' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Температура чипсета (PCH) превышает {$HW.CHIPSET.TEMP.MAX} °C в течение 5 минут.')
+Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура VRM' -Expression ('last(/{0}/hwmetrics.temperature.vrm)>{{$HW.VRM.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'motherboard' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Температура VRM MOS превышает {$HW.VRM.TEMP.MAX} °C.')
+Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура чипсета' -Expression ('last(/{0}/hwmetrics.temperature.chipset)>{{$HW.CHIPSET.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'motherboard' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Температура чипсета (PCH) превышает {$HW.CHIPSET.TEMP.MAX} °C.')
 
 Add-Trigger (New-Trigger -Name 'HwCollector: низкое напряжение батарейки CMOS' -Expression ('last(/{0}/hwmetrics.voltage.cmos)<{{$HW.CMOS.MIN}}' -f $T) -Priority 'WARNING' -Component 'voltage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
     -Description 'Напряжение батарейки CMOS ниже {$HW.CMOS.MIN} В. Замените батарейку CR2032, чтобы не потерять настройки BIOS.')
 
-Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура диска' -Expression ('min(/{0}/hwmetrics.storage.temperature_max,5m)>{{$HW.DISK.TEMP.WARN}}' -f $T) -Priority 'WARNING' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Температура хотя бы одного диска превышает {$HW.DISK.TEMP.WARN} °C в течение 5 минут.')
-Add-Trigger (New-Trigger -Name 'HwCollector: критическая температура диска' -Expression ('min(/{0}/hwmetrics.storage.temperature_max,5m)>{{$HW.DISK.TEMP.CRIT}}' -f $T) -Priority 'AVERAGE' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
-    -Description 'Температура хотя бы одного диска превышает {$HW.DISK.TEMP.CRIT} °C в течение 5 минут.')
+Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура диска' -Expression ('last(/{0}/hwmetrics.storage.temperature_max)>{{$HW.DISK.TEMP.WARN}}' -f $T) -Priority 'WARNING' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Температура хотя бы одного диска превышает {$HW.DISK.TEMP.WARN} °C.')
+Add-Trigger (New-Trigger -Name 'HwCollector: критическая температура диска' -Expression ('last(/{0}/hwmetrics.storage.temperature_max)>{{$HW.DISK.TEMP.CRIT}}' -f $T) -Priority 'AVERAGE' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
+    -Description 'Температура хотя бы одного диска превышает {$HW.DISK.TEMP.CRIT} °C.')
 Add-Trigger (New-Trigger -Name 'HwCollector: низкий ресурс диска' -Expression ('last(/{0}/hwmetrics.storage.health_min)<{{$HW.DISK.HEALTH.WARN}}' -f $T) -Priority 'WARNING' -Component 'storage' -Opdata 'Минимум: {ITEM.LASTVALUE1}%' `
     -Description 'Оценка ресурса хотя бы одного диска ниже {$HW.DISK.HEALTH.WARN}%. Запланируйте замену и проверьте резервные копии.')
 Add-Trigger (New-Trigger -Name 'HwCollector: критический ресурс диска' -Expression ('last(/{0}/hwmetrics.storage.health_min)<{{$HW.DISK.HEALTH.CRIT}}' -f $T) -Priority 'HIGH' -Component 'storage' -Opdata 'Минимум: {ITEM.LASTVALUE1}%' `
@@ -340,33 +435,23 @@ Add-Trigger (New-Trigger -Name 'HwCollector: критический ресурс
 Add-Trigger (New-Trigger -Name 'HwCollector: зафиксирована ошибка SMART' -Expression ('last(/{0}/hwmetrics.storage.smart_failed)>{{$HW.SMART.FAIL.MAX}}' -f $T) -Priority 'DISASTER' -Component 'storage' -Opdata 'Дисков: {ITEM.LASTVALUE1}' `
     -Description 'Хотя бы один диск сообщает общую ошибку SMART. Немедленно создайте резервную копию данных.')
 
-Add-Trigger (New-Trigger -Name 'HwCollector: вентилятор CPU не вращается' -Expression ('min(/{0}/hwmetrics.cooling.cpu_fan_rpm,5m)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Текущее: {ITEM.LASTVALUE1} об/мин' `
-    -Description 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин в течение 5 минут. Проверьте подключение вентилятора и кулер.')
-Add-Trigger (New-Trigger -Name 'HwCollector: помпа СЖО не работает' -Expression ('last(/{0}/hwmetrics.cooling.liquid_present)=1 and min(/{0}/hwmetrics.cooling.pump_rpm,3m)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Помпа: {ITEM.LASTVALUE2} об/мин' `
-    -Description 'Обнаружена СЖО, но обороты помпы ниже {$HW.FAN.MIN.RPM} об/мин в течение 3 минут.')
+Add-Trigger (New-Trigger -Name 'HwCollector: вентилятор CPU не вращается' -Expression ('last(/{0}/hwmetrics.cooling.cpu_fan_rpm)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Текущее: {ITEM.LASTVALUE1} об/мин' `
+    -Description 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин. Проверьте подключение вентилятора и кулер.')
+Add-Trigger (New-Trigger -Name 'HwCollector: помпа СЖО не работает' -Expression ('last(/{0}/hwmetrics.cooling.liquid_present)=1 and last(/{0}/hwmetrics.cooling.pump_rpm)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Помпа: {ITEM.LASTVALUE2} об/мин' `
+    -Description 'Обнаружена СЖО, но обороты помпы ниже {$HW.FAN.MIN.RPM} об/мин.')
 
 Add-Trigger (New-Trigger -Name 'HwCollector: обнаружены критические проблемы оборудования' -Expression ('last(/{0}/hwmetrics.summary.issues_critical)>0' -f $T) -Priority 'WARNING' -Component 'summary' -Opdata 'Критических проблем: {ITEM.LASTVALUE1}' `
-    -Description 'Коллектор сообщил об одной или нескольких критических проблемах оборудования. Проверьте массив issues в исходном JSON.')
+    -Description 'Коллектор сообщил об одной или нескольких критических проблемах оборудования. Проверьте массив issues в out\hw_state.json.')
 Add-Trigger (New-Trigger -Name 'HwCollector: состояние оборудования не в норме' -Expression ('last(/{0}/hwmetrics.summary.health)<>"ok"' -f $T) -Priority 'WARNING' -Component 'summary' -Opdata 'Статус: {ITEM.LASTVALUE1}' `
-    -Description 'Итоговый статус оборудования не ok. Проверьте массив issues в исходном JSON.')
+    -Description 'Итоговый статус оборудования не ok. Проверьте массив issues в out\hw_state.json.')
 
-# Zabbix import schema nests triggers inside the item they belong to.
-foreach ($trigger in $triggers) {
-    $match = [regex]::Match([string]$trigger.expression, '/' + [regex]::Escape($T) + '/([^,\[\)]+)')
-    if (-not $match.Success) { throw ('Cannot resolve item for trigger: ' + $trigger.name) }
-    $ownerKey = $match.Groups[1].Value
-    $owner = $items | Where-Object { $_.key -eq $ownerKey } | Select-Object -First 1
-    if (-not $owner) { throw ('Trigger owner item not found: ' + $ownerKey + ' (' + $trigger.name + ')') }
-    if (-not $owner.Contains('triggers')) { $owner['triggers'] = @() }
-    $owner['triggers'] = @($owner['triggers']) + $trigger
-}
+Add-OwnedTriggers -Items $items -Triggers $triggers -TemplateName $T
 
 # ---------------------------------------------------------------- LLD: disks (common)
 $diskMacros = @(
     (New-LldMacro '{#DISK_ID}' '$.id'),
     (New-LldMacro '{#DISK_INDEX}' '$.index'),
     (New-LldMacro '{#DISK_MODEL}' '$.model'),
-    (New-LldMacro '{#DISK_SERIAL}' '$.serial_number'),
     (New-LldMacro '{#DISK_MEDIA}' '$.media_type'),
     (New-LldMacro '{#DISK_BUS}' '$.bus_type'),
     (New-LldMacro '{#DISK_CAPACITY}' '$.capacity_gb'),
@@ -382,12 +467,12 @@ $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: статус SM
     (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: ошибка SMART' -Expression ('last(/{0}/hwmetrics.disk.smart_status[{{#DISK_ID}}])="FAILED"' -f $T) -Priority 'DISASTER' -Component 'storage' -Description 'Общий статус SMART — FAILED (отказ). Немедленно создайте резервную копию данных.')
 )
 $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: температура' -Key 'hwmetrics.disk.temperature[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.temperature_c') -Units $degC -Component 'storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
-    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: высокая температура' -Expression ('min(/{0}/hwmetrics.disk.temperature[{{#DISK_ID}}],5m)>{{$HW.DISK.TEMP.WARN}}' -f $T) -Priority 'WARNING' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура диска превышает {$HW.DISK.TEMP.WARN} °C в течение 5 минут.'),
-    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: критическая температура' -Expression ('min(/{0}/hwmetrics.disk.temperature[{{#DISK_ID}}],5m)>{{$HW.DISK.TEMP.CRIT}}' -f $T) -Priority 'AVERAGE' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура диска превышает {$HW.DISK.TEMP.CRIT} °C в течение 5 минут.')
+    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: высокая температура' -Expression ('last(/{0}/hwmetrics.disk.temperature[{{#DISK_ID}}])>{{$HW.DISK.TEMP.WARN}}' -f $T) -Priority 'WARNING' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура диска превышает {$HW.DISK.TEMP.WARN} °C.'),
+    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: критическая температура' -Expression ('last(/{0}/hwmetrics.disk.temperature[{{#DISK_ID}}])>{{$HW.DISK.TEMP.CRIT}}' -f $T) -Priority 'AVERAGE' -Component 'storage' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура диска превышает {$HW.DISK.TEMP.CRIT} °C.')
 )
 $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: загрузка' -Key 'hwmetrics.disk.load[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.load_pct') -Units '%' -Component 'storage' -LldName 'disk' -LldValue '{#DISK_ID}'
 $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: занято места' -Key 'hwmetrics.disk.used_pct[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.used_pct') -Units '%' -Component 'storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
-    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: том почти заполнен' -Expression ('min(/{0}/hwmetrics.disk.used_pct[{{#DISK_ID}}],30m)>{{$HW.DISK.USED.MAX}}' -f $T) -Priority 'WARNING' -Component 'storage' -Opdata 'Занято: {ITEM.LASTVALUE1}%' -Description 'Занятое место на диске превышает {$HW.DISK.USED.MAX}% в течение 30 минут.')
+    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: том почти заполнен' -Expression ('avg(/{0}/hwmetrics.disk.used_pct[{{#DISK_ID}}],#3)>{{$HW.DISK.USED.MAX}}' -f $T) -Priority 'WARNING' -Component 'storage' -Opdata 'Занято: {ITEM.LASTVALUE1}%' -Description 'Занятое место на диске превышает {$HW.DISK.USED.MAX}% по трём последним сборам.')
 )
 $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: скорость чтения' -Key 'hwmetrics.disk.read_bps[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.read_bps') -Units 'Bps' -Component 'storage' -LldName 'disk' -LldValue '{#DISK_ID}'
 $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: скорость записи' -Key 'hwmetrics.disk.write_bps[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.write_bps') -Units 'Bps' -Component 'storage' -LldName 'disk' -LldValue '{#DISK_ID}'
@@ -395,7 +480,7 @@ $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: наработ�
 $diskProtos += New-DepItemProto -Name 'Диск [{#DISK_MODEL}]: объём' -Key 'hwmetrics.disk.capacity[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.capacity_gb') -Units 'GB' -Trends '0' -Component 'storage' -LldName 'disk' -LldValue '{#DISK_ID}'
 
 $diskRule = New-DiscoveryRule -Name 'Обнаружение дисков' -Key 'hwmetrics.discovery.disks' -Path '$.storage.disks' -Component 'storage' `
-    -Description 'Обнаруживает физические диски (HDD/SSD/NVMe) и их общие метрики SMART.' -Macros $diskMacros -Prototypes $diskProtos
+    -Description 'Обнаруживает физические диски (HDD/SSD/NVMe) и их общие метрики (ресурс, температура, загрузка, объём). S/N и P/N — в шаблоне инвентаря.' -Macros $diskMacros -Prototypes $diskProtos
 
 # ---------------------------------------------------------------- LLD: disks SATA
 $sataProtos = @()
@@ -438,63 +523,58 @@ $nvmeRule = New-DiscoveryRule -Name 'Обнаружение NVMe-дисков (S
     -Description 'Обнаруживает NVMe-диски для метрик износа, резерва и ошибок носителя.' -Macros $diskMacros -Prototypes $nvmeProtos `
     -Filter ([ordered]@{ evaltype = 'AND'; conditions = @([ordered]@{ macro = '{#DISK_BUS}'; value = 'NVMe'; operator = 'MATCHES_REGEX' }) })
 
-# ---------------------------------------------------------------- LLD: GPUs
+# ---------------------------------------------------------------- LLD: GPUs (state: sensors only)
 $gpuProtos = @()
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: загрузка' -Key 'hwmetrics.gpu.item.load[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.load_pct') -Units '%' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: температура' -Key 'hwmetrics.gpu.item.temperature[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.temperature_c') -Units $degC -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
-    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: высокая температура' -Expression ('min(/{0}/hwmetrics.gpu.item.temperature[{{#GPU_ID}}],5m)>{{$HW.GPU.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура ядра GPU превышает {$HW.GPU.TEMP.MAX} °C в течение 5 минут.')
+    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: высокая температура' -Expression ('last(/{0}/hwmetrics.gpu.item.temperature[{{#GPU_ID}}])>{{$HW.GPU.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура ядра GPU превышает {$HW.GPU.TEMP.MAX} °C.')
 )
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: температура горячей точки' -Key 'hwmetrics.gpu.item.hotspot[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.hotspot_c') -Units $degC -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
-    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: критическая температура горячей точки' -Expression ('min(/{0}/hwmetrics.gpu.item.hotspot[{{#GPU_ID}}],5m)>{{$HW.GPU.HOTSPOT.MAX}}' -f $T) -Priority 'HIGH' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура горячей точки GPU превышает {$HW.GPU.HOTSPOT.MAX} °C в течение 5 минут.')
+    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: критическая температура горячей точки' -Expression ('last(/{0}/hwmetrics.gpu.item.hotspot[{{#GPU_ID}}])>{{$HW.GPU.HOTSPOT.MAX}}' -f $T) -Priority 'HIGH' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура горячей точки GPU превышает {$HW.GPU.HOTSPOT.MAX} °C.')
 )
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: температура памяти' -Key 'hwmetrics.gpu.item.memory_temperature[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.memory_temp_c') -Units $degC -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: объём VRAM' -Key 'hwmetrics.gpu.item.vram_total[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vram_total_mb') -Units 'MB' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: использование VRAM' -Key 'hwmetrics.gpu.item.vram_used_pct[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vram_used_pct') -Units '%' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
-    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: высокое использование VRAM' -Expression ('avg(/{0}/hwmetrics.gpu.item.vram_used_pct[{{#GPU_ID}}],5m)>{{$HW.GPU.VRAM.MAX}}' -f $T) -Priority 'WARNING' -Component 'gpu' -Opdata 'Занято: {ITEM.LASTVALUE1}%' -Description 'Использование VRAM превышает {$HW.GPU.VRAM.MAX}% в течение 5 минут.')
+    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: высокое использование VRAM' -Expression ('avg(/{0}/hwmetrics.gpu.item.vram_used_pct[{{#GPU_ID}}],#3)>{{$HW.GPU.VRAM.MAX}}' -f $T) -Priority 'WARNING' -Component 'gpu' -Opdata 'Занято: {ITEM.LASTVALUE1}%' -Description 'Использование VRAM превышает {$HW.GPU.VRAM.MAX}% по трём последним сборам.')
 )
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: скорость вентилятора' -Key 'hwmetrics.gpu.item.fan_pct[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.fan_speed_pct') -ValueType 'UNSIGNED' -Units '%' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: обороты вентилятора' -Key 'hwmetrics.gpu.item.fan_rpm[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.fan_speed_rpm') -ValueType 'UNSIGNED' -Units 'rpm' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: мощность' -Key 'hwmetrics.gpu.item.power[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.power_w') -Units 'W' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: тип VRAM' -Key 'hwmetrics.gpu.item.vram_type[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vram_type') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
-$gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: артикул' -Key 'hwmetrics.gpu.item.pn[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.pn') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
-$gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: серийный номер' -Key 'hwmetrics.gpu.item.serial[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.serial_number') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
-$gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: версия драйвера' -Key 'hwmetrics.gpu.item.driver[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_version') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
-$gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: версия VBIOS' -Key 'hwmetrics.gpu.item.vbios[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vbios_version') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
-$gpuRule = New-DiscoveryRule -Name 'Обнаружение GPU' -Key 'hwmetrics.discovery.gpus' -Path '$.gpus.gpus' -Component 'gpu' `
-    -Description 'Обнаруживает GPU и их сенсоры.' -Macros @(
+$gpuRule = New-DiscoveryRule -Name 'Обнаружение GPU (сенсоры)' -Key 'hwmetrics.discovery.gpus' -Path '$.gpus.gpus' -Component 'gpu' `
+    -Description 'Обнаруживает GPU и их сенсоры (загрузка, температуры, VRAM, вентиляторы, мощность).' -Macros @(
         (New-LldMacro '{#GPU_ID}' '$.id'),
         (New-LldMacro '{#GPU_NAME}' '$.name'),
         (New-LldMacro '{#GPU_VENDOR}' '$.vendor'),
-        (New-LldMacro '{#GPU_PARTNER}' '$.board_partner'),
-        (New-LldMacro '{#GPU_PN}' '$.pn')
+        (New-LldMacro '{#GPU_PARTNER}' '$.board_partner')
     ) -Prototypes $gpuProtos
 
-# ---------------------------------------------------------------- LLD: RAM modules
+# ---------------------------------------------------------------- LLD: RAM modules (state: size/type/temp/speed)
 $ramProtos = @()
 $ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: объём' -Key 'hwmetrics.ram.size[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.size_gb') -Units 'GB' -Trends '0' -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}'
 $ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: температура' -Key 'hwmetrics.ram.temperature[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.temperature_c') -Units $degC -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}' -Triggers @(
-    (New-TriggerProto -Name 'RAM [{#RAM_SLOT}]: высокая температура' -Expression ('min(/{0}/hwmetrics.ram.temperature[{{#RAM_ID}}],5m)>{{$HW.RAM.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'memory' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура DIMM превышает {$HW.RAM.TEMP.MAX} °C в течение 5 минут.')
+    (New-TriggerProto -Name 'RAM [{#RAM_SLOT}]: высокая температура' -Expression ('last(/{0}/hwmetrics.ram.temperature[{{#RAM_ID}}])>{{$HW.RAM.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'memory' -Opdata 'Текущее: {ITEM.LASTVALUE1}' -Description 'Температура DIMM превышает {$HW.RAM.TEMP.MAX} °C.')
 )
 $ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: частота' -Key 'hwmetrics.ram.speed[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.configured_speed_mts') -ValueType 'UNSIGNED' -Units 'MHz' -Trends '0' -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}'
 $ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: тип' -Key 'hwmetrics.ram.type[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.type') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}'
-$ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: производитель' -Key 'hwmetrics.ram.manufacturer[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.manufacturer') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}'
-$ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: артикул' -Key 'hwmetrics.ram.part_number[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.part_number') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}'
-$ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: серийный номер' -Key 'hwmetrics.ram.serial[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.serial_number') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$ramProtos += New-DepItemProto -Name 'RAM [{#RAM_SLOT}]: форм-фактор' -Key 'hwmetrics.ram.form_factor[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.form_factor') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'memory' -LldName 'slot' -LldValue '{#RAM_ID}'
 $ramRule = New-DiscoveryRule -Name 'Обнаружение модулей RAM' -Key 'hwmetrics.discovery.ram' -Path '$.memory.modules' -Component 'memory' `
-    -Description 'Обнаруживает установленные модули RAM и данные SPD.' -Macros @(
+    -Description 'Обнаруживает установленные модули RAM и их метрики (объём, частота, тип, температура).' -Macros @(
         (New-LldMacro '{#RAM_ID}' '$.id'),
         (New-LldMacro '{#RAM_SLOT}' '$.slot'),
-        (New-LldMacro '{#RAM_PART}' '$.part_number'),
-        (New-LldMacro '{#RAM_SERIAL}' '$.serial_number'),
-        (New-LldMacro '{#RAM_MANUFACTURER}' '$.manufacturer')
+        (New-LldMacro '{#RAM_BANK}' '$.bank'),
+        (New-LldMacro '{#RAM_TYPE}' '$.type'),
+        (New-LldMacro '{#RAM_FORMFACTOR}' '$.form_factor'),
+        (New-LldMacro '{#RAM_SIZE}' '$.size_gb')
     ) -Prototypes $ramProtos
 
 # ---------------------------------------------------------------- LLD: fans
 $fanProtos = @()
 $fanProtos += New-DepItemProto -Name 'Вентилятор [{#FAN_NAME}]: обороты' -Key 'hwmetrics.fan.rpm[{#FAN_ID}]' -Path ('$.cooling.fan_map.{#FAN_ID}.rpm') -ValueType 'UNSIGNED' -Units 'rpm' -Component 'cooling' -LldName 'fan' -LldValue '{#FAN_ID}'
 $fanProtos += New-DepItemProto -Name 'Вентилятор [{#FAN_NAME}]: управление' -Key 'hwmetrics.fan.control[{#FAN_ID}]' -Path ('$.cooling.fan_map.{#FAN_ID}.control_pct') -ValueType 'UNSIGNED' -Units '%' -Component 'cooling' -LldName 'fan' -LldValue '{#FAN_ID}'
+$fanProtos += New-DepItemProto -Name 'Вентилятор [{#FAN_NAME}]: работает' -Key 'hwmetrics.fan.running[{#FAN_ID}]' -Path ('$.cooling.fan_map.{#FAN_ID}.running') -ValueType 'UNSIGNED' -Component 'cooling' -LldName 'fan' -LldValue '{#FAN_ID}' -Boolean
 $fanRule = New-DiscoveryRule -Name 'Обнаружение вентиляторов' -Key 'hwmetrics.discovery.fans' -Path '$.cooling.fans' -Component 'cooling' `
-    -Description 'Обнаруживает вентиляторы с достоверными оборотами (CPU, помпа, корпус).' -Macros @(
+    -Description 'Обнаруживает вентиляторы (CPU, помпа, корпус) с оборотами и управлением.' -Macros @(
         (New-LldMacro '{#FAN_ID}' '$.id'),
         (New-LldMacro '{#FAN_NAME}' '$.name'),
         (New-LldMacro '{#FAN_TYPE}' '$.type')
@@ -502,7 +582,7 @@ $fanRule = New-DiscoveryRule -Name 'Обнаружение вентилятор�
 
 $cpuFanProtos = @()
 $cpuFanProtos += New-DepItemProto -Name 'Вентилятор CPU [{#FAN_NAME}]: обороты' -Key 'hwmetrics.fan.cpu.rpm[{#FAN_ID}]' -Path ('$.cooling.fan_map.{#FAN_ID}.rpm') -ValueType 'UNSIGNED' -Units 'rpm' -Component 'cooling' -LldName 'fan' -LldValue '{#FAN_ID}' -Triggers @(
-    (New-TriggerProto -Name 'Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается' -Expression ('min(/{0}/hwmetrics.fan.cpu.rpm[{{#FAN_ID}}],5m)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Текущее: {ITEM.LASTVALUE1} об/мин' -Description 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин в течение 5 минут.')
+    (New-TriggerProto -Name 'Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается' -Expression ('last(/{0}/hwmetrics.fan.cpu.rpm[{{#FAN_ID}}])<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Текущее: {ITEM.LASTVALUE1} об/мин' -Description 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин.')
 )
 $cpuFanRule = New-DiscoveryRule -Name 'Обнаружение вентилятора CPU' -Key 'hwmetrics.discovery.cpu_fan' -Path '$.cooling.fans' -Component 'cooling' `
     -Description 'Обнаруживает вентилятор CPU для триггера остановки.' -Macros @(
@@ -514,7 +594,7 @@ $cpuFanRule = New-DiscoveryRule -Name 'Обнаружение вентилято
 
 $pumpProtos = @()
 $pumpProtos += New-DepItemProto -Name 'Помпа [{#FAN_NAME}]: обороты' -Key 'hwmetrics.fan.pump.rpm[{#FAN_ID}]' -Path ('$.cooling.fan_map.{#FAN_ID}.rpm') -ValueType 'UNSIGNED' -Units 'rpm' -Component 'cooling' -LldName 'fan' -LldValue '{#FAN_ID}' -Triggers @(
-    (New-TriggerProto -Name 'Помпа [{#FAN_NAME}]: помпа не работает' -Expression ('last(/{0}/hwmetrics.cooling.liquid_present)=1 and min(/{0}/hwmetrics.fan.pump.rpm[{{#FAN_ID}}],3m)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Помпа: {ITEM.LASTVALUE1} об/мин' -Description 'Обнаружена СЖО, но обороты помпы ниже {$HW.FAN.MIN.RPM} об/мин в течение 3 минут.')
+    (New-TriggerProto -Name 'Помпа [{#FAN_NAME}]: помпа не работает' -Expression ('last(/{0}/hwmetrics.cooling.liquid_present)=1 and last(/{0}/hwmetrics.fan.pump.rpm[{{#FAN_ID}}])<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Помпа: {ITEM.LASTVALUE1} об/мин' -Description 'Обнаружена СЖО, но обороты помпы ниже {$HW.FAN.MIN.RPM} об/мин.')
 )
 $pumpRule = New-DiscoveryRule -Name 'Обнаружение помпы' -Key 'hwmetrics.discovery.pump' -Path '$.cooling.fans' -Component 'cooling' `
     -Description 'Обнаруживает помпы жидкостного охлаждения.' -Macros @(
@@ -524,68 +604,329 @@ $pumpRule = New-DiscoveryRule -Name 'Обнаружение помпы' -Key 'hw
     ) -Prototypes $pumpProtos `
     -Filter ([ordered]@{ evaltype = 'AND'; conditions = @([ordered]@{ macro = '{#FAN_TYPE}'; value = 'pump'; operator = 'MATCHES_REGEX' }) })
 
-# ---------------------------------------------------------------- template macros
-$macros = @(
-    @{ macro = '{$HW.COLLECT.INTERVAL}'; value = '1m'; description = 'Интервал обновления master-item (согласуйте с расписанием задачи и CollectorMaxAgeSec).' },
-    @{ macro = '{$HW.NODATA.PERIOD}'; value = '5m'; description = 'Период отсутствия данных для аварийного триггера (для интервала 5m рекомендуется 15m).' },
+# ---------------------------------------------------------------- state template macros
+$stateMacros = @(
+    @{ macro = '{$HW.STATE.INTERVAL}'; value = '15m'; description = 'Интервал опроса hwmetrics.state.get; согласуйте с Service.StateIntervalMinutes в config\hwcollector.json.' },
+    @{ macro = '{$HW.NODATA.PERIOD}'; value = '45m'; description = 'Период отсутствия данных для аварийного триггера (3 интервала по 15m).' },
+    @{ macro = '{$HW.DATA.AGE.MAX}'; value = '1800'; description = 'Максимальный допустимый возраст state-снимка, секунд (30 мин = 2 интервала по 15m).' },
     @{ macro = '{$HW.CPU.TEMP.MAX}'; value = '95'; description = 'Порог температуры CPU, °C.' },
-    @{ macro = '{$HW.CPU.LOAD.MAX}'; value = '90'; description = 'Порог средней загрузки CPU, %.' },
-    @{ macro = '{$HW.RAM.USED.MAX}'; value = '90'; description = 'Порог среднего использования RAM, %.' },
+    @{ macro = '{$HW.CPU.LOAD.MAX}'; value = '90'; description = 'Порог средней загрузки CPU (avg по 3 сборам), %.' },
+    @{ macro = '{$HW.RAM.USED.MAX}'; value = '90'; description = 'Порог среднего использования RAM (avg по 3 сборам), %.' },
     @{ macro = '{$HW.RAM.TEMP.MAX}'; value = '65'; description = 'Порог температуры модулей DIMM, °C.' },
     @{ macro = '{$HW.GPU.TEMP.MAX}'; value = '85'; description = 'Порог температуры ядра GPU, °C.' },
     @{ macro = '{$HW.GPU.HOTSPOT.MAX}'; value = '95'; description = 'Порог температуры горячей точки GPU, °C.' },
-    @{ macro = '{$HW.GPU.VRAM.MAX}'; value = '95'; description = 'Порог использования VRAM, %.' },
+    @{ macro = '{$HW.GPU.VRAM.MAX}'; value = '95'; description = 'Порог использования VRAM (avg по 3 сборам), %.' },
     @{ macro = '{$HW.VRM.TEMP.MAX}'; value = '95'; description = 'Порог температуры VRM MOS, °C.' },
     @{ macro = '{$HW.CHIPSET.TEMP.MAX}'; value = '80'; description = 'Порог температуры чипсета (PCH), °C.' },
     @{ macro = '{$HW.DISK.TEMP.WARN}'; value = '55'; description = 'Порог предупреждения о температуре диска, °C.' },
     @{ macro = '{$HW.DISK.TEMP.CRIT}'; value = '65'; description = 'Критический порог температуры диска, °C.' },
     @{ macro = '{$HW.DISK.HEALTH.WARN}'; value = '70'; description = 'Порог предупреждения о ресурсе диска, %.' },
     @{ macro = '{$HW.DISK.HEALTH.CRIT}'; value = '40'; description = 'Критический порог ресурса диска, %.' },
-    @{ macro = '{$HW.DISK.USED.MAX}'; value = '90'; description = 'Порог заполнения тома диска, %.' },
+    @{ macro = '{$HW.DISK.USED.MAX}'; value = '90'; description = 'Порог заполнения тома диска (avg по 3 сборам), %.' },
     @{ macro = '{$HW.NVME.WEAR.MAX}'; value = '90'; description = 'Порог износа NVMe (процент износа), %.' },
     @{ macro = '{$HW.NVME.SPARE.MIN}'; value = '10'; description = 'Минимальный доступный резерв NVMe, %.' },
     @{ macro = '{$HW.CMOS.MIN}'; value = '2.8'; description = 'Минимальное напряжение батарейки CMOS, В.' },
     @{ macro = '{$HW.FAN.MIN.RPM}'; value = '200'; description = 'Минимальные ожидаемые обороты вентилятора/помпы, об/мин.' },
-    @{ macro = '{$HW.DATA.AGE.MAX}'; value = '180'; description = 'Максимальный допустимый возраст снимка, секунд (должен превышать интервал сбора; для 5m рекомендуется 960).' },
     @{ macro = '{$HW.SMART.FAIL.MAX}'; value = '0'; description = 'Допустимое число дисков с ошибкой SMART.' }
 )
 
-$template = [ordered]@{
-    uuid        = Get-Uuid ('template:' + $T)
+$stateTemplate = [ordered]@{
+    uuid        = Get-Uuid ('v102:template:' + $T)
     template    = $T
     name        = $T
     description = @"
-Инвентаризация, сенсоры и метрики SMART, собираемые HwCollector 1.0.1
-(автор: Andrey Shikov; PowerShell 5.1 + LibreHardwareMonitor + нативный Windows SMART)
-передаются единым JSON-документом через UserParameter hwmetrics.get.
+Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы и SMART-статусы HwCollector 1.0.2
+(автор: Andrey Shikov; PowerShell 5.1 + LibreHardwareMonitor + нативный Windows SMART).
+Данные берутся из out\hw_state.json через UserParameter hwmetrics.state.get (режим hwcollector.exe -Mode GetState).
 
 Требования к наблюдаемому хосту:
-  * HwCollector 1.0.1 установлен через HwCollector-Setup-1.0.1.exe
-  * Zabbix Agent 2 с UserParameter hwmetrics.get
+  * HwCollector 1.0.2 установлен и служба Windows "HwCollector" запущена
+  * Zabbix Agent 2 с UserParameter hwmetrics.state.get
   * TCP 10050 доступен с Zabbix Server
 
-Шаблон создаёт зависимые элементы через JSONPath, LLD для
-дисков (общие, SATA SMART, NVMe SMART), GPU, модулей RAM и вентиляторов, а также
-основные пороговые триггеры. Пороги задаются макросами {$HW.*}, интервал обновления — {$HW.COLLECT.INTERVAL}.
+Шаблон создаёт зависимые элементы через JSONPath, LLD для дисков (общие, SATA SMART, NVMe SMART),
+GPU, модулей RAM и вентиляторов, а также пороговые триггеры и контроль устаревания данных (15m).
+Пороги задаются макросами {$HW.*}, интервал опроса — {$HW.STATE.INTERVAL}.
+S/N, P/N, артикулы и триггеры замены комплектующих — в шаблоне "HwCollector Hardware Inventory".
 "@
     groups      = @([ordered]@{ name = 'Templates/Hardware' })
-    macros      = $macros
+    macros      = $stateMacros
     items       = @($items)
     discovery_rules = @($diskRule, $sataRule, $nvmeRule, $gpuRule, $ramRule, $fanRule, $cpuFanRule, $pumpRule)
 }
 
+# ===========================================================================
+#  TEMPLATE 2: HwCollector Hardware Inventory  (hw_inventory.json, 12 h)
+# ===========================================================================
+$TI = $InventoryTemplateName
+$invItems = New-Object System.Collections.ArrayList
+function Add-InvItem { param($Item) [void]$invItems.Add($Item) }
+
+# ---------------------------------------------------------------- master
+Add-InvItem ([ordered]@{
+    uuid        = Get-Uuid 'v102:item:hwmetrics.inventory.get'
+    name        = 'HwCollector: инвентарь оборудования (JSON)'
+    type        = 'ZABBIX_PASSIVE'
+    key         = 'hwmetrics.inventory.get'
+    delay       = '{$HW.INVENTORY.INTERVAL}'
+    history     = '0'
+    trends      = '0'
+    value_type  = 'TEXT'
+    description = 'Документ out\hw_inventory.json: серийные номера, парт-номера, артикулы, прошивки и хеши конфигурации для контроля замены комплектующих. Обновляется службой HwCollector каждые {$HW.INVENTORY.INTERVAL}. Master-item для зависимых элементов шаблона.'
+    tags        = @(New-Tag 'component' 'raw')
+})
+
+# ---------------------------------------------------------------- collector
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: время сбора' -Key 'hwmetrics.inv.collected_at' -Path '$.collected_at_unix' -ValueType 'UNSIGNED' -Units 'unixtime' -Component 'inventory.collector')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: длительность сбора' -Key 'hwmetrics.inv.collector.duration' -Path '$.collector.duration_ms' -ValueType 'UNSIGNED' -Units 'ms' -Component 'inventory.collector')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хост коллектора' -Key 'hwmetrics.inv.collector.host' -Path '$.collector.host' -Component 'inventory.collector' -Heartbeat)
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: версия коллектора' -Key 'hwmetrics.inv.collector.version' -Path '$.collector.version' -Component 'inventory.collector' -Heartbeat)
+
+# ---------------------------------------------------------------- system
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: имя узла' -Key 'hwmetrics.inv.system.hostname' -Path '$.system.hostname' -Component 'inventory.system')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: производитель компьютера' -Key 'hwmetrics.inv.system.manufacturer' -Path '$.system.manufacturer' -Component 'inventory.system')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: модель компьютера' -Key 'hwmetrics.inv.system.model' -Path '$.system.model' -Component 'inventory.system')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер системы' -Key 'hwmetrics.inv.system.serial' -Path '$.system.serial_number' -Component 'inventory.system')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: UUID системы' -Key 'hwmetrics.inv.system.uuid' -Path '$.system.uuid' -Component 'inventory.system')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: имя ОС' -Key 'hwmetrics.inv.system.os' -Path '$.system.os_name' -ValueType 'TEXT' -Component 'inventory.system')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: версия ОС' -Key 'hwmetrics.inv.system.os_version' -Path '$.system.os_version' -Component 'inventory.system')
+
+# ---------------------------------------------------------------- motherboard
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: производитель материнской платы' -Key 'hwmetrics.inv.board.manufacturer' -Path '$.motherboard.manufacturer' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: модель материнской платы' -Key 'hwmetrics.inv.board.product' -Path '$.motherboard.product' -ValueType 'TEXT' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: артикул материнской платы' -Key 'hwmetrics.inv.board.part_number' -Path '$.motherboard.part_number' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер материнской платы' -Key 'hwmetrics.inv.board.serial' -Path '$.motherboard.serial_number' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: ревизия материнской платы' -Key 'hwmetrics.inv.board.version' -Path '$.motherboard.version' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: чипсет' -Key 'hwmetrics.inv.board.chipset' -Path '$.motherboard.chipset' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: версия BIOS' -Key 'hwmetrics.inv.board.bios_version' -Path '$.motherboard.bios_version' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: дата BIOS' -Key 'hwmetrics.inv.board.bios_date' -Path '$.motherboard.bios_date' -Component 'inventory.motherboard')
+
+# ---------------------------------------------------------------- CPU
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: модель CPU' -Key 'hwmetrics.inv.cpu.name' -Path '$.cpu.name' -ValueType 'TEXT' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: производитель CPU' -Key 'hwmetrics.inv.cpu.manufacturer' -Path '$.cpu.manufacturer' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: артикул CPU' -Key 'hwmetrics.inv.cpu.part_number' -Path '$.cpu.part_number' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер CPU' -Key 'hwmetrics.inv.cpu.serial' -Path '$.cpu.serial_number' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: идентификатор CPU (CPUID)' -Key 'hwmetrics.inv.cpu.processor_id' -Path '$.cpu.processor_id' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: сокет CPU' -Key 'hwmetrics.inv.cpu.socket' -Path '$.cpu.socket' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: ядра CPU' -Key 'hwmetrics.inv.cpu.cores' -Path '$.cpu.cores' -ValueType 'UNSIGNED' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: потоки CPU' -Key 'hwmetrics.inv.cpu.threads' -Path '$.cpu.threads' -ValueType 'UNSIGNED' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: базовая частота CPU' -Key 'hwmetrics.inv.cpu.base_clock' -Path '$.cpu.base_clock_mhz' -ValueType 'UNSIGNED' -Units 'MHz' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: максимальная частота CPU' -Key 'hwmetrics.inv.cpu.max_clock' -Path '$.cpu.max_clock_mhz' -ValueType 'UNSIGNED' -Units 'MHz' -Component 'inventory.cpu')
+
+# ---------------------------------------------------------------- memory aggregate
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: объём RAM' -Key 'hwmetrics.inv.memory.total' -Path '$.memory.total_gb' -Units 'GB' -Component 'inventory.memory')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: тип RAM' -Key 'hwmetrics.inv.memory.type' -Path '$.memory.type' -Component 'inventory.memory')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: частота RAM' -Key 'hwmetrics.inv.memory.speed' -Path '$.memory.speed_mts' -ValueType 'UNSIGNED' -Units 'MHz' -Component 'inventory.memory')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: напряжение RAM' -Key 'hwmetrics.inv.memory.voltage' -Path '$.memory.voltage_v' -Units 'V' -Component 'inventory.memory')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: всего слотов RAM' -Key 'hwmetrics.inv.memory.slots_total' -Path '$.memory.slots_total' -ValueType 'UNSIGNED' -Component 'inventory.memory')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: занято слотов RAM' -Key 'hwmetrics.inv.memory.slots_used' -Path '$.memory.slots_used' -ValueType 'UNSIGNED' -Component 'inventory.memory')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: свободно слотов RAM' -Key 'hwmetrics.inv.memory.slots_free' -Path '$.memory.slots_free' -ValueType 'UNSIGNED' -Component 'inventory.memory')
+
+# ---------------------------------------------------------------- configuration hashes and counters
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш конфигурации оборудования' -Key 'hwmetrics.inv.config_hash' -Path '$.inventory.config_hash' -Component 'inventory.hash')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш системы' -Key 'hwmetrics.inv.hash.system' -Path '$.inventory.system_hash' -Component 'inventory.hash')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш материнской платы' -Key 'hwmetrics.inv.hash.motherboard' -Path '$.inventory.motherboard_hash' -Component 'inventory.hash')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш CPU' -Key 'hwmetrics.inv.hash.cpu' -Path '$.inventory.cpu_hash' -Component 'inventory.hash')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш модулей памяти' -Key 'hwmetrics.inv.hash.memory' -Path '$.inventory.memory_hash' -Component 'inventory.hash')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш GPU' -Key 'hwmetrics.inv.hash.gpu' -Path '$.inventory.gpu_hash' -Component 'inventory.hash')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш накопителей' -Key 'hwmetrics.inv.hash.storage' -Path '$.inventory.storage_hash' -Component 'inventory.hash')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: всего комплектующих' -Key 'hwmetrics.inv.components_total' -Path '$.inventory.components_total' -ValueType 'UNSIGNED' -Component 'inventory.count')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: модулей памяти' -Key 'hwmetrics.inv.memory_modules' -Path '$.inventory.memory_modules' -ValueType 'UNSIGNED' -Component 'inventory.count')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: GPU' -Key 'hwmetrics.inv.gpus' -Path '$.inventory.gpus' -ValueType 'UNSIGNED' -Component 'inventory.count')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: накопителей' -Key 'hwmetrics.inv.disks' -Path '$.inventory.disks' -ValueType 'UNSIGNED' -Component 'inventory.count')
+
+# ---------------------------------------------------------------- inventory triggers
+$invTriggers = New-Object System.Collections.ArrayList
+function Add-InvTrigger { param($Trigger) [void]$invTriggers.Add($Trigger) }
+$changeNote = 'Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: нет данных инвентаризации' -Expression ('nodata(/{0}/hwmetrics.inv.collected_at,{{$HW.NODATA.PERIOD}})=1' -f $TI) -Priority 'DISASTER' -Component 'inventory' `
+    -Description 'Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.')
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: данные инвентаризации устарели' -Expression ('now()-last(/{0}/hwmetrics.inv.collected_at)>{{$HW.DATA.AGE.MAX}}' -f $TI) -Priority 'WARNING' -Component 'inventory' `
+    -Description 'Агент отдаёт кэшированный out\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\hwcollector-service.log.')
+
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилась конфигурация оборудования' -Expression ('change(/{0}/hwmetrics.inv.config_hash)<>0' -f $TI) -Priority 'HIGH' -Component 'inventory.hash' `
+    -Description ('Изменился общий хеш конфигурации оборудования (config_hash). Обнаружена замена или переустановка комплектующего. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилась система (S/N/UUID)' -Expression ('change(/{0}/hwmetrics.inv.hash.system)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.system' `
+    -Description ('Изменился хеш системы (производитель, модель, S/N, UUID). ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилась материнская плата' -Expression ('change(/{0}/hwmetrics.inv.hash.motherboard)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.motherboard' `
+    -Description ('Изменился хеш материнской платы (производитель, модель, S/N, P/N, ревизия). Возможна замена платы. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился процессор' -Expression ('change(/{0}/hwmetrics.inv.hash.cpu)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.cpu' `
+    -Description ('Изменился хеш CPU (модель, производитель, P/N, S/N, CPUID, сокет). Возможна замена процессора. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилась конфигурация памяти (замена ОЗУ)' -Expression ('change(/{0}/hwmetrics.inv.hash.memory)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.memory' `
+    -Description ('Изменился хеш модулей памяти (слот, объём, тип, производитель, P/N, S/N). Возможна замена или перестановка модулей ОЗУ. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилась конфигурация GPU (замена видеокарты)' -Expression ('change(/{0}/hwmetrics.inv.hash.gpu)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.gpu' `
+    -Description ('Изменился хеш GPU (модель, вендор, партнёр, P/N, S/N, UUID, VRAM). Возможна замена видеокарты. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилась конфигурация накопителей (замена диска)' -Expression ('change(/{0}/hwmetrics.inv.hash.storage)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.storage' `
+    -Description ('Изменился хеш накопителей (модель, P/N, S/N, объём, тип, шина). Возможна замена или перестановка дисков. ' + $changeNote))
+
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилось количество комплектующих' -Expression ('change(/{0}/hwmetrics.inv.components_total)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.count' -Opdata 'Комплектующих: {ITEM.LASTVALUE1}' `
+    -Description ('Изменилось суммарное количество комплектующих. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилось количество модулей памяти' -Expression ('change(/{0}/hwmetrics.inv.memory_modules)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.count' -Opdata 'Модулей: {ITEM.LASTVALUE1}' `
+    -Description ('Изменилось число установленных модулей памяти. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилось количество GPU' -Expression ('change(/{0}/hwmetrics.inv.gpus)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.count' -Opdata 'GPU: {ITEM.LASTVALUE1}' `
+    -Description ('Изменилось число видеокарт. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменилось количество накопителей' -Expression ('change(/{0}/hwmetrics.inv.disks)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.count' -Opdata 'Накопителей: {ITEM.LASTVALUE1}' `
+    -Description ('Изменилось число накопителей. ' + $changeNote))
+
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился серийный номер системы' -Expression ('change(/{0}/hwmetrics.inv.system.serial)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.system' -Opdata 'S/N: {ITEM.LASTVALUE1}' `
+    -Description ('Изменился S/N системы. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился UUID системы' -Expression ('change(/{0}/hwmetrics.inv.system.uuid)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.system' -Opdata 'UUID: {ITEM.LASTVALUE1}' `
+    -Description ('Изменился UUID системы. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился серийный номер материнской платы' -Expression ('change(/{0}/hwmetrics.inv.board.serial)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.motherboard' -Opdata 'S/N: {ITEM.LASTVALUE1}' `
+    -Description ('Изменился S/N материнской платы. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился артикул материнской платы' -Expression ('change(/{0}/hwmetrics.inv.board.part_number)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.motherboard' -Opdata 'P/N: {ITEM.LASTVALUE1}' `
+    -Description ('Изменился P/N материнской платы. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился серийный номер CPU' -Expression ('change(/{0}/hwmetrics.inv.cpu.serial)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.cpu' -Opdata 'S/N: {ITEM.LASTVALUE1}' `
+    -Description ('Изменился S/N процессора. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился артикул CPU' -Expression ('change(/{0}/hwmetrics.inv.cpu.part_number)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.cpu' -Opdata 'P/N: {ITEM.LASTVALUE1}' `
+    -Description ('Изменился P/N процессора. ' + $changeNote))
+Add-InvTrigger (New-Trigger -Name 'HwCollector Инвентарь: изменился идентификатор CPU' -Expression ('change(/{0}/hwmetrics.inv.cpu.processor_id)<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.cpu' -Opdata 'CPUID: {ITEM.LASTVALUE1}' `
+    -Description ('Изменился CPUID процессора. ' + $changeNote))
+
+Add-OwnedTriggers -Items $invItems -Triggers $invTriggers -TemplateName $TI
+
+# ---------------------------------------------------------------- LLD Inventory: RAM modules
+$invRamProtos = @()
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: производитель' -Key 'hwmetrics.inv.ram.manufacturer[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.manufacturer') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: артикул' -Key 'hwmetrics.inv.ram.part_number[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.part_number') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}' -Triggers @(
+    (New-TriggerProto -Name 'RAM [{#RAM_SLOT}]: изменился артикул (замена модуля)' -Expression ('change(/{0}/hwmetrics.inv.ram.part_number[{{#RAM_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.memory' -Opdata 'P/N: {ITEM.LASTVALUE1}' -Description 'Изменился парт-номер модуля RAM в слоте {#RAM_SLOT}. Возможна замена модуля ОЗУ. Сверьте значения и подтвердите замену.')
+)
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: серийный номер' -Key 'hwmetrics.inv.ram.serial[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.serial_number') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}' -Triggers @(
+    (New-TriggerProto -Name 'RAM [{#RAM_SLOT}]: изменился серийный номер (замена модуля)' -Expression ('change(/{0}/hwmetrics.inv.ram.serial[{{#RAM_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.memory' -Opdata 'S/N: {ITEM.LASTVALUE1}' -Description 'Изменился серийный номер модуля RAM в слоте {#RAM_SLOT}. Модуль ОЗУ заменён. Сверьте S/N и подтвердите замену.')
+)
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: объём' -Key 'hwmetrics.inv.ram.size[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.size_gb') -ValueType 'FLOAT' -Units 'GB' -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: частота SPD' -Key 'hwmetrics.inv.ram.speed[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.speed_mts') -ValueType 'UNSIGNED' -Units 'MHz' -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: рабочая частота' -Key 'hwmetrics.inv.ram.configured_speed[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.configured_speed_mts') -ValueType 'UNSIGNED' -Units 'MHz' -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: тип' -Key 'hwmetrics.inv.ram.type[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.type') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: форм-фактор' -Key 'hwmetrics.inv.ram.form_factor[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.form_factor') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: напряжение' -Key 'hwmetrics.inv.ram.voltage[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.voltage_v') -ValueType 'FLOAT' -Units 'V' -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: банк' -Key 'hwmetrics.inv.ram.bank[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.bank') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
+$invRamRule = New-DiscoveryRule -Name 'Инвентарь: модули RAM (S/N, P/N, артикулы)' -Key 'hwmetrics.inv.discovery.ram' -Path '$.memory.modules' -Component 'inventory.memory' -MasterKey 'hwmetrics.inventory.get' `
+    -Description 'Обнаруживает модули RAM для инвентаризации (S/N, P/N, производитель, тип, частота) и триггеров замены.' -Macros @(
+        (New-LldMacro '{#RAM_ID}' '$.id'),
+        (New-LldMacro '{#RAM_SLOT}' '$.slot'),
+        (New-LldMacro '{#RAM_BANK}' '$.bank'),
+        (New-LldMacro '{#RAM_TYPE}' '$.type'),
+        (New-LldMacro '{#RAM_MANUFACTURER}' '$.manufacturer'),
+        (New-LldMacro '{#RAM_PART}' '$.part_number'),
+        (New-LldMacro '{#RAM_SERIAL}' '$.serial_number'),
+        (New-LldMacro '{#RAM_SIZE}' '$.size_gb')
+    ) -Prototypes $invRamProtos
+
+# ---------------------------------------------------------------- LLD Inventory: GPUs
+$invGpuProtos = @()
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: модель' -Key 'hwmetrics.inv.gpu.name[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.name') -ValueType 'TEXT' -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: производитель чипа' -Key 'hwmetrics.inv.gpu.vendor[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vendor') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: производитель платы' -Key 'hwmetrics.inv.gpu.partner[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.board_partner') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: артикул (P/N)' -Key 'hwmetrics.inv.gpu.pn[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.pn') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
+    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: изменился артикул (замена видеокарты)' -Expression ('change(/{0}/hwmetrics.inv.gpu.pn[{{#GPU_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.gpu' -Opdata 'P/N: {ITEM.LASTVALUE1}' -Description 'Изменился артикул (P/N) GPU {#GPU_NAME}. Возможна замена видеокарты. Сверьте P/N и подтвердите замену.')
+)
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: источник P/N' -Key 'hwmetrics.inv.gpu.pn_source[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.pn_source') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: серийный номер' -Key 'hwmetrics.inv.gpu.serial[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.serial_number') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
+    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: изменился серийный номер (замена видеокарты)' -Expression ('change(/{0}/hwmetrics.inv.gpu.serial[{{#GPU_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.gpu' -Opdata 'S/N: {ITEM.LASTVALUE1}' -Description 'Изменился серийный номер GPU {#GPU_NAME}. Видеокарта заменена. Сверьте S/N и подтвердите замену.')
+)
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: UUID' -Key 'hwmetrics.inv.gpu.uuid[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.uuid') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
+    (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: изменился UUID' -Expression ('change(/{0}/hwmetrics.inv.gpu.uuid[{{#GPU_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.gpu' -Opdata 'UUID: {ITEM.LASTVALUE1}' -Description 'Изменился UUID GPU {#GPU_NAME}. Возможна замена видеокарты или смена устройства в слоте.')
+)
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: PnP Device ID' -Key 'hwmetrics.inv.gpu.pnp_device_id[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.pnp_device_id') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: объём VRAM' -Key 'hwmetrics.inv.gpu.vram_total[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vram_total_mb') -ValueType 'FLOAT' -Units 'MB' -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: тип VRAM' -Key 'hwmetrics.inv.gpu.vram_type[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vram_type') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: версия драйвера' -Key 'hwmetrics.inv.gpu.driver[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_version') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: версия драйвера Windows' -Key 'hwmetrics.inv.gpu.driver_windows[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_version_windows') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: дата драйвера' -Key 'hwmetrics.inv.gpu.driver_date[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_date') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: версия VBIOS' -Key 'hwmetrics.inv.gpu.vbios[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vbios_version') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuRule = New-DiscoveryRule -Name 'Инвентарь: GPU (S/N, P/N, UUID, VBIOS)' -Key 'hwmetrics.inv.discovery.gpus' -Path '$.gpus.gpus' -Component 'inventory.gpu' -MasterKey 'hwmetrics.inventory.get' `
+    -Description 'Обнаруживает GPU для инвентаризации (P/N, S/N, UUID, VBIOS, драйвер) и триггеров замены.' -Macros @(
+        (New-LldMacro '{#GPU_ID}' '$.id'),
+        (New-LldMacro '{#GPU_NAME}' '$.name'),
+        (New-LldMacro '{#GPU_VENDOR}' '$.vendor'),
+        (New-LldMacro '{#GPU_PARTNER}' '$.board_partner'),
+        (New-LldMacro '{#GPU_PN}' '$.pn'),
+        (New-LldMacro '{#GPU_SERIAL}' '$.serial_number'),
+        (New-LldMacro '{#GPU_UUID}' '$.uuid')
+    ) -Prototypes $invGpuProtos
+
+# ---------------------------------------------------------------- LLD Inventory: disks
+$invDiskProtos = @()
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: модель' -Key 'hwmetrics.inv.disk.model[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.model') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: производитель' -Key 'hwmetrics.inv.disk.manufacturer[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.manufacturer') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: артикул (P/N)' -Key 'hwmetrics.inv.disk.part_number[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.part_number') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
+    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: изменился артикул (замена накопителя)' -Expression ('change(/{0}/hwmetrics.inv.disk.part_number[{{#DISK_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.storage' -Opdata 'P/N: {ITEM.LASTVALUE1}' -Description 'Изменился артикул (P/N) диска [{#DISK_MODEL}]. Возможна замена накопителя. Сверьте P/N и подтвердите замену.')
+)
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: серийный номер' -Key 'hwmetrics.inv.disk.serial[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.serial_number') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
+    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: изменился серийный номер (замена накопителя)' -Expression ('change(/{0}/hwmetrics.inv.disk.serial[{{#DISK_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.storage' -Opdata 'S/N: {ITEM.LASTVALUE1}' -Description 'Изменился серийный номер диска [{#DISK_MODEL}]. Накопитель заменён. Сверьте S/N и подтвердите замену.')
+)
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: прошивка' -Key 'hwmetrics.inv.disk.firmware[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.firmware') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
+    (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: изменилась прошивка' -Expression ('change(/{0}/hwmetrics.inv.disk.firmware[{{#DISK_ID}}])<>0' -f $TI) -Priority 'INFO' -Component 'inventory.storage' -Opdata 'Прошивка: {ITEM.LASTVALUE1}' -Description 'Изменилась версия прошивки накопителя [{#DISK_MODEL}]. Проверьте журнал обновления.')
+)
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: объём' -Key 'hwmetrics.inv.disk.capacity[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.capacity_gb') -ValueType 'FLOAT' -Units 'GB' -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: тип носителя' -Key 'hwmetrics.inv.disk.media_type[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.media_type') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: шина' -Key 'hwmetrics.inv.disk.bus_type[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.bus_type') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: интерфейс' -Key 'hwmetrics.inv.disk.interface[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.interface') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: статус ресурса' -Key 'hwmetrics.inv.disk.health_status[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.health.status') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: статус SMART' -Key 'hwmetrics.inv.disk.smart_status[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.smart.status') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}'
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: наработка, ч' -Key 'hwmetrics.inv.disk.power_on_hours[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.smart.power_on_hours') -ValueType 'UNSIGNED' -Units 'h' -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -ErrorValue '0'
+$invDiskRule = New-DiscoveryRule -Name 'Инвентарь: накопители (S/N, P/N, прошивки)' -Key 'hwmetrics.inv.discovery.disks' -Path '$.storage.disks' -Component 'inventory.storage' -MasterKey 'hwmetrics.inventory.get' `
+    -Description 'Обнаруживает накопители для инвентаризации (S/N, P/N, прошивка, объём, интерфейс) и триггеров замены.' -Macros @(
+        (New-LldMacro '{#DISK_ID}' '$.id'),
+        (New-LldMacro '{#DISK_INDEX}' '$.index'),
+        (New-LldMacro '{#DISK_MODEL}' '$.model'),
+        (New-LldMacro '{#DISK_MEDIA}' '$.media_type'),
+        (New-LldMacro '{#DISK_BUS}' '$.bus_type'),
+        (New-LldMacro '{#DISK_CAPACITY}' '$.capacity_gb'),
+        (New-LldMacro '{#DISK_VOLUME}' '$.volumes[0]'),
+        (New-LldMacro '{#DISK_PART}' '$.part_number'),
+        (New-LldMacro '{#DISK_SERIAL}' '$.serial_number')
+    ) -Prototypes $invDiskProtos
+
+# ---------------------------------------------------------------- inventory template macros
+$inventoryMacros = @(
+    @{ macro = '{$HW.INVENTORY.INTERVAL}'; value = '12h'; description = 'Интервал опроса hwmetrics.inventory.get; согласуйте с Service.InventoryIntervalHours в config\hwcollector.json.' },
+    @{ macro = '{$HW.NODATA.PERIOD}'; value = '26h'; description = 'Период отсутствия данных для аварийного триггера (интервал 12h с запасом).' },
+    @{ macro = '{$HW.DATA.AGE.MAX}'; value = '129600'; description = 'Максимальный допустимый возраст inventory-снимка, секунд (36 ч = 3 интервала по 12h).' }
+)
+
+$inventoryTemplate = [ordered]@{
+    uuid        = Get-Uuid ('v102:template:' + $TI)
+    template    = $TI
+    name        = $TI
+    description = @"
+Инвентаризация оборудования HwCollector 1.0.2: серийные номера (S/N), парт-номера (P/N), артикулы,
+прошивки, объёмы и хеши конфигурации. Данные берутся из out\hw_inventory.json через UserParameter
+hwmetrics.inventory.get (режим hwcollector.exe -Mode GetInventory) и обновляются дважды в сутки ({$HW.INVENTORY.INTERVAL}).
+
+Требования к наблюдаемому хосту:
+  * HwCollector 1.0.2 установлен и служба Windows "HwCollector" запущена
+  * Zabbix Agent 2 с UserParameter hwmetrics.inventory.get
+  * TCP 10050 доступен с Zabbix Server
+
+Шаблон создаёт зависимые элементы через JSONPath, LLD для модулей RAM, GPU и накопителей,
+а также триггеры замены комплектующих на основе change(S/N), change(P/N), change(*_hash) и
+изменения количества комплектующих. Пороговые метрики состояния — в шаблоне "HwCollector Hardware State".
+"@
+    groups      = @([ordered]@{ name = 'Templates/Hardware' })
+    macros      = $inventoryMacros
+    items       = @($invItems)
+    discovery_rules = @($invRamRule, $invGpuRule, $invDiskRule)
+}
+
+# ===========================================================================
+#  Export source model and import into Zabbix
+# ===========================================================================
 $export = [ordered]@{
     zabbix_export = [ordered]@{
         version         = '8.0'
         template_groups = @([ordered]@{ uuid = Get-Uuid 'group:Templates/Hardware'; name = 'Templates/Hardware' })
-        templates       = @($template)
+        templates       = @($stateTemplate, $inventoryTemplate)
     }
 }
 
 $json = $export | ConvertTo-Json -Depth 100
-[IO.File]::WriteAllText($jsonOut, $json, (New-Object Text.UTF8Encoding($false)))
-Write-Host ("Template source written: {0} ({1} bytes)" -f $jsonOut, (Get-Item $jsonOut).Length)
-Write-Host ("Items: {0}, triggers: {1}, discovery rules: {2}" -f $items.Count, $triggers.Count, 8)
+[IO.File]::WriteAllText($sourceOut, $json, (New-Object Text.UTF8Encoding($false)))
+Write-Host ("Template source written: {0} ({1:N0} bytes)" -f $sourceOut, (Get-Item $sourceOut).Length)
+Write-Host ("State:     items={0}, triggers={1}, discovery rules={2}" -f $items.Count, $triggers.Count, 8)
+Write-Host ("Inventory: items={0}, triggers={1}, discovery rules={2}" -f $invItems.Count, $invTriggers.Count, 3)
 
 if (-not $SkipImport) {
     $api = $Server
@@ -593,53 +934,68 @@ if (-not $SkipImport) {
     $token = (Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($loginBody)) -TimeoutSec 30).result
     $headers = @{ Authorization = "Bearer $token" }
 
-    $findBody = @{ jsonrpc = '2.0'; method = 'template.get'; params = @{ output = @('templateid', 'host'); search = @{ name = $T } }; id = 1 } | ConvertTo-Json -Depth 10 -Compress
-    $existing = (Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($findBody)) -TimeoutSec 30).result
-    foreach ($item in @($existing)) {
-        if ($item.host -eq $T) {
-            $delBody = @{ jsonrpc = '2.0'; method = 'template.delete'; params = @($item.templateid); id = 1 } | ConvertTo-Json -Depth 5 -Compress
-            Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($delBody)) -TimeoutSec 30 | Out-Null
-            Write-Host ("Existing template deleted: {0}" -f $item.templateid)
+    function Invoke-Zabbix {
+        param([string]$Method, [object]$Params, [int]$TimeoutSec = 60)
+        $payload = @{ jsonrpc = '2.0'; method = $Method; params = $Params; id = 1 } | ConvertTo-Json -Depth 30 -Compress
+        $resp = Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($payload)) -TimeoutSec $TimeoutSec
+        if ($resp.error) {
+            throw ("Zabbix API {0} failed: {1} {2}" -f $Method, $resp.error.message, ($resp.error.data | ConvertTo-Json -Compress -Depth 5))
+        }
+        return $resp.result
+    }
+
+    $templateTargets = @(
+        @{ Name = $T; YamlOut = $stateYamlOut },
+        @{ Name = $TI; YamlOut = $inventoryYamlOut }
+    )
+
+    # Remove previously imported copies of these templates (unlink from hosts first).
+    foreach ($target in $templateTargets) {
+        $existing = @(Invoke-Zabbix -Method 'template.get' -Params @{ output = @('templateid', 'host'); filter = @{ host = $target.Name } })
+        foreach ($tpl in $existing) {
+            if ($tpl.host -ne $target.Name) { continue }
+            $hosts = @(Invoke-Zabbix -Method 'host.get' -Params @{ output = @('hostid', 'host'); selectParentTemplates = @('templateid'); templateids = @($tpl.templateid) })
+            foreach ($h in $hosts) {
+                $remaining = @($h.parentTemplates | ForEach-Object { $_.templateid } | Where-Object { $_ -ne $tpl.templateid })
+                [void](Invoke-Zabbix -Method 'host.update' -Params @{ hostid = $h.hostid; templates = @($remaining | ForEach-Object { @{ templateid = $_ } }) })
+                Write-Host ("Template '{0}' unlinked from host {1} ({2})." -f $target.Name, $h.host, $h.hostid)
+            }
+            [void](Invoke-Zabbix -Method 'template.delete' -Params @($tpl.templateid))
+            Write-Host ("Existing template '{0}' deleted: {1}" -f $target.Name, $tpl.templateid)
         }
     }
 
     $importParams = @{
-        jsonrpc = '2.0'
-        method  = 'configuration.import'
-        params  = @{
-            format = 'json'
-            source = $json
-            rules  = @{
-                template_groups = @{ createMissing = $true; updateExisting = $true }
-                templates      = @{ createMissing = $true; updateExisting = $true }
-                items          = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
-                triggers       = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
-                discoveryRules = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
-                graphs         = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
-                valueMaps      = @{ createMissing = $true; updateExisting = $true }
-                templateLinkage = @{ createMissing = $true }
-            }
+        format = 'json'
+        source = $json
+        rules  = @{
+            template_groups = @{ createMissing = $true; updateExisting = $true }
+            templates       = @{ createMissing = $true; updateExisting = $true }
+            items           = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
+            triggers        = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
+            discoveryRules  = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
+            graphs          = @{ createMissing = $true; updateExisting = $true; deleteMissing = $false }
+            valueMaps       = @{ createMissing = $true; updateExisting = $true }
+            templateLinkage = @{ createMissing = $true }
         }
-        id = 1
-    } | ConvertTo-Json -Depth 30 -Compress
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $result = Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($importParams)) -TimeoutSec 120
-    $sw.Stop()
-    if ($result.error) {
-        Write-Host ("Import failed in {0} ms" -f $sw.ElapsedMilliseconds)
-        $result.error | ConvertTo-Json -Depth 10
-        exit 1
     }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        [void](Invoke-Zabbix -Method 'configuration.import' -Params $importParams -TimeoutSec 120)
+    } catch {
+        Write-Host ("Import failed in {0} ms" -f $sw.ElapsedMilliseconds)
+        throw
+    }
+    $sw.Stop()
     Write-Host ("Import OK in {0} ms" -f $sw.ElapsedMilliseconds)
 
-    $getBody = @{ jsonrpc = '2.0'; method = 'template.get'; params = @{ output = @('templateid', 'host'); filter = @{ host = $T } }; id = 1 } | ConvertTo-Json -Depth 10 -Compress
-    $created = (Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($getBody)) -TimeoutSec 30).result
-    if (-not $created) { throw 'Template was imported but cannot be found by name.' }
-    $templateId = @($created)[0].templateid
-    Write-Host ("Template id: {0}" -f $templateId)
-
-    $exportBody = @{ jsonrpc = '2.0'; method = 'configuration.export'; params = @{ format = 'yaml'; options = @{ templates = @($templateId) } }; id = 1 } | ConvertTo-Json -Depth 10 -Compress
-    $yaml = (Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($exportBody)) -TimeoutSec 120).result
-    [IO.File]::WriteAllText($yamlOut, $yaml, (New-Object Text.UTF8Encoding($false)))
-    Write-Host ("Canonical YAML exported: {0} ({1} bytes)" -f $yamlOut, (Get-Item $yamlOut).Length)
+    foreach ($target in $templateTargets) {
+        $created = @(Invoke-Zabbix -Method 'template.get' -Params @{ output = @('templateid', 'host'); filter = @{ host = $target.Name } })
+        if ($created.Count -eq 0) { throw ("Template was imported but cannot be found: " + $target.Name) }
+        $templateId = $created[0].templateid
+        Write-Host ("Template '{0}' id: {1}" -f $target.Name, $templateId)
+        $yaml = Invoke-Zabbix -Method 'configuration.export' -Params @{ format = 'yaml'; options = @{ templates = @($templateId) } } -TimeoutSec 120
+        [IO.File]::WriteAllText($target.YamlOut, $yaml, (New-Object Text.UTF8Encoding($false)))
+        Write-Host ("Canonical YAML exported: {0} ({1:N0} bytes)" -f $target.YamlOut, (Get-Item $target.YamlOut).Length)
+    }
 }
