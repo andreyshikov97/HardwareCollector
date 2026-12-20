@@ -1,8 +1,8 @@
-# Установка и настройка
+# Установка и настройка (1.0.3)
 
 ## Предварительные требования
 
-- Windows 10/11 (проверено на Windows 11 Pro 26300) или Windows Server (x64).
+- Windows 10/11 (проверено на Windows 11 Pro 26300/26200) или Windows Server (x64).
 - Windows PowerShell 5.1 — системный компонент Windows, необходимый для работы
   скомпилированных через ps2exe exe. Отдельные модули и `.ps1`-скрипты на целевом
   ПК не требуются и не устанавливаются.
@@ -14,24 +14,34 @@
 - Каталог установки — только ASCII-путь. По умолчанию `C:\ProgramData\HWCollector`;
   кириллица в пути к `LibreHardwareMonitorLib.dll` приводит к ошибке загрузки
   `0x80131515`, а `TargetRoot` с не-ASCII символами отклоняется установщиком.
+  Сам setup exe также запускается из ASCII-каталога (например, `C:\Dist`):
+  Встроенный payload распаковывается ps2exe через `%TEMP%\HwCollectorSetup`, и запуск
+  из каталога с кириллицей может завершиться ошибкой
+  `Error creating '...\Temp\HwCollectorSetup\payload.zip'`.
 - Служба Windows `HwCollector` (`hwcollector-service.exe`) — планировщик задач
   Windows не используется.
+- Доступ в интернет не требуется: драйвер PawnIO и `smartctl.exe` входят в
+  поставку (`tools\pawnio\PawnIO_setup.exe`, `tools\smartctl\smartctl.exe`).
+  Драйвер PawnIO необходим для сенсоров платы LibreHardwareMonitor 0.9.6
+  (вентиляторы, напряжения CMOS/Vcore/+12/+5/+3,3 В, температуры платы).
 
 ## 1. Установка через единый setup exe
 
-Скопируйте на целевой ПК один файл — `dist\HwCollector-Setup-1.0.2.exe` — и
-запустите его от имени администратора (двойным щелчком с повышением прав или из
-консоли PowerShell, запущенной от администратора):
+Скопируйте на целевой ПК один файл — `dist\HwCollector-Setup-1.0.3.exe`
+(6 494 208 Б, SHA256 `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`)
+— в ASCII-каталог (например, `C:\Dist`) и запустите его от имени администратора
+(двойным щелчком с повышением прав или из консоли PowerShell, запущенной от
+администратора):
 
 ```powershell
 cd C:\Dist
-.\HwCollector-Setup-1.0.2.exe
+.\HwCollector-Setup-1.0.3.exe
 ```
 
 Для автоматической установки на парк без диалогов и паузы:
 
 ```powershell
-.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+.\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
 ```
 
 Параметры setup exe:
@@ -47,6 +57,8 @@ cd C:\Dist
 | `-AgentServiceName` | `Zabbix Agent 2` | Имя службы Zabbix Agent 2 |
 | `-AgentConfDir` | `C:\Program Files\Zabbix Agent 2\zabbix_agent2.d` | Каталог UserParameter-файлов |
 | `-SkipAgent` | — | Не создавать UserParameter, не трогать агент и firewall |
+| `-SkipPawnIO` | — | Не раскладывать и не устанавливать драйвер PawnIO из поставки |
+| `-SkipSmartCtl` | — | Не раскладывать `tools\smartctl\smartctl.exe` из поставки |
 | `-SkipServiceStart` | — | Зарегистрировать службу, но не запускать её |
 | `-Uninstall` | — | Запустить удаление (`uninstall.exe` из payload) |
 | `-RemoveData` | — | При удалении удалить также каталог `TargetRoot` |
@@ -59,26 +71,28 @@ cd C:\Dist
 
 ### Как устроен setup exe
 
-`HwCollector-Setup-1.0.2.exe` — скомпилированный `deploy\setup.ps1` со встроенным
-`payload.zip`. При запуске он:
+`HwCollector-Setup-1.0.3.exe` — скомпилированный `deploy\setup.ps1` со встроенным
+`payload.zip` (6 463 967 Б, SHA256
+`AD226D56402A04537D13109BB70283C3CD5E7096A85BDDF07D8D49AA95D7C1E3`). При запуске он:
 
 1. Проверяет наличие прав администратора.
 2. Распаковывает `%TEMP%\HwCollectorSetup\payload.zip` в
    `%TEMP%\HwCollectorSetup\pkg`.
 3. Запускает `install.exe` (или `uninstall.exe` при `-Uninstall`) с переданными
-   параметрами.
+   параметрами (включая `-SkipPawnIO` и `-SkipSmartCtl`).
 4. Возвращает его код возврата и при успехе удаляет `%TEMP%\HwCollectorSetup`.
 
 `payload.zip` содержит: `hwcollector.exe`, `hwcollector-service.exe`,
 `install.exe`, `uninstall.exe`, `config\hwcollector.json`, `lib\*.dll` (runtime
-LibreHardwareMonitorLib и зависимости) и **оба** шаблона:
+LibreHardwareMonitorLib и зависимости), `tools\pawnio\PawnIO_setup.exe`,
+`tools\smartctl\smartctl.exe` и **оба** шаблона:
 `zabbix_template_hwcollector_state.yaml`,
 `zabbix_template_hwcollector_inventory.yaml`.
 
 ### Что делает установщик (`install.exe`)
 
 1. Проверяет права администратора и ASCII-путь `TargetRoot`.
-2. Находит payload рядом с собой, в `dist\` проекта или `deploy\bin\`; требует
+2. Находит payload рядом с собой, в `dist\` проекта или в `deploy\bin\`; требует
    наличия `hwcollector.exe` и `hwcollector-service.exe`.
 3. Создаёт каталоги `config`, `lib`, `out`, `logs` в `TargetRoot`.
 4. Удаляет ранее зарегистрированную службу `-ServiceName` (останавливает и
@@ -90,19 +104,41 @@ LibreHardwareMonitorLib и зависимости) и **оба** шаблона:
    блокировке файл переименовывается в `*.old.<id>` на том же томе, копируется
    новый, а старый удаляется или помечается на удаление при перезагрузке
    (`MoveFileEx`).
-6. Объединяет существующую конфигурацию с упакованными значениями по умолчанию
+6. Раскладывает встроенные инструменты (1.0.3):
+   - если не указан `-SkipSmartCtl`: копирует `tools\smartctl\smartctl.exe` в
+     `TargetRoot\tools\smartctl\smartctl.exe` (`Bundled smartctl.exe deployed
+     (tools\smartctl\smartctl.exe).`); если файла нет в payload — предупреждение
+     `Bundled smartctl.exe is missing in the payload; native SMART providers
+     will be used.`;
+   - если не указан `-SkipPawnIO`: копирует `tools\pawnio\PawnIO_setup.exe` в
+     `TargetRoot\tools\pawnio\PawnIO_setup.exe` и проверяет службу `PawnIO`:
+     - служба `Running` — `PawnIO driver is already installed and running.`;
+     - служба существует, но остановлена — `Start-Service` →
+       `PawnIO driver started.`;
+     - службы нет — запускает `PawnIO_setup.exe -install -silent -Wait` и ждёт
+       появления службы до 20 с → `PawnIO driver installed.`;
+     - ненулевой код установщика PawnIO или отсутствие службы — предупреждение
+       (`PawnIO installer exited with code N; ...` / `PawnIO installer returned
+       0, but the PawnIO service is still missing.`), установка продолжается;
+     - нет `PawnIO_setup.exe` в payload — предупреждение
+       `Bundled PawnIO_setup.exe is missing in the payload; LHM SuperIO sensors
+       may stay empty.`.
+7. Объединяет существующую конфигурацию с упакованными значениями по умолчанию
    (значения пользователя сохраняются), затем выравнивает:
    - `LhmLibraryPath = <TargetRoot>\lib\LibreHardwareMonitorLib.dll`;
+   - `SmartCtlPath = <TargetRoot>\tools\smartctl\smartctl.exe` (абсолютный путь),
+     если `tools\smartctl\smartctl.exe` присутствует в `TargetRoot`;
+     `SmartCtlOnlyIfNeeded` по умолчанию `true` (из `config\hwcollector.json`);
    - `StateOutputPath = out\hw_state.json` и `InventoryOutputPath = out\hw_inventory.json`
      (если пустые);
    - `Service.StateIntervalMinutes`, `Service.InventoryIntervalHours`,
      `Service.StartupDelaySeconds` — из параметров установщика (по умолчанию
      15 минут / 12 часов / 3 секунды).
-7. Удаляет устаревшие артефакты 1.0.1: шаблон `zabbix_template_hwcollector.yaml`,
+8. Удаляет устаревшие артефакты 1.0.1: шаблон `zabbix_template_hwcollector.yaml`,
    каталог `src`, кэши `out\hw_metrics.json`, `out\hw_state.json`,
    `out\hw_inventory.json`. Удаление кэшей гарантирует немедленный первый сбор
    обоих документов после старта службы, не дожидаясь границы 15 минут / 12 часов.
-8. Регистрирует службу Windows `HwCollector`:
+9. Регистрирует службу Windows `HwCollector`:
 
    ```
    New-Service: "<TargetRoot>\hwcollector-service.exe", Automatic, LocalSystem
@@ -110,39 +146,44 @@ LibreHardwareMonitorLib и зависимости) и **оба** шаблона:
    sc.exe failure HwCollector reset=86400 actions=restart/60000/restart/60000/restart/60000
    ```
 
-9. Если не указан `-SkipServiceStart`: запускает службу и ждёт до 180 с появления
-   обоих свежих файлов — `out\hw_state.json` и `out\hw_inventory.json` (mtime не
-   старше времени запуска с запасом 2 с). На стенде служба пишет State за ~15–17 с,
-   Inventory за ~17–18 с (плюс `StartupDelaySeconds`).
-10. Если не указан `-SkipAgent`: создаёт `zabbix_agent2.d\hwmetrics.conf`:
+10. Если не указан `-SkipServiceStart`: запускает службу и ждёт до 180 с появления
+    обоих свежих файлов — `out\hw_state.json` и `out\hw_inventory.json` (mtime не
+    старше времени запуска с запасом 2 с). На стендах служба пишет State за
+    ~11–18 с, Inventory за ~11–16 с (плюс `StartupDelaySeconds`); полная установка
+    setup exe на RABST02 заняла ~52 с.
+11. Если не указан `-SkipAgent`: создаёт `zabbix_agent2.d\hwmetrics.conf`:
 
     ```ini
-    # Managed by HwCollector 1.0.2 deploy\install.ps1
+    # Managed by HwCollector 1.0.3 deploy\install.ps1
     UserParameter=hwmetrics.state.get,"C:\ProgramData\HWCollector\hwcollector.exe" -Mode GetState
     UserParameter=hwmetrics.inventory.get,"C:\ProgramData\HWCollector\hwcollector.exe" -Mode GetInventory
     ```
 
-11. Запускает службу `Zabbix Agent 2`, если она остановлена, или перезапускает её,
+12. Запускает службу `Zabbix Agent 2`, если она остановлена, или перезапускает её,
     чтобы применить новые UserParameter. Создаёт правило firewall
     `Zabbix Agent 2 (TCP 10050)` (входящее, TCP 10050, профили Domain/Private),
     если правила ещё нет.
-12. Выполняет самопроверку обоих UserParameter через
+13. Выполняет самопроверку обоих UserParameter через
     `zabbix_agent2.exe -c <zabbix_agent2.conf> -t <ключ>`: ожидается JSON с
     `"schema":2` и `"mode":"State"` / `"mode":"Inventory"`. При неожиданном ответе
     выводится предупреждение (установка продолжается).
-13. Удаляет оставшиеся `*.old.*` от предыдущих обновлений, если они уже не заняты.
+14. Удаляет оставшиеся `*.old.*` от предыдущих обновлений, если они уже не заняты.
 
-Ожидаемый финал интерактивной установки (стенд RABST02):
+Ожидаемый финал интерактивной установки (пример для стенда RABST02; строки про
+службу, legacy-задачу и драйвер PawnIO зависят от состояния ПК до установки):
 
 ```
-[hh:mm:ss] Unpacking HwCollector 1.0.2 payload...
-[hh:mm:ss] Installing HwCollector 1.0.2 from ...\pkg to C:\ProgramData\HWCollector
+[hh:mm:ss] Unpacking HwCollector 1.0.3 payload...
+[hh:mm:ss] Installing HwCollector 1.0.3 from ...\pkg to C:\ProgramData\HWCollector
 [hh:mm:ss] Previous service 'HwCollector' removed.
 [hh:mm:ss] Legacy scheduled task 'HWCollector' removed (Task Scheduler is no longer used).
+[hh:mm:ss] Bundled smartctl.exe deployed (tools\smartctl\smartctl.exe).
+[hh:mm:ss] Installing PawnIO driver (LibreHardwareMonitor SuperIO sensors)...
+[hh:mm:ss] PawnIO driver installed.
 [hh:mm:ss] Configuration aligned: state every 15 min, inventory every 12 h, startup delay 3 s.
 [hh:mm:ss] Windows service 'HwCollector' registered (automatic start, failure restart).
-[hh:mm:ss] Service running; first files: state 12 805 bytes, inventory 11 152 bytes.
-[hh:mm:ss] Zabbix user parameters written: ...\zabbix_agent2.d\hwmetrics.conf (state + inventory)
+[hh:mm:ss] Service running; first files: state 13 000 bytes, inventory 11 399 bytes.
+[hh:mm:ss] Zabbix user parameters written: C:\Program Files\Zabbix Agent 2\zabbix_agent2.d\hwmetrics.conf (state + inventory)
 [hh:mm:ss] Service 'Zabbix Agent 2' is Running.
 [hh:mm:ss] Agent check OK: hwmetrics.state.get returned ... chars (schema 2, mode State).
 [hh:mm:ss] Agent check OK: hwmetrics.inventory.get returned ... chars (schema 2, mode Inventory).
@@ -157,14 +198,18 @@ Next steps:
   3. Check Latest data for hwmetrics.state.get (every 15 min) and hwmetrics.inventory.get (every 12 h).
 ```
 
+При повторной установке на ПК, где драйвер PawnIO уже стоит, вместо строк
+`Installing PawnIO driver...`/`PawnIO driver installed.` выводится
+`PawnIO driver is already installed and running.` (или `PawnIO driver started.`).
+
 ### Прямой запуск `install.exe`
 
 Если setup-обёртка не нужна, `dist\install.exe` можно запустить напрямую
 (поддерживаются `-TargetRoot`, `-ServiceName`, `-LegacyTaskName`,
 `-AgentServiceName`, `-AgentConfDir`, `-StateIntervalMinutes`,
 `-InventoryIntervalHours`, `-StartupDelaySeconds`, `-SkipAgent`,
-`-SkipServiceStart`, `-Quiet`; параметров `-Uninstall`, `-RemoveData`, `-NoPause`
-у него нет):
+`-SkipPawnIO`, `-SkipSmartCtl`, `-SkipServiceStart`, `-Quiet`; параметров
+`-Uninstall`, `-RemoveData`, `-NoPause` у него нет):
 
 ```powershell
 .\install.exe -Quiet -StateIntervalMinutes 15 -InventoryIntervalHours 12
@@ -172,7 +217,8 @@ Next steps:
 
 `install.exe` ищет payload в своём каталоге (`dist\`), в `dist\` относительно
 `deploy\` или в `deploy\bin\`; для работы нужны `hwcollector.exe`,
-`hwcollector-service.exe`, `config\`, `lib\` и оба YAML-шаблона рядом.
+`hwcollector-service.exe`, `config\`, `lib\`, `tools\pawnio\`, `tools\smartctl\`
+и оба YAML-шаблона рядом.
 
 ## 2. Проверка на хосте
 
@@ -181,10 +227,16 @@ Next steps:
 (Get-Item C:\ProgramData\HWCollector\hwcollector.exe).VersionInfo |
     Select-Object FileVersion, ProductName, CompanyName, LegalCopyright
 
-# Служба: состояние, тип запуска, восстановление при сбое
-Get-Service HwCollector | Select-Object Name, Status, StartType
+# Службы: HwCollector и драйвер PawnIO
+Get-Service HwCollector, PawnIO | Select-Object Name, Status, StartType
 sc.exe qc HwCollector
 sc.exe qfailure HwCollector
+
+# Встроенные инструменты и конфигурация
+Get-Item C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe,
+         C:\ProgramData\HWCollector\tools\smartctl\smartctl.exe |
+    Select-Object FullName, Length
+Get-Content C:\ProgramData\HWCollector\config\hwcollector.json -Raw -Encoding UTF8
 
 # Оба JSON-документа и их размеры
 Get-Item C:\ProgramData\HWCollector\out\hw_state.json,
@@ -198,6 +250,8 @@ foreach ($name in 'hw_state.json', 'hw_inventory.json') {
     "{0}: schema={1} version={2} mode={3} duration_ms={4} errors={5}" -f `
         $name, $j.schema, $j.collector.version, $j.collector.mode,
         $j.collector.duration_ms, @($j.collector.errors).Count
+    "   platform={0}/{1}/{2}/{3}" -f $j.platform.kind, $j.platform.confidence,
+        $j.platform.chassis_type, $j.platform.chassis_code
 }
 
 # Логи службы и коллектора
@@ -212,17 +266,21 @@ foreach ($key in 'hwmetrics.state.get', 'hwmetrics.inventory.get') {
 }
 ```
 
-Ожидается: `FileVersion = 1.0.2.0`, `CompanyName = Andrey Shikov`,
-`ProductName = HwCollector`, служба `Running` с `StartType = Automatic` и
-восстановлением `restart/60000` x3, `schema=2`, `version=1.0.2`,
-`mode=State` у `hw_state.json` и `mode=Inventory` у `hw_inventory.json`,
-`errors=0` (в State также `summary.health_status = ok` и пустой `issues`), а
-`zabbix_agent2.exe -c <zabbix_agent2.conf> -t <ключ>` для обоих ключей возвращает строку с `"schema":2` и
-соответствующим `"mode"`. Признак штатной службы в
+Ожидается: `FileVersion = 1.0.3.0`, `CompanyName = Andrey Shikov`,
+`ProductName = HwCollector`, службы `HwCollector` и `PawnIO` в состоянии
+`Running` (`HwCollector` — `StartType = Automatic` с восстановлением
+`restart/60000` x3), `schema=2`, `version=1.0.3`, `mode=State` у `hw_state.json`
+и `mode=Inventory` у `hw_inventory.json`, `errors=0` (в State также
+`summary.health_status = ok` и пустой `issues`), в `platform` — класс платформы
+(`desktop`, `laptop`, `thin_client`, `mini_pc`, `server` или `unknown`), а
+`zabbix_agent2.exe -c <zabbix_agent2.conf> -t <ключ>` для обоих ключей возвращает
+строку с `"schema":2` и соответствующим `"mode"`. Признак штатной службы в
 `logs\hwcollector-service.log`: строки `Collection finished: mode=State, exit=0,
 duration=..., fresh=True` и `mode=Inventory`. В установленном каталоге не должно
 быть legacy-файлов `out\hw_metrics.json`, `zabbix_template_hwcollector.yaml` и
-каталога `src`.
+каталога `src`. В `config\hwcollector.json` должно быть
+`"SmartCtlOnlyIfNeeded": true` и абсолютный `SmartCtlPath`
+(`C:\ProgramData\HWCollector\tools\smartctl\smartctl.exe`).
 
 Локальный `zabbix_get -s 127.0.0.1` не подходит: агент принимает пассивные
 подключения только с адресов из `Server=`, поэтому такой запрос отклоняется.
@@ -243,8 +301,13 @@ UI: **Data collection → Templates → Import** — по очереди имп�
 
 | Шаблон | Items (вкл. master) | Триггеры | LLD-правила | Прототипы items | Прототипы триггеров | Макросы |
 |---|---|---|---|---|---|---|
-| `HwCollector Hardware State` | 72 (master `hwmetrics.state.get` + 71) | 20 | 8 | 41 | 21 | 22 |
+| `HwCollector Hardware State` | 77 (master `hwmetrics.state.get` + 76) | 20 | 8 | 41 | 21 | 22 |
 | `HwCollector Hardware Inventory` | 48 (master `hwmetrics.inventory.get` + 47) | 20 | 3 | 36 | 8 | 3 |
+
+В State-шаблоне 1.0.3 добавлены 4 зависимых item платформы
+(`hwmetrics.platform.kind`, `.confidence`, `.chassis_type`, `.chassis_code`) и
+`hwmetrics.cooling.cpu_fan_present` (всего 72 → 77). В Inventory добавлено поле
+`platform` в JSON (состав items — 48).
 
 Все отображаемые наименования items, LLD-правил, триггеров, описания и opdata —
 на русском языке; технические ключи `hwmetrics.*`, `hwmetrics.inv.*`, JSONPath и
@@ -296,13 +359,17 @@ UI: **Data collection → Templates → Import** — по очереди имп�
 180 с) появляются оба файла. После привязки шаблонов и первого опроса master-items
 в **Latest data** по фильтру `hwmetrics.` должны появиться значения:
 
-- State: `hwmetrics.collector.version` = `1.0.2`,
+- State: `hwmetrics.collector.version` = `1.0.3`,
   `hwmetrics.summary.health` = `ok`,
+  `hwmetrics.platform.kind` / `.confidence` / `.chassis_type` / `.chassis_code`
+  (например, `desktop` / `high` / `Desktop` / `3`),
+  `hwmetrics.board.chipset` (например, `Intel Z690`),
+  `hwmetrics.cooling.cpu_fan_present` и `hwmetrics.cooling.cpu_fan_rpm`,
   `hwmetrics.cpu.load` (HwCollector: загрузка CPU),
   `hwmetrics.cpu.temperature` (HwCollector: температура CPU),
-  `hwmetrics.storage.disks_total` = 4 (на стенде),
+  `hwmetrics.storage.disks_total` (на стенде RABST02 — 4),
   `hwmetrics.collected_at` (unixtime);
-- Inventory: `hwmetrics.inv.collector.version` = `1.0.2`,
+- Inventory: `hwmetrics.inv.collector.version` = `1.0.3`,
   `hwmetrics.inv.config_hash` (8-символьный хеш),
   `hwmetrics.inv.system.uuid`, `hwmetrics.inv.board.serial`,
   `hwmetrics.inv.cpu.processor_id`, `hwmetrics.inv.collected_at`;
@@ -311,10 +378,17 @@ UI: **Data collection → Templates → Import** — по очереди имп�
   `hwmetrics.fan.rpm[...]`, `hwmetrics.inv.ram.serial[...]`,
   `hwmetrics.inv.gpu.pn[gpu0]`, `hwmetrics.inv.disk.firmware[disk3]`.
 
-На стенде после привязки обоих шаблонов: 309 items с ключами `hwmetrics.*`
-(120 шаблонных + 189 обнаруженных LLD: 180 в State, 129 в Inventory),
-0 unsupported, 0 ошибок items; 11 LLD-правил без ошибок; 109 триггеров
-HwCollector (40 обычных + 69 обнаруженных LLD), 0 PROBLEM.
+Контрольные числа приёмки 1.0.3 (после Check now обоих master-items):
+
+- **RABST02:** 314 items с ключами `hwmetrics.*` (125 шаблонных: 77 State + 48
+  Inventory; 189 обнаруженных LLD: 107 State + 82 Inventory), 0 unsupported,
+  0 ошибок items; 11 LLD-правил без ошибок; 109 триггеров HwCollector (40 обычных
+  + 69 обнаруженных LLD: 50 State + 19 Inventory), всего на хосте 118 триггеров
+  (ещё 9 — от посторонних шаблонов ORTP), PROBLEM HwCollector — 0.
+- **RABST03:** 260 items с ключами `hwmetrics.*` (125 шаблонных + 135 LLD:
+  65 State + 70 Inventory), 0 unsupported, 0 ошибок items; 11 LLD-правил без
+  ошибок; 79 триггеров HwCollector (40 обычных + 39 LLD: 23 State + 16 Inventory),
+  PROBLEM — 0.
 
 Особенность: master-items `hwmetrics.state.get` и `hwmetrics.inventory.get` имеют
 `history=0`, поэтому их `lastclock` может оставаться `0`; наличие данных
@@ -332,13 +406,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.p
 
 Скрипт:
 
-1. Генерирует объектные модели обоих шаблонов → `tools\template_source.json`.
+1. Генерирует объектные модели обоих шаблонов → `tools\template_source.json`
+   (1 088 287 Б, SHA256
+   `4712A00C091518314EB314922F24E779AA034AB437ED208420684F6693ED5DC9`).
 2. Удаляет существующие шаблоны `HwCollector Hardware State` и
    `HwCollector Hardware Inventory` (предварительно отвязывая их от хостов).
 3. Импортирует оба шаблона через `configuration.import` (`format=json`).
 4. Экспортирует канонические YAML в
-   `deploy\zabbix_template_hwcollector_state.yaml` и
-   `deploy\zabbix_template_hwcollector_inventory.yaml`.
+   `deploy\zabbix_template_hwcollector_state.yaml` (126 579 Б, SHA256
+   `1BFEEC1A105B1F3A5B8AE7D35A32DAFCF64E4B55CC6705D63E7C2538107C4F56`) и
+   `deploy\zabbix_template_hwcollector_inventory.yaml` (92 782 Б, SHA256
+   `AF1A939964C82389FA4A02B1AF6D48E9AA13355222D3273A631816D627FC64AC`).
 
 Параметры подключения: `-Server`, `-User`, `-Password`, `-StateTemplateName`,
 `-InventoryTemplateName`, `-SkipImport` (только генерация source и YAML без
@@ -361,20 +439,61 @@ setup exe.
 ## 5. Обновление
 
 Единый setup exe идемпотентен. Повторный запуск обновляет exe, службу,
-UserParameter и шаблоны на диске, сохраняя пользовательские значения
-`config\hwcollector.json` (кроме выравниваемых `LhmLibraryPath`,
-`Service.*Interval*`, `Service.StartupDelaySeconds`).
+UserParameter, шаблоны на диске и встроенные инструменты, сохраняя пользовательские
+значения `config\hwcollector.json` (кроме выравниваемых `LhmLibraryPath`,
+`SmartCtlPath`, `Service.*Interval*`, `Service.StartupDelaySeconds`).
 
 ```powershell
 # Обновление с сохранением интервалов 15 мин / 12 ч
-.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+.\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
 
 # Обновление с другими интервалами
-.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 5 -InventoryIntervalHours 6
+.\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 5 -InventoryIntervalHours 6
 
 # Обновление без немедленного запуска службы
-.\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -SkipServiceStart
+.\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -SkipServiceStart
 ```
+
+### Обновление с 1.0.2 на 1.0.3
+
+Что делает установщик:
+
+- останавливает и перерегистрирует службу 1.0.2, заменяет `hwcollector.exe` /
+  `hwcollector-service.exe` (одинаковые по SHA256 файлы пропускаются);
+- раскладывает `tools\pawnio\PawnIO_setup.exe` и `tools\smartctl\smartctl.exe`,
+  устанавливает/запускает драйвер PawnIO, если служба `PawnIO` ещё не `Running`;
+- дописывает в `config\hwcollector.json` абсолютный `SmartCtlPath` и сохраняет
+  пользовательские значения (на стенде RABST02 конфиг 1 284 Б, SHA256
+  `EB14340D932E64D9CF7F4E71FF7565438F841B2A1C8B017365DF7C97B42504AB`);
+- перезаписывает оба YAML-шаблона и `hwmetrics.conf` (шапка
+  `# Managed by HwCollector 1.0.3 deploy\install.ps1`), перезапускает
+  `Zabbix Agent 2`, удаляет старые кэши для немедленного первого сбора и
+  проверяет оба UserParameter.
+
+Что нужно сделать в Zabbix после установки 1.0.3:
+
+1. Импортировать `tools\template_source.json` in-place через
+   `configuration.import` (`format=json`, `rules.templates.updateExisting=true`)
+   и экспортировать YAML через `configuration.export`; при ручном обновлении
+   через UI — импортировать обновлённые YAML из `C:\ProgramData\HWCollector\`.
+   Шаблон State получит 5 новых items (77 вместо 72), Inventory — прежние 48
+   items (в JSON добавлено поле `platform`).
+2. **Удалить старый триггер «HwCollector: вентилятор CPU не вращается»** на
+   шаблоне State (старое выражение `last(...cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`
+   без `cpu_fan_present`): Zabbix 8 при `updateExisting=true` обновляет items по
+   UUID, но триггер с изменённым выражением создаёт заново с новым `triggerid`.
+   После импорта в шаблоне окажутся два триггера с таким именем — удалить старый
+   (у него в выражении нет `hwmetrics.cooling.cpu_fan_present`), оставить новый
+   (`last(...cooling.cpu_fan_present)=1 and
+   last(...cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`).
+3. Выполнить Check now (`task.create` с `type: 6` для master-items
+   `hwmetrics.state.get` и `hwmetrics.inventory.get`) и убедиться: 0 unsupported
+   items и ошибок LLD, `hwmetrics.collector.version = 1.0.3`, заполнены
+   `platform.*`, `cooling.cpu_fan_present`, `board.chipset`; триггеров HwCollector
+   на RABST02 — 109 (50 State LLD + 19 Inventory LLD + 40 обычных), на RABST03 —
+   79 (23 State LLD + 16 Inventory LLD + 40 обычных), 0 PROBLEM.
+
+### Обновление с 1.0.1
 
 Что происходит при обновлении с 1.0.1:
 
@@ -382,9 +501,9 @@ UserParameter и шаблоны на диске, сохраняя пользов
   копируются с пропуском одинаковых по SHA256, заблокированные заменяются через
   rename-aside/отложенное удаление;
 - `config\hwcollector.json` сохраняется и дополняется секцией `Service`;
-  выравниваются `LhmLibraryPath`, `StateOutputPath`, `InventoryOutputPath`,
-  `Service.StateIntervalMinutes`, `Service.InventoryIntervalHours`,
-  `Service.StartupDelaySeconds`;
+  выравниваются `LhmLibraryPath`, `SmartCtlPath`, `StateOutputPath`,
+  `InventoryOutputPath`, `Service.StateIntervalMinutes`,
+  `Service.InventoryIntervalHours`, `Service.StartupDelaySeconds`;
 - регистрируется служба `HwCollector` (`Automatic`, `LocalSystem`, перезапуск при
   сбое); **если параметры не переданы, интервалы сбрасываются на 15 мин / 12 ч /
   3 с**;
@@ -417,10 +536,10 @@ UserParameter и шаблоны на диске, сохраняя пользов
 
 ```powershell
 # Удалить службу, legacy-задачу, UserParameter и перезапустить агент; данные сохранить
-.\HwCollector-Setup-1.0.2.exe -Uninstall
+.\HwCollector-Setup-1.0.3.exe -Uninstall
 
 # Полное удаление без диалогов, включая C:\ProgramData\HWCollector
-.\HwCollector-Setup-1.0.2.exe -Uninstall -RemoveData -Quiet -NoPause
+.\HwCollector-Setup-1.0.3.exe -Uninstall -RemoveData -Quiet -NoPause
 ```
 
 Или напрямую `dist\uninstall.exe`:
@@ -436,12 +555,15 @@ UserParameter и шаблоны на диске, сохраняя пользов
 - процессы коллектора, запущенные из `TargetRoot`;
 - файл `zabbix_agent2.d\hwmetrics.conf`;
 - запущенный агент перезапускается, чтобы сбросить UserParameter;
-- при `-RemoveData` — каталог `TargetRoot` целиком (с повторами и остановкой
-  процессов, которые могли быть запущены агентом);
+- при `-RemoveData` — каталог `TargetRoot` целиком (включая `tools\pawnio` и
+  `tools\smartctl`, с повторами и остановкой процессов, которые могли быть
+  запущены агентом);
 - временный каталог setup.
 
 Что **не** удаляется автоматически:
 
+- драйвер PawnIO, установленный в систему (служба `PawnIO` остаётся; при
+  необходимости удалите его отдельно);
 - шаблоны `HwCollector Hardware State` и `HwCollector Hardware Inventory`,
   привязка к хосту и элементы данных в Zabbix (удалите вручную или через API);
 - правило firewall `Zabbix Agent 2 (TCP 10050)`, созданное установщиком (удалите
@@ -473,20 +595,28 @@ Timeout=30
 |---|---|---|
 | `Administrator privileges are required` | Запуск без повышения прав | Запустить setup exe от имени администратора |
 | `TargetRoot must contain ASCII characters only` | Кириллица/не-ASCII в `-TargetRoot` | Использовать ASCII-путь (по умолчанию `C:\ProgramData\HWCollector`) |
-| `Setup payload not found` | Повреждён или переименован setup exe / запущен `install.exe` без payload рядом | Использовать `HwCollector-Setup-1.0.2.exe` из `dist\`; для `install.exe` держать рядом `hwcollector.exe`, `hwcollector-service.exe`, `config\`, `lib\` и оба YAML |
+| `Error creating '...\Temp\HwCollectorSetup\payload.zip'` | Запуск setup exe из каталога с кириллицей (например, из папки репозитория) | Скопировать `HwCollector-Setup-1.0.3.exe` в ASCII-каталог (`C:\Dist`) и запустить оттуда |
+| `Setup payload not found` | Повреждён или переименован setup exe / запущен `install.exe` без payload рядом | Использовать `HwCollector-Setup-1.0.3.exe` из `dist\`; для `install.exe` держать рядом `hwcollector.exe`, `hwcollector-service.exe`, `config\`, `lib\`, `tools\` и оба YAML |
 | `HwCollector payload not found near ...` | Запущен `install.exe` вне `dist\` без файлов payload | Скопировать `dist\` целиком или использовать setup exe |
 | `0x80131515` при загрузке LHM | Кириллица в пути к DLL | Разместить в `C:\ProgramData\HWCollector\lib`; установщик выравнивает `LhmLibraryPath` |
+| Пустые `cooling`/`voltages`, нет сенсоров `Motherboard` | Не установлен/не запущен драйвер PawnIO (LHM 0.9.6 без него не отдаёт SuperIO/EC-сенсоры) | Проверить `Get-Service PawnIO`; установить повторно без `-SkipPawnIO` или вручную `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`, затем `Start-Service PawnIO` |
+| `PawnIO installer exited with code N; LHM SuperIO sensors ... may stay empty` / `PawnIO installer returned 0, but the PawnIO service is still missing` | Установщик PawnIO не смог зарегистрировать драйвер (политика, антивирус, права) | Установить драйвер вручную из `tools\pawnio\PawnIO_setup.exe`, проверить службу `PawnIO` и журнал установки |
+| `PawnIO service exists but could not be started` | Служба PawnIO есть, но не запускается | Проверить `Get-Service PawnIO`, запустить `Start-Service PawnIO` вручную, перезагрузить ПК |
+| `Bundled PawnIO_setup.exe is missing in the payload` | Повреждён/неполный payload или нестандартная сборка | Пересобрать `dist\` (`tests\build_exe.ps1`) и переустановить пакет |
+| `Bundled smartctl.exe is missing in the payload; native SMART providers will be used` | `smartctl.exe` отсутствует в payload (или сборка с `-SkipSmartCtl`) | Сбор работает на нативных источниках (ATA WMI, LHM NVMe); для полного SMART пересобрать пакет с `tools\smartctl\smartctl.exe` и установить без `-SkipSmartCtl` |
+| В логе коллектора `smartctl skipped: native SMART coverage ... covers ... disk(s).` | `SmartCtlOnlyIfNeeded=true`, нативные источники покрывают все диски | Штатное поведение (DEBUG-запись), действий не требуется |
 | `Service 'HwCollector' did not stop` / `could not be removed` | Служба зависла или удаляется | Дождаться завершения `sc.exe delete`/перезагрузки, повторить установку |
 | Служба `Zabbix Agent 2` не найдена | Нестандартное имя службы/каталог | Передать `-AgentServiceName` и `-AgentConfDir` или установить агент стандартно |
 | `zabbix_get` с localhost отклонён | `Server=` не содержит 127.0.0.1 | Проверять через `zabbix_agent2.exe -c <zabbix_agent2.conf> -t hwmetrics.state.get` / `-t hwmetrics.inventory.get` |
 | `Service started but both JSON files were not refreshed within 180 seconds` | Служба не смогла запустить коллектор или он падает | Проверить `logs\hwcollector-service.log`, `logs\hwcollect.log`, `config\hwcollector.json`, права на `out\`; запустить `hwcollector.exe -Mode State` вручную |
 | Нет данных в Zabbix, агент работает | Шаблоны не привязаны / привязан только один / не тот интерфейс | Привязать **оба** шаблона, проверить IP/порт интерфейса и `Server=` |
 | После пересборки шаблонов нет данных | Потеряна привязка к хосту (новый templateid) | Привязать оба шаблона заново |
+| После обновления шаблона State два триггера «вентилятор CPU не вращается» (или ложное срабатывание на плате без CPU-вентилятора) | Остался старый триггер с выражением без `cpu_fan_present` | Удалить старый триггер (в выражении нет `hwmetrics.cooling.cpu_fan_present`), оставить новый с `cpu_fan_present=1 and cpu_fan_rpm<...` |
 | Сразу после установки/смены интервала сработал «снимок … устарел» | Интервал службы больше `{$HW.STATE.DATA.AGE.MAX}` / `{$HW.INVENTORY.DATA.AGE.MAX}` или макрос не обновлён | Согласовать `Service.*` и макросы шаблонов по таблице раздела 3.3 |
 | После обновления интервал стал 15 мин / 12 ч | setup без параметров перезаписал `Service.*` значениями по умолчанию | Запустить setup с нужными `-StateIntervalMinutes` / `-InventoryIntervalHours` |
-| В `out\` остался `hw_metrics.json` или `zabbix_template_hwcollector.yaml` | Установка 1.0.2 не завершилась | Повторить установку 1.0.2; legacy-файлы удаляются установщиком |
+| В `out\` остался `hw_metrics.json` или `zabbix_template_hwcollector.yaml` | Установка не завершилась | Повторить установку 1.0.3; legacy-файлы удаляются установщиком |
 | `ERROR: ... used by another process` при обновлении | Файл занят процессом вне `TargetRoot` или антивирусом | Установщик делает rename-aside и отложенное удаление; перезапустить setup или перезагрузить ПК, проверить антивирус |
 | Антивирус блокирует exe | Эвристика к ps2exe-упакованным exe | Подписать exe (Authenticode) и добавить в исключения после пилотного теста |
 
-Массовое развёртывание (GPO, SCCM, Intune), Zabbix proxies и профили интервалов
-описаны в [06-roadmap.md](06-roadmap.md).
+Массовое развёртывание (GPO, SCCM, Intune), Zabbix proxies, подписание exe и
+совместимость с AV/EDR описаны в [06-roadmap.md](06-roadmap.md).

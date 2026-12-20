@@ -58,6 +58,95 @@ function Get-HwSystemInfo {
     return [pscustomobject]$result
 }
 
+function Get-HwPlatformProfile {
+    [CmdletBinding()]
+    param($Smbios, $Motherboard, $System)
+
+    $result = [ordered]@{
+        kind         = 'unknown'
+        confidence   = 'low'
+        chassis_type = $null
+        chassis_code = $null
+        manufacturer = $null
+        model        = $null
+        board        = $null
+        reasons      = @()
+    }
+    $reasons = New-Object System.Collections.ArrayList
+
+    if ($Smbios -and $Smbios.chassis) {
+        if ($null -ne $Smbios.chassis.type_code) { $result.chassis_code = [int]$Smbios.chassis.type_code }
+        $result.chassis_type = Test-HwRealString ([string]$Smbios.chassis.type)
+        if ($null -ne $result.chassis_code) { [void]$reasons.Add(('chassis_code:{0}' -f $result.chassis_code)) }
+    }
+    if ($System) {
+        $result.manufacturer = Test-HwRealString ([string]$System.manufacturer)
+        $result.model = Test-HwRealString ([string]$System.model)
+    }
+    if ($Motherboard) {
+        $result.board = Test-HwRealString ([string]$Motherboard.product)
+    }
+
+    $code = $result.chassis_code
+    $model = [string]$result.model
+    $vendor = (@($result.manufacturer, $result.board) | Where-Object { $_ }) -join ' '
+    $chassis = [string]$result.chassis_type
+
+    $finish = {
+        param([string]$Kind, [string]$Confidence, [string]$Reason)
+        $result.kind = $Kind
+        $result.confidence = $Confidence
+        [void]$reasons.Add($Reason)
+        $result.reasons = @($reasons)
+        return [pscustomobject]$result
+    }
+
+    # 1. Thin clients (HP t5xx/t6xx/t7xx, Wyse, IGEL, Futro): single-purpose
+    #    images where the firmware model is the most reliable marker.
+    $thinVendor = $vendor -match '(?i)\b(HP|Hewlett[- ]Packard|Dell|Wyse|Fujitsu|IGEL|Praim)\b'
+    if ($thinVendor -and ($model -match '(?i)(\bt\d{3}\b|thin\s*client|thinpro|wyse|futro|smart\s*client)')) {
+        return (& $finish 'thin_client' 'high' 'model_matches_thin_client')
+    }
+
+    # 2. Notebooks: SMBIOS chassis codes 8/9/10/14/30/31/32 or a known
+    #    notebook product family (many laptops report a generic chassis).
+    $laptopCodes = @(8, 9, 10, 14, 30, 31, 32)
+    $laptopChassis = ($null -ne $code -and ($laptopCodes -contains [int]$code))
+    if ($laptopChassis -or ($model -match '(?i)(notebook|laptop|elitebook|probook|thinkpad|latitude|inspiron|vostro|folio|chromebook|ideapad|yoga|zenbook|vivobook|surface\s*(pro|book|laptop|go))')) {
+        $confidence = if ($laptopChassis) { 'high' } else { 'medium' }
+        return (& $finish 'laptop' $confidence 'notebook_form_factor')
+    }
+
+    # 3. Net-tops and desktop mini/small form factor (HP ProDesk/EliteDesk
+    #    DM/Mini, Lenovo ThinkCentre Tiny, Intel NUC, Dell OptiPlex Micro/MFF).
+    $miniCodes = @(15, 35)
+    $miniChassis = ($null -ne $code -and ($miniCodes -contains [int]$code))
+    if ($miniChassis -or $chassis -match '(?i)^(space-saving|mini pc|pizza box)$' -or
+        $model -match '(?i)(\bNUC\b|mini\s*pc|nettop|optiplex\s*(micro|mff)|prodesk\s*\d+\s*(g\d+\s*)?(desktop\s*)?(mini|dm)|elitedesk\s*\d+\s*(g\d+\s*)?(desktop\s*)?(mini|dm)|thinkcentre\s*(tiny|m\d{3}[a-z]?))') {
+        $confidence = if ($miniChassis) { 'high' } else { 'medium' }
+        return (& $finish 'mini_pc' $confidence 'mini_pc_form_factor')
+    }
+
+    # 4. Servers and rack/blade enclosures.
+    $serverCodes = @(17, 22, 23, 28, 29)
+    $serverChassis = ($null -ne $code -and ($serverCodes -contains [int]$code))
+    if ($serverChassis -or $model -match '(?i)(poweredge|proliant|thinksystem|supermicro|primergy|storage\s*server)') {
+        $confidence = if ($serverChassis) { 'high' } else { 'medium' }
+        return (& $finish 'server' $confidence 'server_form_factor')
+    }
+
+    # 5. Classic desktop: tower/desktop/all-in-one/sealed-case chassis.
+    $desktopCodes = @(3, 4, 6, 7, 13, 24)
+    $desktopChassis = ($null -ne $code -and ($desktopCodes -contains [int]$code))
+    if ($desktopChassis -or $chassis -match '(?i)^(desktop|low profile desktop|mini tower|tower|all in one|sealed-case pc)$') {
+        $confidence = if ($desktopChassis) { 'high' } else { 'medium' }
+        return (& $finish 'desktop' $confidence 'desktop_form_factor')
+    }
+
+    $result.reasons = @($reasons)
+    return [pscustomobject]$result
+}
+
 function Get-HwCpuInfo {
     [CmdletBinding()]
     param($Smbios, $Sensors, [string]$AcpiTemperature)
@@ -161,10 +250,19 @@ function Get-HwCpuInfo {
 
 function Get-HwMemoryTypeFromWmi {
     [CmdletBinding()]
-    param([int]$Code)
-    $map = @{ 20 = 'DDR'; 21 = 'DDR2'; 22 = 'DDR2 FB-DIMM'; 24 = 'DDR3'; 26 = 'DDR4'; 27 = 'LPDDR'; 28 = 'LPDDR2'; 29 = 'LPDDR3'; 30 = 'LPDDR4'; 34 = 'DDR5'; 35 = 'LPDDR5'; 36 = 'HBM3' }
-    if ($map.ContainsKey($Code)) { return $map[$Code] }
-    return $null
+    param([int]$Code, [int]$VoltageMv = 0)
+    # SMBIOS 3.x memory device types (Win32_PhysicalMemory.SMBIOSMemoryType).
+    # DDR3L has no dedicated code: it is DDR3 (0x18) running at 1.35 V, so the
+    # configured voltage decides between DDR3 and DDR3L.
+    $map = @{
+        20 = 'DDR'; 21 = 'DDR2'; 22 = 'DDR2 FB-DIMM'; 23 = 'DDR2 FB-DIMM'; 24 = 'DDR3';
+        25 = 'FBD2'; 26 = 'DDR4'; 27 = 'LPDDR'; 28 = 'LPDDR2'; 29 = 'LPDDR3'; 30 = 'LPDDR4';
+        31 = 'Logical non-volatile device'; 32 = 'HBM'; 33 = 'HBM2'; 34 = 'DDR5'; 35 = 'LPDDR5'; 36 = 'HBM3'
+    }
+    if (-not $map.ContainsKey($Code)) { return $null }
+    $name = $map[$Code]
+    if ($name -eq 'DDR3' -and $VoltageMv -ge 1200 -and $VoltageMv -le 1450) { return 'DDR3L' }
+    return $name
 }
 
 function Get-HwMemoryInfo {
@@ -212,11 +310,11 @@ function Get-HwMemoryInfo {
                     bank = Test-HwRealString ([string]$module.BankLabel)
                     size_mb = [int]([double]$module.Capacity / 1MB)
                     installed = $true
-                    memory_type = Get-HwMemoryTypeFromWmi -Code ([int]$module.SMBIOSMemoryType)
+                    memory_type = Get-HwMemoryTypeFromWmi -Code ([int]$module.SMBIOSMemoryType) -VoltageMv ([int]$(if ($module.ConfiguredVoltage) { $module.ConfiguredVoltage } else { 0 }))
                     form_factor = $null
                     speed_mts = if ($module.Speed) { [int]$module.Speed } else { $null }
                     configured_speed_mts = if ($module.ConfiguredClockSpeed) { [int]$module.ConfiguredClockSpeed } else { $null }
-                    voltage_mv = $null
+                    voltage_mv = if ($module.ConfiguredVoltage) { [int]$module.ConfiguredVoltage } else { $null }
                     manufacturer = Test-HwRealString ([string]$module.Manufacturer)
                     part_number = Test-HwRealString ([string]$module.PartNumber)
                     serial_number = Test-HwRealString ([string]$module.SerialNumber)
@@ -257,7 +355,12 @@ function Get-HwMemoryInfo {
                 if (-not $moduleObject.manufacturer) { $moduleObject.manufacturer = Test-HwRealString ([string]$module.Manufacturer) }
                 if (-not $moduleObject.part_number) { $moduleObject.part_number = Test-HwRealString ([string]$module.PartNumber) }
                 if (-not $moduleObject.serial_number) { $moduleObject.serial_number = Test-HwRealString ([string]$module.SerialNumber) }
-                if (-not $moduleObject.type) { $moduleObject.type = Get-HwMemoryTypeFromWmi -Code ([int]$module.SMBIOSMemoryType) }
+                if (-not $moduleObject.voltage_v -and $module.ConfiguredVoltage) { $moduleObject.voltage_v = Get-HwRound ([double]$module.ConfiguredVoltage / 1000) 3 }
+                if (-not $moduleObject.type) {
+                    $moduleObject.type = Get-HwMemoryTypeFromWmi -Code ([int]$module.SMBIOSMemoryType) -VoltageMv ([int]$(if ($module.ConfiguredVoltage) { $module.ConfiguredVoltage } else { 0 }))
+                } elseif ($moduleObject.type -eq 'DDR3' -and $moduleObject.voltage_v -ge 1.2 -and $moduleObject.voltage_v -le 1.45) {
+                    $moduleObject.type = 'DDR3L'
+                }
                 if (-not $moduleObject.speed_mts -and $module.Speed) { $moduleObject.speed_mts = [int]$module.Speed }
                 if (-not $moduleObject.configured_speed_mts -and $module.ConfiguredClockSpeed) { $moduleObject.configured_speed_mts = [int]$module.ConfiguredClockSpeed }
                 if (-not $moduleObject.size_gb -and $module.Capacity) { $moduleObject.size_gb = Get-HwRound ([double]$module.Capacity / 1GB) 2 }
@@ -534,30 +637,91 @@ function Get-HwGpuInfo {
 function Get-HwChipset {
     [CmdletBinding()]
     param($Motherboard)
-    $knownAmd = @('A320','B350','X370','B450','X470','A520','B550','X570','TRX40','WRX80','A620','B650','B650E','X670','X670E','TRX50','WRX90')
-    $knownIntel = @('H310','B360','H370','Z370','Z390','B365','H410','B460','H470','Z490','W480','H510','B560','H570','Z590','W580','H610','B660','H670','Z690','W680','B760','H770','Z790','W790','Z890','B860','H810')
+    $knownAmd = @(
+        'A320','B350','X370','B450','X470','A520','B550','X570','TRX40','WRX80',
+        'A620','B650','B650E','X670','X670E','TRX50','WRX90',
+        # Legacy AMD (AM2/AM3/FM1/FM2): matched by board model only.
+        '690G','760G','780G','785G','790GX','870','880G','890FX','890GX','970','990FX','990X',
+        'A55','A68H','A75','A78','A85X','A88X'
+    )
+    # Legacy Intel (LGA775 / Core 2 and the 5-9 series Core i chipsets). Their
+    # PnP names carry slash-separated marketing strings such as
+    # "82G33/G31/P35/P31", so they are matched by name token, not by a single
+    # parenthesised identifier.
+    $legacyIntel = @(
+        '945G','945GC','945GZ','945P','946GZ','946PL','955X','975X',
+        'G31','G33','G35','P31','P35','Q33','Q35','X38',
+        'G41','G43','G45','P43','P45','Q43','Q45','B43','B45','X48',
+        'X58','X79','X99','X299',
+        'ICH7','ICH8','ICH9','ICH10'
+    )
+    $knownIntel = @(
+        'H55','P55','H57','Q57','QM57','HM55','HM57','QS57',
+        'H61','B65','Q65','Q67','H67','P67','Z68','HM65','HM67','QM67','QS67','UM67',
+        'B75','Q75','Q77','Z75','Z77','H77','HM70','HM75','HM76','HM77','QM77','QS77','UM77',
+        'H81','B85','Q85','Q87','Z87','H87','HM86','HM87','QM87',
+        'H97','Z97','Q97','C202','C204','C206','C216','C222','C224','C226','C602','C610','C612',
+        'H110','B150','Q150','Z170','H170','Q170','C236',
+        'B250','Q250','Z270','H270','Q270','C246',
+        'H310','B360','H370','Z370','Z390','B365',
+        'H410','B460','H470','Z490','W480',
+        'H510','B560','H570','Z590','W580',
+        'H610','B660','H670','Z690','W680',
+        'B760','H770','Z790','W790',
+        'Z890','B860','H810','W880'
+    )
+    $allIntel = @($knownIntel + $legacyIntel)
+    $allAmd = @($knownAmd)
+    # Try longer codes first so that X670E/B650E win over X670/B650.
+    $allIntelSorted = @($allIntel | Sort-Object -Unique | Sort-Object { $_.Length } -Descending)
+    $allAmdSorted = @($allAmd | Sort-Object -Unique | Sort-Object { $_.Length } -Descending)
     try {
         $entities = @(Get-CimInstance -ClassName Win32_PnPEntity -ErrorAction Stop)
         foreach ($entity in $entities) {
             $name = [string]$entity.Name
             if ($name -notmatch 'LPC|eSPI|ISA bridge|FCH|chipset|PCH') { continue }
-            if ($name -match '\((Z\d{3}[A-Z]?|B\d{3}[A-Z]?|H\d{3}[A-Z]?|X\d{3}[A-Z]?|A\d{3}[A-Z]?|W\d{3}[A-Z]?|Q\d{3}[A-Z]?)\)') {
+            if ($name -match '\(([A-Z]{1,2}\d{2,3}[A-Z]{0,2})\)') {
                 $chip = $Matches[1]
-                if ($knownAmd -contains $chip) { return [pscustomobject]@{ name = "AMD $chip"; source = 'pnp' } }
-                if ($knownIntel -contains $chip) { return [pscustomobject]@{ name = "Intel $chip"; source = 'pnp' } }
-                if ($chip -match '^[ABX]') { return [pscustomobject]@{ name = "AMD $chip"; source = 'pnp' } }
-                return [pscustomobject]@{ name = "Intel $chip"; source = 'pnp' }
+                if ($knownAmd -contains $chip) { return [pscustomobject]@{ name = "AMD $chip"; source = 'pnp'; generation = 'modern' } }
+                if ($knownIntel -contains $chip) { return [pscustomobject]@{ name = "Intel $chip"; source = 'pnp'; generation = 'modern' } }
+                if ($chip -match '^[ABX]') { return [pscustomobject]@{ name = "AMD $chip"; source = 'pnp'; generation = 'modern' } }
+                return [pscustomobject]@{ name = "Intel $chip"; source = 'pnp'; generation = 'modern' }
+            }
+            # Older drivers expose the chipset name without parentheses, e.g.
+            # "Intel(R) H77 Express Chipset LPC Controller" or
+            # "Intel(R) 82G33/G31/P35/P31 Express DRAM Controller". Skip
+            # peripheral controllers that merely mention the chipset family
+            # ("7 Series/C216 Chipset Family USB Enhanced Host Controller").
+            if ($name -match '(?i)USB|SATA|PCI|Host Controller|SMBus|Audio|RAID|Thermal|Management Engine|Serial') { continue }
+            foreach ($chip in $allIntelSorted) {
+                if ($name -match ('(^|[^A-Za-z0-9])' + [regex]::Escape($chip) + '([^A-Za-z0-9]|$)')) {
+                    $generation = if ($legacyIntel -contains $chip) { 'legacy' } else { 'modern' }
+                    return [pscustomobject]@{ name = "Intel $chip"; source = 'pnp_name'; generation = $generation }
+                }
+            }
+            foreach ($chip in $allAmdSorted) {
+                if ($name -match ('(^|[^A-Za-z0-9])' + [regex]::Escape($chip) + '([^A-Za-z0-9]|$)')) {
+                    return [pscustomobject]@{ name = "AMD $chip"; source = 'pnp_name'; generation = 'modern' }
+                }
             }
         }
     } catch { }
     $product = [string]$Motherboard.product
-    foreach ($chip in ($knownIntel + $knownAmd)) {
-        if ($product -match ('\b' + [regex]::Escape($chip) + '\b')) {
-            $vendor = if ($knownAmd -contains $chip) { 'AMD' } else { 'Intel' }
-            return [pscustomobject]@{ name = "$vendor $chip"; source = 'board_model' }
+    # Board marketing names often glue the chipset to a prefix/suffix without
+    # word boundaries: P8H77-M PRO, P8Z77-V, B650M-DS3H, Z97X-UD5H. Require only
+    # that the code is not preceded by a letter and not followed by a digit.
+    foreach ($chip in $allIntelSorted) {
+        if ($product -match ('(?<![A-Z])' + [regex]::Escape($chip) + '(?![0-9])')) {
+            $generation = if ($legacyIntel -contains $chip) { 'legacy' } else { 'modern' }
+            return [pscustomobject]@{ name = "Intel $chip"; source = 'board_model'; generation = $generation }
         }
     }
-    return [pscustomobject]@{ name = 'Unknown'; source = 'none' }
+    foreach ($chip in $allAmdSorted) {
+        if ($product -match ('(?<![A-Z])' + [regex]::Escape($chip) + '(?![0-9])')) {
+            return [pscustomobject]@{ name = "AMD $chip"; source = 'board_model'; generation = 'modern' }
+        }
+    }
+    return [pscustomobject]@{ name = 'Unknown'; source = 'none'; generation = 'unknown' }
 }
 
 function Get-HwMotherboardInfo {
@@ -622,9 +786,11 @@ function Get-HwMotherboardInfo {
 
 function Get-HwCoolingInfo {
     [CmdletBinding()]
-    param($Sensors, [int]$MaxFanRpm = 6000)
+    param($Sensors, [int]$MaxFanRpm = 6000, $Platform = $null)
+    $laptopLike = [bool]($Platform -and ([string]$Platform.kind -in @('laptop', 'thin_client', 'mini_pc')))
     $result = [ordered]@{
         cpu_fan_rpm            = $null
+        cpu_fan_present        = $false
         pump_rpm               = $null
         pump_present           = $false
         case_fans_rpm          = @()
@@ -642,10 +808,11 @@ function Get-HwCoolingInfo {
         $devices = @(Get-CimInstance -ClassName Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $aioPattern } | Select-Object -ExpandProperty Name -Unique)
         $result.liquid_cooling_devices = $devices
         if ($Sensors -and $Sensors.available) {
-            $fanSensors = @($Sensors.sensors | Where-Object { $_.sensor_type -eq 'Fan' -and $_.hardware_type -match 'Motherboard|SuperIO' })
-            $controlSensors = @($Sensors.sensors | Where-Object { $_.sensor_type -eq 'Control' -and $_.hardware_type -match 'Motherboard|SuperIO' })
+            $fanSensors = @($Sensors.sensors | Where-Object { $_.sensor_type -eq 'Fan' -and $_.hardware_type -match 'Motherboard|SuperIO|EmbeddedController' })
+            $controlSensors = @($Sensors.sensors | Where-Object { $_.sensor_type -eq 'Control' -and $_.hardware_type -match 'Motherboard|SuperIO|EmbeddedController' })
             $usedIds = @{}
             $fanIndex = 0
+            $pumpSensorSeen = $false
             foreach ($sensor in $fanSensors) {
                 $fanIndex++
                 $rawRpm = ConvertTo-HwDouble $sensor.value
@@ -654,6 +821,7 @@ function Get-HwCoolingInfo {
                 $type = 'case'
                 if ($sensor.name -match '(?i)cpu.*fan|fan.*cpu') { $type = 'cpu' }
                 elseif ($sensor.name -match '(?i)pump|aio|water') { $type = 'pump' }
+                elseif ($laptopLike -and $sensor.name -match '(?i)^(fan|fan\s*#?\d+|system|cooling fan|processor fan)$') { $type = 'cpu' }
                 $control = $controlSensors | Where-Object { $_.name -eq $sensor.name -and $_.hardware_name -eq $sensor.hardware_name } | Select-Object -First 1
                 $id = Get-HwSafeId -Value $sensor.name -Fallback ('fan_' + $fanIndex)
                 if ($usedIds.ContainsKey($id)) { $id = $id + '_' + $fanIndex }
@@ -674,15 +842,25 @@ function Get-HwCoolingInfo {
                 }
                 $result.fans += $fan
                 $result.fan_map[$id] = $fan
-                if ($type -eq 'cpu' -and $null -eq $result.cpu_fan_rpm -and $null -ne $rpm) { $result.cpu_fan_rpm = $rpm }
+                if ($type -eq 'cpu' -and $null -ne $rpm) {
+                    $result.cpu_fan_present = $true
+                    if ($null -eq $result.cpu_fan_rpm) { $result.cpu_fan_rpm = $rpm }
+                }
                 if ($type -eq 'pump') {
-                    if (-not $result.pump_present) { $result.pump_present = $true; $result.pump_rpm = $rpm }
-                    elseif ($null -ne $rpm -and ($null -eq $result.pump_rpm -or $rpm -gt $result.pump_rpm)) { $result.pump_rpm = $rpm }
+                    # A pump header without a pump reads 0 RPM on most boards, so
+                    # pump_present is only claimed when the header actually turns.
+                    $pumpSensorSeen = $true
+                    if ($null -ne $rpm -and $rpm -gt 0) {
+                        $result.pump_present = $true
+                        if ($null -eq $result.pump_rpm -or $rpm -gt $result.pump_rpm) { $result.pump_rpm = $rpm }
+                    }
                 }
                 if ($type -eq 'case' -and $null -ne $rpm) { $result.case_fans_rpm += $rpm }
             }
         }
         $result.case_fans_running = @($result.case_fans_rpm | Where-Object { $_ -gt 0 }).Count
+        # A detected AIO device implies a pump even when the header sensor is dead.
+        if ($devices.Count -gt 0 -and $pumpSensorSeen) { $result.pump_present = $true }
         $pumpRunning = ($null -ne $result.pump_rpm -and $result.pump_rpm -gt 200)
         if ($devices.Count -gt 0 -or $pumpRunning) {
             $result.liquid_cooling_present = $true
@@ -727,10 +905,11 @@ function Get-HwTemperatureInfo {
         if ($temps.Count -gt 0) { $result.storage_max_c = ($temps | Measure-Object -Maximum).Maximum }
     }
     if ($Sensors -and $Sensors.available) {
-        $vrm = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Temperature' -NamePattern 'VRM|MOS' -Maximum
-        $chipset = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Temperature' -NamePattern 'PCH|Chipset'
-        $board = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Temperature' -NamePattern '^System$'
-        $socket = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Temperature' -NamePattern 'CPU Socket'
+        $boardHardware = @('Motherboard', 'SuperIO', 'EmbeddedController')
+        $vrm = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Temperature' -NamePattern 'VRM|MOS' -Maximum
+        $chipset = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Temperature' -NamePattern 'PCH|Chipset'
+        $board = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Temperature' -NamePattern '^System$|^Motherboard$'
+        $socket = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Temperature' -NamePattern 'CPU Socket'
         if (Test-HwPlausibleTemperature $vrm) { $result.vrm_c = Get-HwRound $vrm 1 }
         if (Test-HwPlausibleTemperature $chipset) { $result.chipset_c = Get-HwRound $chipset 1 }
         if (Test-HwPlausibleTemperature $board) { $result.motherboard_c = Get-HwRound $board 1 }
@@ -752,12 +931,13 @@ function Get-HwVoltageInfo {
         source         = $null
     }
     if ($Sensors -and $Sensors.available) {
-        $cmos = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Voltage' -NamePattern 'CMOS|VBat|Battery'
+        $boardHardware = @('Motherboard', 'SuperIO', 'EmbeddedController')
+        $cmos = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Voltage' -NamePattern 'CMOS|VBat|RTC|Battery'
         $vcpu = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Cpu') -SensorType 'Voltage' -NamePattern '^CPU Core$'
-        $dimm = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Voltage' -NamePattern '^DIMM$|DRAM'
-        $v12 = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Voltage' -NamePattern '^\+?12V$'
-        $v5 = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Voltage' -NamePattern '^\+?5V$'
-        $v33 = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType @('Motherboard','SuperIO') -SensorType 'Voltage' -NamePattern 'AVCC3|3V3|3\.3V'
+        $dimm = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Voltage' -NamePattern '^DIMM$|DRAM'
+        $v12 = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Voltage' -NamePattern '^\+?12V$'
+        $v5 = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Voltage' -NamePattern '^\+?5V$'
+        $v33 = Get-HwLhmSensorValue -Snapshot $Sensors -HardwareType $boardHardware -SensorType 'Voltage' -NamePattern 'AVCC3|3V3|3\.3V'
         if (Test-HwPlausibleVoltage $cmos 1.5 4.0) { $result.cmos_battery_v = Get-HwRound $cmos 3; $result.source = 'lhm' }
         if (Test-HwPlausibleVoltage $vcpu 0.2 2.0) { $result.cpu_core_v = Get-HwRound $vcpu 3 }
         if (Test-HwPlausibleVoltage $dimm 0.5 2.5) { $result.dimm_v = Get-HwRound $dimm 3 }

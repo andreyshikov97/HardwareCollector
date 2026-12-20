@@ -1,4 +1,4 @@
-// HwCollector 1.0.2 - Windows service host.
+// HwCollector 1.0.3 - Windows service host.
 //
 // The host is intentionally small: it owns the service lifecycle and starts
 // hwcollector.exe (PowerShell collector compiled to exe) on two independent
@@ -395,7 +395,7 @@ namespace HwCollector.Service
         {
             if (args != null && args.Length > 0 && (args[0] == "--version" || args[0] == "/version"))
             {
-                Console.WriteLine("HwCollector service host 1.0.2");
+                Console.WriteLine("HwCollector service host 1.0.3");
                 return;
             }
             ServiceBase.Run(new HwCollectorWindowsService());

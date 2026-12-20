@@ -4,6 +4,7 @@
 
 | Версия | Дата | Кратко |
 |---|---|---|
+| 1.0.3 | 2026-12-20 | Матрица платформ, профиль `platform`, PawnIO и smartmontools 7.5 в поставке, исправления охлаждения и чипсетов |
 | 1.0.2 | 2026-12-19 | Служба Windows, два JSON (`hw_state.json`, `hw_inventory.json`), два шаблона Zabbix 8.0 |
 | 1.0.1 | 2026-12 | Один JSON (`hw_metrics.json`, `schema=1`), один шаблон, планировщик задач |
 | 1.0.0 | 2026-12 | Первый рабочий выпуск (PowerShell-скрипты, планировщик задач) |
@@ -13,6 +14,46 @@
 ## [Unreleased]
 
 - Отдельного функционала следующего выпуска в репозитории пока нет; направления и ограничения описаны в [docs/06-roadmap.md](docs/06-roadmap.md).
+
+## [1.0.3] — 2026-12-20
+
+### Добавлено
+
+- **Матрица платформ и профиль `platform`** в обоих JSON. `Get-HwPlatformProfile` (`src\lib\Providers.ps1`) определяет класс оборудования `kind` (`thin_client`, `laptop`, `mini_pc`, `server`, `desktop`, `unknown`), достоверность `confidence` (`high`, `medium`, `low`), тип корпуса SMBIOS (`chassis_type`, `chassis_code`) и причины `reasons[]`. В Inventory дополнительно выводятся `manufacturer`, `model`, `board`.
+- **Поддержка платформ:** Intel Core i с 1-го поколения (LGA1156) и новее — полностью; LGA775 — частично (инвентарь, нативный SMART, чипсет; сенсоры SuperIO зависят от платы); ноутбуки HP; тонкие клиенты HP t520/t540; неттопы HP ProDesk/EliteDesk mini (Intel 6–10 поколений). Правила: тонкие клиенты (HP t###, Wyse, Futro, IGEL, Praim), ноутбуки (коды корпуса 8/9/10/14/30/31/32 или семейства notebook/elitebook/probook/thinkpad/latitude/…), mini-PC (коды 15/35, space-saving/mini pc/pizza box, NUC/optiplex micro|mff/prodesk|elitedesk mini|dm/thinkcentre tiny), серверы (коды 17/22/23/28/29, poweredge/proliant/…), десктопы (коды 3/4/6/7/13/24).
+- **Разбор SMBIOS type 3 (System Enclosure):** исправлены смещения — Type `0x05 & 0x7F` (бит 7 — lock), Version `0x06`, Asset Tag `0x08`, SKU `0x09`; добавлена карта `Get-HwSmbiosChassisTypeName` (коды `0x01..0x24`, включая `Space-saving`, `Mini PC`, `Stick PC`).
+- **Шаблон State:** 4 зависимых item платформы (`hwmetrics.platform.kind`, `.confidence`, `.chassis_type`, `.chassis_code`) и item `hwmetrics.cooling.cpu_fan_present`; итого **77 items** (master + 76), 20 триггеров, 8 LLD-правил, 41 прототип item, 21 прототип триггера, 22 макроса. Inventory — 48 items, 20 триггеров, 3 LLD-правила, 36 прототипов item, 8 прототипов триггеров, 3 макроса (в JSON добавлено поле `platform`).
+- **`Get-HwChipset`:** добавлены Intel 5–300 серий (`H55`…`W880`), legacy Intel (`945G`…`975X`, `G31`…`X48`, `X58`/`X79`/`X99`/`X299`, `ICH7`–`ICH10`), legacy AMD (`690G`…`A88X`) и современные AMD (`A320`…`WRX90`). Источники: `pnp` (код в скобках), `pnp_name` (имя без скобок, с пропуском периферийных контроллеров), `board_model` (код в модели платы), `none`; коды сортируются по длине. Внутренняя классификация `generation` (`legacy`/`modern`/`unknown`).
+- **PawnIO в составе поставки:** подписанный установщик драйвера 2.2.0 `tools\pawnio\PawnIO_setup.exe` (3 410 960 Б, SHA256 `1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032`, подпись Valid, `CN=namazso.eu`). `install.ps1` раскладывает его в `TargetRoot\tools\pawnio`, проверяет службу `PawnIO` (Running — пропуск; существует, но остановлена — `Start-Service`; иначе `PawnIO_setup.exe -install -silent -Wait` и ожидание службы до 20 с). Без драйвера LHM 0.9.6 не отдаёт сенсоры `Motherboard`/`SuperIO` (вентиляторы, напряжения, температуры платы). Флаги `-SkipPawnIO` (setup/install).
+- **smartmontools 7.5 в составе поставки:** `tools\smartctl\smartctl.exe` (1 165 312 Б, SHA256 `B5DB94E5082C042BE44994B7A4FA8F7B5C8E713B2AB1C9A560D8F7A7995EA27D`, smartctl 7.5 2025-04-30 r5714, без подписи) собирается из `tools\downloads\smartmontools-7.5.win32-setup.exe` (1 508 408 Б, SHA256 `896337FCC253220614CF8CDBD5CF2321C5AA326A37A04160A672A281E6104C70`); `install.ps1` раскладывает его в `TargetRoot\tools\smartctl` и прописывает абсолютный `SmartCtlPath`. Флаг `-SkipSmartCtl`.
+- **`SmartCtlOnlyIfNeeded=true`:** smartctl запускается только если нативные источники (ATA WMI SMART и LHM Storage/NVMe) не покрывают все физические диски: `(ataCount + lhmCount) < driveCount`. При полном покрытии запуск пропускается (DEBUG-запись `smartctl skipped: native SMART coverage …`). `SmartCtlPath` по умолчанию — `tools\smartctl\smartctl.exe`.
+- **Память:** тип `DDR3` при `ConfiguredVoltage` 1.2–1.45 В определяется как `DDR3L`; расширена карта типов SMBIOS (`DDR2 FB-DIMM`/`FBD2`, `LPDDR2`–`LPDDR5`, `HBM`/`HBM2`/`HBM3`, `Logical non-volatile device`); `ConfiguredVoltage` сохраняется как `voltage_mv` и `voltage_v`.
+- **Охлаждение и сенсоры платы:** для платформ `laptop`/`thin_client`/`mini_pc` сенсоры `Fan`/`Fan #N`/`System`/`Cooling Fan`/`Processor Fan` классифицируются как `cpu`; `pump_present=true` только при вращающейся помпе (`rpm > 0`) либо найденном AIO-устройстве при наличии сенсора помпы; сенсоры платы читаются также из `EmbeddedController`; шаблоны напряжений — `CMOS|VBat|RTC|Battery`, `^DIMM$|DRAM`, `^\+?12V$`, `^\+?5V$`, `AVCC3|3V3|3\.3V`; температур — `VRM|MOS`, `PCH|Chipset`, `^System$|^Motherboard$`, `CPU Socket`.
+
+### Изменено
+
+- Версия продукта, шаблонов, службы и документации — `1.0.3` (`1.0.3.0` для ps2exe-exe).
+- **State-шаблон:** количество items увеличено с 72 до **77** (добавлены `platform.*` и `cooling.cpu_fan_present`); триггер «HwCollector: вентилятор CPU не вращается» получил выражение `last(...cpu_fan_present)=1 and last(...cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` (из-за смены выражения Zabbix создаёт триггер заново — старый нужно удалить на хостах).
+- **Поставка:** `dist\HwCollector-Setup-1.0.3.exe` 6 494 208 Б (SHA256 `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`), `payload.zip` 6 463 967 Б (SHA256 `AD226D56402A04537D13109BB70283C3CD5E7096A85BDDF07D8D49AA95D7C1E3`); `hwcollector.exe` 213 504 Б (`CBB894CA923E0298F9C596E11085C271C538AEC1F3DD20951A2CC7CEB4F28F7C`), `hwcollector-service.exe` 12 800 Б (`DDA33B2621A6C0AF61EB7DF65DCC11604E86BDABF68A7D2FAB9744CF1A9D3379`), `install.exe` 53 248 Б (`9BABD9227813D7D214CDCCCC196838C898D5503889B0C99BD23B618B8C9744DC`), `uninstall.exe` 30 720 Б (`D49491B1ACFF8B32D7667C5A90D7DA251D4300AA72994FB65A3E466400C151DD`). В `dist\` и payload добавлены `tools\pawnio\PawnIO_setup.exe` и `tools\smartctl\smartctl.exe`.
+- YAML-шаблоны пересобраны: `zabbix_template_hwcollector_state.yaml` 126 579 Б (SHA256 `1BFEEC1A105B1F3A5B8AE7D35A32DAFCF64E4B55CC6705D63E7C2538107C4F56`), `zabbix_template_hwcollector_inventory.yaml` 92 782 Б (SHA256 `AF1A939964C82389FA4A02B1AF6D48E9AA13355222D3273A631816D627FC64AC`); `tools\template_source.json` 1 088 287 Б (SHA256 `4712A00C091518314EB314922F24E779AA034AB437ED208420684F6693ED5DC9`).
+- `config\hwcollector.json`: `SmartCtlPath` = `tools\smartctl\smartctl.exe`, добавлен `SmartCtlOnlyIfNeeded=true`; установленный конфиг на стенде (1 284 Б) содержит абсолютный `SmartCtlPath`.
+- `install.ps1`/`setup.ps1`: новые флаги `-SkipPawnIO`, `-SkipSmartCtl`; `uninstall.ps1` — версия 1.0.3 (драйвер PawnIO, установленный в системе, не удаляется).
+
+### Исправлено
+
+- **Ложный триггер «вентилятор CPU не вращается»** на платах и устройствах без сенсора CPU-вентилятора: `hwmetrics.cooling.cpu_fan_present` = 1 только при наличии правдоподобного сенсора типа `cpu`; если такого сенсора нет — 0 и триггер не срабатывает (`RABST03`: `cpu_fan_present=0`, 5 вентиляторов, работает один `fan_2` 1029 об/мин, PROBLEM = 0).
+- **`pump_present` на пустом разъёме помпы:** раньше любой сенсор `Pump` давал `true`; теперь — только при `rpm > 0` или AIO-устройстве при наличии сенсора помпы (`RABST02`: `pump_present=0`, `liquid_present=0`).
+- **Пустые `cooling`/`voltages` без драйвера PawnIO:** на `RABST03` до установки PawnIO сенсоры `Motherboard` отсутствовали; после установки драйвера появились вентиляторы, напряжения (CMOS 3.296 В, Vcore 1.066 В, 3V3 3.328 В) и температура CPU 42 °C.
+- **Смещения SMBIOS type 3:** корректно читаются тип корпуса, версия, asset tag и SKU; профиль платформы опирается на исправленный код корпуса.
+- **Определение чипсета:** исправлены и расширены эвристики (`RABST02` — `Intel Z690`, источник `pnp`; `RABST03` — `Intel H77`, источник `board_model` по `P8H77-M PRO`).
+
+### Миграция с 1.0.2
+
+1. Запустить `HwCollector-Setup-1.0.3.exe` поверх установленной 1.0.2 из ASCII-пути (например, `C:\Dist`): установщик обновит exe, разложит `tools\pawnio` и `tools\smartctl`, установит/запустит драйвер PawnIO, выровняет `SmartCtlPath`, обновит YAML на диске. Пользовательские значения `config\hwcollector.json` сохраняются.
+2. Импортировать `tools\template_source.json` in-place через `configuration.import` (`updateExisting=true`) и экспортировать YAML; шаблон State получит 5 новых items (77 вместо 72), а триггер «вентилятор CPU не вращается» будет создан заново с новым `triggerid`.
+3. На хостах, где шаблон уже был привязан, удалить старый триггер «HwCollector: вентилятор CPU не вращается» с прежним выражением (без `cpu_fan_present`), оставив новый; проверить отсутствие дублей LLD-триггеров.
+4. Проверить в `Latest data`: `hwmetrics.collector.version = 1.0.3`, `hwmetrics.platform.kind/confidence/chassis_type/chassis_code`, `hwmetrics.cooling.cpu_fan_present`, `hwmetrics.board.chipset`, статус службы `PawnIO`.
+5. Контрольные числа приёмки 1.0.3: `RABST02` — 314 items `hwmetrics.*` (125 шаблонных + 189 обнаруженных: 107 State + 82 Inventory), 109 триггеров HwCollector (40 обычных + 69 LLD: 50 State + 19 Inventory), 0 unsupported/ошибок, 0 PROBLEM; `RABST03` — 260 items (125 + 135: 65 State + 70 Inventory), 79 триггеров (40 + 39: 23 State + 16 Inventory), 0 ошибок, 0 PROBLEM.
 
 ## [1.0.2] — 2026-12-19
 

@@ -1,4 +1,4 @@
-# HwCollector 1.0.2
+# HwCollector 1.0.3
 
 Универсальная Windows-утилита для Zabbix: мониторинг состояния оборудования
 (температуры, напряжения, загрузка, вентиляторы, модели узлов, SMART) и
@@ -11,12 +11,23 @@
   состояние каждые 15 минут, инвентаризация каждые 12 часов (настраиваются).
 - **Два независимых JSON** (`schema=2`): `out\hw_state.json` — переменные метрики
   и модели узлов; `out\hw_inventory.json` — S/N, P/N, артикулы, прошивки и
-  8-символьные SHA-256-хеши конфигурации.
+  8-символьные SHA-256-хеши конфигурации. В обоих документах есть профиль
+  платформы `platform` (класс, достоверность, тип корпуса SMBIOS).
 - **Два шаблона Zabbix 8.0**:
-  - `HwCollector Hardware State` — 72 item (master + 71), 20 триггеров,
+  - `HwCollector Hardware State` — 77 item (master + 76), 20 триггеров,
     8 LLD-правил, 41 прототип items, 21 прототип триггеров, 22 макроса;
   - `HwCollector Hardware Inventory` — 48 item (master + 47), 20 триггеров,
     3 LLD-правила, 36 прототипов items, 8 прототипов триггеров, 3 макроса.
+- **Матрица платформ:** Intel Core i с 1-го поколения (LGA1156) и новее —
+  полностью; LGA775 — частично; ноутбуки HP, тонкие клиенты HP t520/t540,
+  неттопы HP ProDesk/EliteDesk mini 6–10 поколений. Определяются классы
+  `thin_client`, `laptop`, `mini_pc`, `server`, `desktop`, `unknown`.
+- **Драйвер PawnIO и smartmontools 7.5 в поставке:** установщик ставит
+  подписанный драйвер PawnIO (`tools\pawnio\PawnIO_setup.exe`) — без него
+  LibreHardwareMonitor 0.9.6 не отдаёт сенсоры платы (вентиляторы, напряжения,
+  температуры); `smartctl.exe` (`tools\smartctl\smartctl.exe`) запускается
+  только если нативные источники SMART не покрывают все диски
+  (`SmartCtlOnlyIfNeeded=true`).
 - **UserParameter Zabbix Agent 2**:
   `hwmetrics.state.get` → `hwcollector.exe -Mode GetState`,
   `hwmetrics.inventory.get` → `hwcollector.exe -Mode GetInventory`.
@@ -24,24 +35,24 @@
 - **Триггеры замены комплектующих** по изменению хешей и идентификаторов
   (`change()<>0`), общие триггеры замены RAM/GPU/дисков, пороговые триггеры
   состояния и контроль устаревания/отсутствия данных.
-- **Поставка 1.0.2** — скомпилированные `.exe`: `hwcollector.exe`,
+- **Поставка 1.0.3** — скомпилированные `.exe`: `hwcollector.exe`,
   `hwcollector-service.exe`, `install.exe`, `uninstall.exe` и единый установочный
-  пакет `HwCollector-Setup-1.0.2.exe`.
+  пакет `HwCollector-Setup-1.0.3.exe` (6 494 208 Б).
 
 ## Быстрый старт
 
-1. Скопировать на целевой ПК `dist\HwCollector-Setup-1.0.2.exe` и запустить его
-   от имени администратора:
+1. Скопировать на целевой ПК `dist\HwCollector-Setup-1.0.3.exe` в ASCII-путь
+   (например, `C:\Dist`) и запустить его от имени администратора:
 
    ```powershell
-   cd dist
-   .\HwCollector-Setup-1.0.2.exe
+   cd C:\Dist
+   .\HwCollector-Setup-1.0.3.exe
    ```
 
    Для автоматического развёртывания без диалогов:
 
    ```powershell
-   .\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+   .\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
    ```
 
 2. Импортировать в Zabbix 8.0 **оба** шаблона (они устанавливаются в
@@ -54,12 +65,16 @@
    `hwmetrics.inventory.get` и зависимым items `hwmetrics.*` / `hwmetrics.inv.*`.
 
 Установщик создаёт службу `HwCollector` (автозапуск, `LocalSystem`, перезапуск
-при сбое), прописывает оба UserParameter, перезапускает Zabbix Agent 2,
-выполняет самопроверку обоих ключей и дожидается первых файлов
+при сбое), раскладывает `tools\pawnio\PawnIO_setup.exe` и
+`tools\smartctl\smartctl.exe`, устанавливает и запускает драйвер PawnIO, если
+служба `PawnIO` ещё не Running, прописывает оба UserParameter, перезапускает
+Zabbix Agent 2, выполняет самопроверку обоих ключей и дожидается первых файлов
 `out\hw_state.json` и `out\hw_inventory.json`. При обновлении с 1.0.1 старые
 задача `HWCollector`, шаблон `zabbix_template_hwcollector.yaml` и кэш
 `out\hw_metrics.json` удаляются; старый шаблон `HwCollector Hardware Metrics`
-нужно отвязать/удалить в Zabbix вручную.
+нужно отвязать/удалить в Zabbix вручную. При обновлении с 1.0.2 шаблоны
+обновляются in-place импортом `tools\template_source.json`, а старый триггер
+«вентилятор CPU не вращается» (до 1.0.3) удаляется на хостах вручную.
 
 ## Интервалы и макросы
 
@@ -93,10 +108,40 @@
 - [Эксплуатация и диагностика](docs/05-operations.md)
 - [Масштабирование, ограничения и план развития](docs/06-roadmap.md)
 - [История версий (CHANGELOG)](CHANGELOG.md) — для GitHub Releases и сравнения тегов
-- [Презентация проекта](presentation/HwCollector-1.0.2.pptx) — слайды о работе
-  утилиты, двух контурах сбора, метриках, шаблонах и мониторинге в Zabbix.
+- [Презентация проекта](presentation/HwCollector-1.0.3.pdf) — слайды о работе
+  утилиты, матрице платформ, двух контурах сбора, метриках, шаблонах и мониторинге в Zabbix.
 
 ## Версии
+
+### 1.0.3 (20.12.2026)
+
+- **Матрица платформ:** Intel Core i с 1-го поколения (LGA1156) и новее —
+  полностью; LGA775 — частично; ноутбуки HP, тонкие клиенты HP t520/t540,
+  неттопы HP ProDesk/EliteDesk mini 6–10 поколений. Профиль `platform` в обоих
+  JSON: `kind` (`thin_client`/`laptop`/`mini_pc`/`server`/`desktop`/`unknown`),
+  `confidence`, `chassis_type`, `chassis_code`, `reasons[]`.
+- **PawnIO и smartmontools 7.5 в поставке:** установщик ставит подписанный
+  драйвер PawnIO 2.2.0 (`-install -silent`) и раскладывает `smartctl.exe`;
+  флаги `-SkipPawnIO`, `-SkipSmartCtl`. `SmartCtlOnlyIfNeeded=true` — smartctl
+  запускается только если `(ataCount + lhmCount) < driveCount`.
+- **Шаблон State — 77 items** (master + 76; +`platform.*` и
+  `cooling.cpu_fan_present`), 20 триггеров, 8 LLD-правил, 41 прототип item,
+  21 прототип триггера, 22 макроса. Inventory — 48 items (в JSON добавлен
+  `platform`).
+- **Исправления:** триггер «вентилятор CPU не вращается» срабатывает только при
+  `cpu_fan_present=1`; `pump_present=true` только при вращающейся помпе/AIO;
+  сенсоры платы читаются и из `EmbeddedController`; для laptop/thin_client/mini_pc
+  вентиляторы `Fan`/`Fan #N`/`System`/`Cooling Fan`/`Processor Fan` относятся к
+  `cpu`; DDR3 при 1.2–1.45 В → `DDR3L`; расширенная карта типов памяти; исправлены
+  смещения SMBIOS type 3; `Get-HwChipset` покрывает Intel 5–300 серий, legacy
+  Intel/AMD и источники `pnp`/`pnp_name`/`board_model`.
+- **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 208 Б, SHA256
+  `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`;
+  `hwcollector.exe` 213 504 Б, `hwcollector-service.exe` 12 800 Б.
+- **Приёмка:** `RABST02` — 314 items `hwmetrics.*` (125 шаблонных + 189 LLD),
+  109 триггеров HwCollector (40 обычных + 69 LLD), всего на хосте 118
+  триггеров, 0 unsupported/ошибок, 0 PROBLEM; `RABST03` — 260 items
+  (125 + 135), 79 триггеров (40 + 39), 0 ошибок, 0 PROBLEM.
 
 ### 1.0.2 (19.12.2026)
 
@@ -144,16 +189,18 @@
 ## Состав
 
 ```
-dist\       готовый пакет: HwCollector-Setup-1.0.2.exe, hwcollector.exe,
+dist\       готовый пакет: HwCollector-Setup-1.0.3.exe, hwcollector.exe,
             hwcollector-service.exe, install.exe, uninstall.exe, config\, lib\,
+            tools\pawnio\PawnIO_setup.exe, tools\smartctl\smartctl.exe,
             zabbix_template_hwcollector_state.yaml,
             zabbix_template_hwcollector_inventory.yaml
 src\        исходные PowerShell-модули коллектора и HwCollectorService.cs
 deploy\     исходные install/uninstall/setup и канонические YAML обоих шаблонов
 tests\      build_exe.ps1, build_template.ps1 и отладочные скрипты
 docs\       документация
-presentation\ презентация HwCollector-1.0.2.pptx (и PDF) и материалы
-tools\      LibreHardwareMonitor runtime, template_source.json и материалы
+presentation\ презентация HwCollector-1.0.3.pdf и материалы
+tools\      LibreHardwareMonitor runtime, template_source.json, pawnio\, smartctl\,
+            downloads\ (дистрибутивы-источники PawnIO и smartmontools 7.5)
 config\     конфигурация по умолчанию
 ```
 
@@ -161,14 +208,18 @@ config\     конфигурация по умолчанию
 
 Windows 10/11 или Windows Server (x64) с компонентом Windows PowerShell 5.1,
 права администратора, Zabbix 8.0, Zabbix Agent 2, TCP 10050. Каталог установки —
-без кириллицы (`C:\ProgramData\HWCollector`).
+без кириллицы (`C:\ProgramData\HWCollector`); setup exe также запускается из
+ASCII-пути. Для сенсоров платы (вентиляторы, напряжения, температуры SuperIO)
+требуется драйвер PawnIO — установщик ставит его автоматически из поставки.
 
 ## Совместимость
 
-Шаблоны собраны под Zabbix 8.0. `smartctl` опционален: без него работают
-нативный ATA SMART, LHM NVMe и `Get-StorageReliabilityCounter`. Полный запуск
-`tests\build_template.ps1` пересоздаёт шаблоны с новыми templateid и отвязывает
-хосты; для обновления уже привязанных шаблонов используйте in-place импорт из
-`tools\template_source.json` по стабильным UUID. Подробности — в
-[docs/04-zabbix-template.md](docs/04-zabbix-template.md) и
-[docs/06-roadmap.md](docs/06-roadmap.md).
+Шаблоны собраны под Zabbix 8.0. `smartctl.exe` входит в поставку с 1.0.3, но в
+сборе опционален: при полном покрытии дисков нативными источниками (ATA WMI
+SMART + LHM NVMe) он не запускается (`SmartCtlOnlyIfNeeded=true`); без него
+работают нативный ATA SMART, LHM NVMe и `Get-StorageReliabilityCounter`. Полный
+запуск `tests\build_template.ps1` пересоздаёт шаблоны с новыми templateid и
+отвязывает хосты; для обновления уже привязанных шаблонов используйте in-place
+импорт из `tools\template_source.json` по стабильным UUID. Подписание exe и
+совместимость с AV/EDR описаны в [docs/06-roadmap.md](docs/06-roadmap.md);
+подробности по шаблонам — в [docs/04-zabbix-template.md](docs/04-zabbix-template.md).

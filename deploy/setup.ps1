@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-    HwCollector 1.0.2 setup bootstrap.
+    HwCollector 1.0.3 setup bootstrap.
     The distribution payload (payload.zip) is embedded by tests\build_exe.ps1 and
     extracted by ps2exe to %TEMP%\HwCollectorSetup\payload.zip at startup.
     The script unpacks it and runs install.exe (or uninstall.exe with -Uninstall).
@@ -16,6 +16,8 @@ param(
     [ValidateRange(1, 168)][int]$InventoryIntervalHours = 12,
     [ValidateRange(0, 300)][int]$StartupDelaySeconds = 3,
     [switch]$SkipAgent,
+    [switch]$SkipPawnIO,
+    [switch]$SkipSmartCtl,
     [switch]$SkipServiceStart,
     [switch]$Uninstall,
     [switch]$RemoveData,
@@ -50,7 +52,7 @@ try {
         else { throw "Setup payload not found: $zipPath" }
     }
 
-    Write-SetupStep 'Unpacking HwCollector 1.0.2 payload...'
+    Write-SetupStep 'Unpacking HwCollector 1.0.3 payload...'
     $pkgDir = Join-Path $setupDir 'pkg'
     if (Test-Path -LiteralPath $pkgDir) { Remove-Item -LiteralPath $pkgDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
@@ -78,6 +80,8 @@ try {
             '-StartupDelaySeconds', [string]$StartupDelaySeconds
         )
         if ($SkipAgent) { $actionArgs += '-SkipAgent' }
+        if ($SkipPawnIO) { $actionArgs += '-SkipPawnIO' }
+        if ($SkipSmartCtl) { $actionArgs += '-SkipSmartCtl' }
         if ($SkipServiceStart) { $actionArgs += '-SkipServiceStart' }
     }
     if ($Quiet) { $actionArgs += '-Quiet' }

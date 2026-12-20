@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    Builds the TWO Zabbix 8.0 templates for HwCollector 1.0.2:
+    Builds the TWO Zabbix 8.0 templates for HwCollector 1.0.3:
       1. "HwCollector Hardware State"     - variable metrics, models, sensors, SMART
                                             status from out\hw_state.json (UserParameter
                                             hwmetrics.state.get, every {$HW.STATE.INTERVAL});
@@ -317,6 +317,12 @@ Add-Item (New-DepItem -Name 'HwCollector: модель компьютера' -Ke
 Add-Item (New-DepItem -Name 'HwCollector: имя ОС' -Key 'hwmetrics.system.os' -Path '$.system.os_name' -ValueType 'TEXT' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: версия ОС' -Key 'hwmetrics.system.os_version' -Path '$.system.os_version' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'system' -Heartbeat)
 
+# ---------------------------------------------------------------- platform profile
+Add-Item (New-DepItem -Name 'HwCollector: класс платформы' -Key 'hwmetrics.platform.kind' -Path '$.platform.kind' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'platform' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: достоверность класса платформы' -Key 'hwmetrics.platform.confidence' -Path '$.platform.confidence' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'platform' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: тип корпуса (SMBIOS)' -Key 'hwmetrics.platform.chassis_type' -Path '$.platform.chassis_type' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'platform' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: код типа корпуса (SMBIOS)' -Key 'hwmetrics.platform.chassis_code' -Path '$.platform.chassis_code' -ValueType 'UNSIGNED' -Trends '0' -Component 'platform')
+
 # ---------------------------------------------------------------- motherboard
 Add-Item (New-DepItem -Name 'HwCollector: производитель материнской платы' -Key 'hwmetrics.board.manufacturer' -Path '$.motherboard.manufacturer' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
 Add-Item (New-DepItem -Name 'HwCollector: модель материнской платы' -Key 'hwmetrics.board.product' -Path '$.motherboard.product' -ValueType 'TEXT' -History '1d' -Trends '0' -Component 'motherboard' -Heartbeat)
@@ -380,6 +386,7 @@ Add-Item (New-DepItem -Name 'HwCollector: линия +3.3 В' -Key 'hwmetrics.vo
 
 # ---------------------------------------------------------------- cooling + summary
 Add-Item (New-DepItem -Name 'HwCollector: обороты вентилятора CPU' -Key 'hwmetrics.cooling.cpu_fan_rpm' -Path '$.cooling.cpu_fan_rpm' -ValueType 'UNSIGNED' -Units 'rpm' -Component 'cooling')
+Add-Item (New-DepItem -Name 'HwCollector: вентилятор CPU обнаружен' -Key 'hwmetrics.cooling.cpu_fan_present' -Path '$.cooling.cpu_fan_present' -ValueType 'UNSIGNED' -Component 'cooling' -Boolean)
 Add-Item (New-DepItem -Name 'HwCollector: обороты помпы' -Key 'hwmetrics.cooling.pump_rpm' -Path '$.cooling.pump_rpm' -ValueType 'UNSIGNED' -Units 'rpm' -Component 'cooling')
 Add-Item (New-DepItem -Name 'HwCollector: разъём помпы задействован' -Key 'hwmetrics.cooling.pump_present' -Path '$.cooling.pump_present' -ValueType 'UNSIGNED' -Component 'cooling' -Boolean)
 Add-Item (New-DepItem -Name 'HwCollector: обнаружена СЖО' -Key 'hwmetrics.cooling.liquid_present' -Path '$.cooling.liquid_cooling_present' -ValueType 'UNSIGNED' -Component 'cooling' -Boolean)
@@ -435,8 +442,8 @@ Add-Trigger (New-Trigger -Name 'HwCollector: критический ресурс
 Add-Trigger (New-Trigger -Name 'HwCollector: зафиксирована ошибка SMART' -Expression ('last(/{0}/hwmetrics.storage.smart_failed)>{{$HW.SMART.FAIL.MAX}}' -f $T) -Priority 'DISASTER' -Component 'storage' -Opdata 'Дисков: {ITEM.LASTVALUE1}' `
     -Description 'Хотя бы один диск сообщает общую ошибку SMART. Немедленно создайте резервную копию данных.')
 
-Add-Trigger (New-Trigger -Name 'HwCollector: вентилятор CPU не вращается' -Expression ('last(/{0}/hwmetrics.cooling.cpu_fan_rpm)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Текущее: {ITEM.LASTVALUE1} об/мин' `
-    -Description 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин. Проверьте подключение вентилятора и кулер.')
+Add-Trigger (New-Trigger -Name 'HwCollector: вентилятор CPU не вращается' -Expression ('last(/{0}/hwmetrics.cooling.cpu_fan_present)=1 and last(/{0}/hwmetrics.cooling.cpu_fan_rpm)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Обороты: {ITEM.LASTVALUE2} об/мин' `
+    -Description 'Вентилятор CPU обнаружен коллектором, но его обороты ниже {$HW.FAN.MIN.RPM} об/мин. Проверьте подключение вентилятора и кулер. Если LHM не распознал вентилятор CPU (нет сенсора с именем CPU Fan), триггер не срабатывает: контролируйте обороты через LLD-триггер вентилятора.')
 Add-Trigger (New-Trigger -Name 'HwCollector: помпа СЖО не работает' -Expression ('last(/{0}/hwmetrics.cooling.liquid_present)=1 and last(/{0}/hwmetrics.cooling.pump_rpm)<{{$HW.FAN.MIN.RPM}}' -f $T) -Priority 'HIGH' -Component 'cooling' -Opdata 'Помпа: {ITEM.LASTVALUE2} об/мин' `
     -Description 'Обнаружена СЖО, но обороты помпы ниже {$HW.FAN.MIN.RPM} об/мин.')
 
@@ -635,12 +642,12 @@ $stateTemplate = [ordered]@{
     template    = $T
     name        = $T
     description = @"
-Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы и SMART-статусы HwCollector 1.0.2
+Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы и SMART-статусы HwCollector 1.0.3
 (автор: Andrey Shikov; PowerShell 5.1 + LibreHardwareMonitor + нативный Windows SMART).
 Данные берутся из out\hw_state.json через UserParameter hwmetrics.state.get (режим hwcollector.exe -Mode GetState).
 
 Требования к наблюдаемому хосту:
-  * HwCollector 1.0.2 установлен и служба Windows "HwCollector" запущена
+  * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
   * Zabbix Agent 2 с UserParameter hwmetrics.state.get
   * TCP 10050 доступен с Zabbix Server
 
@@ -892,12 +899,12 @@ $inventoryTemplate = [ordered]@{
     template    = $TI
     name        = $TI
     description = @"
-Инвентаризация оборудования HwCollector 1.0.2: серийные номера (S/N), парт-номера (P/N), артикулы,
+Инвентаризация оборудования HwCollector 1.0.3: серийные номера (S/N), парт-номера (P/N), артикулы,
 прошивки, объёмы и хеши конфигурации. Данные берутся из out\hw_inventory.json через UserParameter
 hwmetrics.inventory.get (режим hwcollector.exe -Mode GetInventory) и обновляются дважды в сутки ({$HW.INVENTORY.INTERVAL}).
 
 Требования к наблюдаемому хосту:
-  * HwCollector 1.0.2 установлен и служба Windows "HwCollector" запущена
+  * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
   * Zabbix Agent 2 с UserParameter hwmetrics.inventory.get
   * TCP 10050 доступен с Zabbix Server
 

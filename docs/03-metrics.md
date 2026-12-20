@@ -1,10 +1,10 @@
 # Каталог метрик и формат JSON (schema 2)
 
-**Версия:** 1.0.2
+**Версия:** 1.0.3
 
 ## 1. Два документа на один сбор
 
-`HwCollector` 1.0.2 собирает один внутренний документ и записывает **два независимых JSON-файла по разным расписаниям**.
+`HwCollector` 1.0.3 собирает один внутренний документ и записывает **два независимых JSON-файла по разным расписаниям**.
 
 | Документ | Файл | Расписание по умолчанию | UserParameter | Master-item |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 
 - `schema` = `2`;
 - `collector.mode` = `State` или `Inventory`;
-- `collector.name` = `HwCollector`, `collector.version` = `1.0.2`;
+- `collector.name` = `HwCollector`, `collector.version` = `1.0.3`;
 - `collector.host`, `collector.fqdn`, `collector.duration_ms`, `collector.errors[]`;
 - `collected_at` (ISO 8601 с указанием пояса) и `collected_at_unix` (Unix UTC);
 - `uptime_seconds`;
@@ -35,12 +35,13 @@
 
 ## 2. Структура State (`hw_state.json`, `schema = 2`)
 
-Корневые ключи: `schema`, `collector`, `collected_at`, `collected_at_unix`, `uptime_seconds`, `system`, `motherboard`, `cpu`, `memory`, `gpus`, `storage`, `cooling`, `temperatures`, `voltages`, `summary`, `issues`.
+Корневые ключи: `schema`, `collector`, `collected_at`, `collected_at_unix`, `uptime_seconds`, `system`, `motherboard`, `platform`, `cpu`, `memory`, `gpus`, `storage`, `cooling`, `temperatures`, `voltages`, `summary`, `issues`.
 
 | Раздел | Поля |
 |---|---|
 | `system` | `hostname`, `manufacturer`, `model`, `os_name`, `os_version`, `os_build`, `os_architecture`, `last_boot`, `is_admin` |
 | `motherboard` | `manufacturer`, `product`, `version`, `chipset`, `chipset_source`, `bios_vendor`, `bios_version`, `bios_date`, `board_type` |
+| `platform` | `kind`, `confidence`, `chassis_type`, `chassis_code`, `reasons` |
 | `cpu` | `name`, `manufacturer`, `socket`, `cores`, `threads`, `current_clock_mhz`, `load_pct`, `temperature_c`, `temperature_max_core_c`, `power_w`, `voltage_v`, `source` |
 | `memory` | `total_gb`, `used_gb`, `free_gb`, `used_pct`, `type`, `speed_mts`, `voltage_v`, `slots_total`, `slots_used`, `slots_free`, `temperature_max_c`, `modules[]`, `modules_map{}` |
 | `memory.modules[]` | `id`, `slot`, `bank`, `installed`, `size_gb`, `type`, `form_factor`, `configured_speed_mts`, `temperature_c` |
@@ -51,23 +52,55 @@
 | `storage.disks[].health` | `percent`, `status`, `reasons[]`, `source` |
 | `storage.disks[].smart` | `source`, `status`, `temperature_c`, `power_on_hours`, `power_cycles`, `percentage_used`, `available_spare`, `available_spare_threshold`, `media_errors`, `critical_warning`, `data_written_gb`, `data_read_gb`, `reallocated_sectors`, `pending_sectors`, `uncorrectable_sectors`, `crc_errors`, `reported_uncorrect`, `attributes_count` |
 | `storage.smart_summary` | `disks_total`, `disks_ssd`, `disks_hdd`, `health_min_pct`, `smart_failed`, `temperature_max_c`, `total_capacity_gb` |
-| `cooling` | `cpu_fan_rpm`, `pump_rpm`, `pump_present`, `case_fans_rpm[]`, `case_fans_running`, `liquid_cooling_present`, `liquid_cooling_status`, `liquid_cooling_devices[]`, `liquid_cooling_confidence`, `fans_implausible[]`, `fans[]`, `fan_map{}` |
+| `cooling` | `cpu_fan_rpm`, `cpu_fan_present`, `pump_rpm`, `pump_present`, `case_fans_rpm[]`, `case_fans_running`, `liquid_cooling_present`, `liquid_cooling_status`, `liquid_cooling_devices[]`, `liquid_cooling_confidence`, `fans_implausible[]`, `fans[]`, `fan_map{}` |
 | `cooling.fans[]` | `id`, `name`, `type`, `rpm`, `raw_rpm`, `plausible`, `control_pct`, `running` |
 | `temperatures` | `cpu_package_c`, `cpu_core_max_c`, `gpu_core_c`, `gpu_hotspot_c`, `gpu_memory_c`, `vrm_c`, `chipset_c`, `motherboard_c`, `cpu_socket_c`, `storage_max_c` |
 | `voltages` | `cmos_battery_v`, `cpu_core_v`, `dimm_v`, `rail_12v_v`, `rail_5v_v`, `rail_3v3_v`, `source` |
 | `summary` | `health_status`, `issues_total`, `issues_critical`, `issues_warning`, `cpu_load_pct`, `cpu_temperature_c`, `gpu_load_pct`, `gpu_temperature_c`, `ram_used_pct`, `ram_total_gb`, `disk_load_pct`, `disk_temperature_max_c`, `disk_health_min_pct`, `disk_status_worst`, `smart_failed`, `fans_total`, `fans_running`, `fans_implausible`, `liquid_cooling_present`, `cmos_battery_v`, `uptime_seconds` |
 | `issues[]` | `code`, `severity`, `message` |
 
-Фактический снимок стенда `RABST02` (12 805 Б): `cpu.name = 12th Gen Intel(R) Core(TM) i7-12700KF`, `memory.total_gb = 31.8`, `memory.used_pct = 55.02`, `gpus.count = 1`, `storage.disks` = 4 (3 HDD + 1 NVMe), `storage.smart_summary.health_min_pct = 74`, `cooling.fans` = 7 (в том числе `pump_fan` с `running = false`), `summary.health_status = ok`, `issues = []`.
+Фактический снимок стенда `RABST02` (13 000 Б): `cpu.name = 12th Gen Intel(R) Core(TM) i7-12700KF`, `memory.total_gb = 31.8`, `memory.used_pct = 57.5`, `memory.type = DDR5`, `memory.speed_mts = 6000`, `memory.voltage_v = 1.35`, `gpus.count = 1`, `storage.disks` = 4 (3 HDD + 1 NVMe), `storage.smart_summary.health_min_pct = 74`, `cooling.cpu_fan_present = true`, `cooling.cpu_fan_rpm = 934`, `cooling.pump_present = false`, `cooling.fans` = 7 (в том числе `pump_fan` с `running = false`), `platform = {kind: desktop, confidence: high, chassis_type: Desktop, chassis_code: 3}`, `summary.health_status = ok`, `issues = []`.
+
+### Платформенный профиль (`platform`)
+
+`Get-HwPlatformProfile` (`src\lib\Providers.ps1`) определяет класс платформы по SMBIOS chassis (type 3), производителю/модели системы и модели платы. Поля: `kind`, `confidence`, `chassis_type`, `chassis_code`, `manufacturer`, `model`, `board`, `reasons[]`.
+
+| `kind` | Признаки (в порядке проверки) | `confidence` | Причина в `reasons[]` |
+|---|---|---|---|
+| `thin_client` | производитель HP / Hewlett-Packard / Dell / Wyse / Fujitsu / IGEL / Praim и модель `t###` (HP t520/t540/t620/t640/t730…), `thin client`, `ThinPro`, `Wyse`, `Futro`, `Smart Client` | `high` | `model_matches_thin_client` |
+| `laptop` | chassis-коды 8, 9, 10, 14, 30, 31, 32 (Notebook, Laptop, Hand Held, Sub Notebook, Tablet, Convertible, Detachable); либо модель notebook/laptop/elitebook/probook/thinkpad/latitude/inspiron/vostro/folio/chromebook/ideapad/yoga/zenbook/vivobook/surface … | `high` (код) / `medium` (модель) | `notebook_form_factor` |
+| `mini_pc` | chassis-коды 15 (Space-saving) / 35 (Mini PC); либо chassis `Space-saving` / `Mini PC` / `Pizza Box`; либо модель NUC, Mini PC, nettop, OptiPlex Micro/MFF, ProDesk/EliteDesk … Mini/DM, ThinkCentre Tiny/M### | `high` (код) / `medium` | `mini_pc_form_factor` |
+| `server` | chassis-коды 17, 22, 23, 28, 29; либо модель PowerEdge / ProLiant / ThinkSystem / Supermicro / Primergy / Storage Server | `high` (код) / `medium` | `server_form_factor` |
+| `desktop` | chassis-коды 3, 4, 6, 7, 13, 24; либо chassis Desktop / Low Profile Desktop / Mini Tower / Tower / All in One / Sealed-case PC | `high` (код) / `medium` | `desktop_form_factor` |
+| `unknown` | ни одно правило не сработало | `low` | — |
+
+Если SMBIOS отдал код корпуса, `reasons[]` всегда начинается с `chassis_code:<N>` (например, `["chassis_code:3","desktop_form_factor"]`). `chassis_type` — человекочитаемое имя кода (0x01 Other … 0x24 Blade), `chassis_code` — числовой код. В State проецируются `kind`, `confidence`, `chassis_type`, `chassis_code`, `reasons`; в Inventory — `kind`, `confidence`, `chassis_type`, `chassis_code`, `manufacturer`, `model`, `board`, `reasons`.
+
+### Определение чипсета (`motherboard.chipset`, `chipset_source`)
+
+`Get-HwChipset` (`src\lib\Providers.ps1`) возвращает `name` (`Intel Z690`, `AMD B650`, `Unknown`), `source` и `generation` (`modern` / `legacy` / `unknown`). Порядок:
+
+1. **PnP-устройства** (`Win32_PnPEntity`, имена с `LPC` / `eSPI` / `ISA bridge` / `FCH` / `chipset` / `PCH`):
+   - имя с кодом в скобках, например `Intel(R) Z690 Chipset LPC/eSPI Controller (Z690)` → `source = "pnp"`; код сверяется со списками известных Intel/AMD, неизвестный код начинается с `A`/`B`/`X` → AMD, иначе Intel;
+   - имя без скобок, например `Intel(R) H77 Express Chipset LPC Controller` → `source = "pnp_name"`; совпадение по списку известных кодов как отдельного токена; устройства `USB`, `SATA`, `PCI`, `Host Controller`, `SMBus`, `Audio`, `RAID`, `Thermal`, `Management Engine`, `Serial` пропускаются.
+2. **Модель платы** (`motherboard.product`): например `P8H77-M PRO` → `Intel H77`, `B650M-DS3H` → `AMD B650`; `source = "board_model"` (код не должен стоять после буквы или перед цифрой).
+3. Иначе — `Unknown` / `source = "none"`.
+
+Списки охватывают Intel от LGA775 (945G…975X, G31…X48, X58/X79/X99/X299, ICH7…ICH10) и LGA1156 и новее (H55…QS57, H61…QS67, B75…UM77, H81…QM87, H97/Z97/Q97/C202…C612, H110…C236, B250…C246, H310…B365, H410…W480, H510…W580, H610…W680, B760/H770/Z790/W790, Z890/B860/H810/W880), а также AMD (A320…WRX90 и legacy 690G…A88X). В шаблоне State это item `hwmetrics.board.chipset` (`$.motherboard.chipset`); `chipset_source` присутствует только в JSON. На стендах: RABST02 — `Intel Z690` (`pnp`), RABST03 — `Intel H77` (`board_model`).
+
+### Тип памяти (`memory.type`)
+
+`Get-HwMemoryTypeFromWmi` сопоставляет `Win32_PhysicalMemory.SMBIOSMemoryType`: 20 DDR, 21 DDR2, 22/23 DDR2 FB-DIMM, 24 DDR3, 25 FBD2, 26 DDR4, 27 LPDDR, 28 LPDDR2, 29 LPDDR3, 30 LPDDR4, 31 Logical non-volatile device, 32 HBM, 33 HBM2, 34 DDR5, 35 LPDDR5, 36 HBM3. Для кода 24 (DDR3) при `ConfiguredVoltage` 1200–1450 мВ возвращается `DDR3L`. Если SMBIOS-слоты пусты и тип берётся из WMI, правило DDR3L применяется и по `voltage_v` 1.2–1.45 В. Напряжение модуля `voltage_v` = `ConfiguredVoltage` / 1000 (3 знака), в том числе для слотов; если `ConfiguredVoltage` не отдан, поле `null`.
 
 ## 3. Структура Inventory (`hw_inventory.json`, `schema = 2`)
 
-Корневые ключи: `schema`, `collector`, `collected_at`, `collected_at_unix`, `uptime_seconds`, `system`, `motherboard`, `cpu`, `memory`, `gpus`, `storage`, `inventory`.
+Корневые ключи: `schema`, `collector`, `collected_at`, `collected_at_unix`, `uptime_seconds`, `system`, `motherboard`, `platform`, `cpu`, `memory`, `gpus`, `storage`, `inventory`.
 
 | Раздел | Поля |
 |---|---|
 | `system` | `hostname`, `manufacturer`, `model`, `serial_number`, `uuid`, `os_name`, `os_version`, `os_build`, `os_architecture`, `last_boot`, `is_admin` |
 | `motherboard` | `manufacturer`, `product`, `part_number`, `part_number_source`, `serial_number`, `version`, `chipset`, `chipset_source`, `bios_vendor`, `bios_version`, `bios_date`, `board_type` |
+| `platform` | `kind`, `confidence`, `chassis_type`, `chassis_code`, `manufacturer`, `model`, `board`, `reasons` |
 | `cpu` | `name`, `manufacturer`, `part_number`, `serial_number`, `processor_id`, `socket`, `cores`, `threads`, `base_clock_mhz`, `max_clock_mhz`, `l2_cache_kb`, `l3_cache_kb` |
 | `memory` | `total_gb`, `type`, `speed_mts`, `voltage_v`, `slots_total`, `slots_used`, `slots_free`, `modules[]`, `slots[]`, `modules_map{}` |
 | `memory.modules[]`, `memory.slots[]` | `id`, `slot`, `bank`, `installed`, `size_gb`, `type`, `form_factor`, `speed_mts`, `configured_speed_mts`, `voltage_v`, `manufacturer`, `part_number`, `serial_number` |
@@ -78,7 +111,7 @@
 | `storage.smart_summary` | `disks_total`, `disks_ssd`, `disks_hdd`, `health_min_pct`, `smart_failed`, `total_capacity_gb` |
 | `inventory` | `config_hash`, `system_hash`, `motherboard_hash`, `cpu_hash`, `memory_hash`, `gpu_hash`, `storage_hash`, `components_total`, `memory_modules`, `gpus`, `disks` |
 
-Фактический снимок стенда `RABST02` (11 152 Б): `motherboard.part_number = MS-7D27` (`part_number_source = system_product`), `motherboard.serial_number = M116211086`, `cpu.processor_id = BFEBFBFF00090672`, `cpu.base_clock_mhz = 3600`, `memory.slots_total = 4`, `memory.slots_used = 2`, модули `A-DATA Technology AX5U6000C3616G-DTLAB` (`serial_number` 00195528 / 00195530), GPU `pn = 10DE:2702-1462:5118` (`pn_source = pci_ids`), `vbios_version = 95.03.44.00.6a`, диски: `TOSHIBA DT01ACA200` (S/N `Y4G8LR1AS`), `KINGSTON SA2000M8250G` (S/N `0026_B768_4941_5AA5.`, прошивка `S5Z42109`), `ST4000VX000-1F4168` (S/N `Z3064ZCL`), `MB1000GCWCV` (S/N `Z1W3MDQS`); `inventory.config_hash = 998f4f70e843be64`, `components_total = 10`.
+Фактический снимок стенда `RABST02` (11 399 Б): `platform = {kind: desktop, confidence: high, chassis_type: Desktop, chassis_code: 3, manufacturer: Micro-Star International Co., Ltd., model: MS-7D27, board: MEG Z690 ACE (MS-7D27)}`, `motherboard.part_number = MS-7D27` (`part_number_source = system_product`), `motherboard.serial_number = M116211086`, `motherboard.chipset = Intel Z690` (`chipset_source = pnp`), `cpu.processor_id = BFEBFBFF00090672`, `cpu.base_clock_mhz = 3600`, `memory.slots_total = 4`, `memory.slots_used = 2`, модули `A-DATA Technology AX5U6000C3616G-DTLAB` (`serial_number` 00195528 / 00195530, `voltage_v = 1.35`), GPU `pn = 10DE:2702-1462:5118` (`pn_source = pci_ids`), `vbios_version = 95.03.44.00.6a`, диски: `TOSHIBA DT01ACA200` (S/N `Y4G8LR1AS`), `KINGSTON SA2000M8250G` (S/N `0026_B768_4941_5AA5.`, прошивка `S5Z42109`), `ST4000VX000-1F4168` (S/N `Z3064ZCL`), `MB1000GCWCV` (S/N `Z1W3MDQS`); `inventory.config_hash = 998f4f70e843be64`, `components_total = 10`.
 
 ### Хеши конфигурации
 
@@ -96,7 +129,7 @@
 
 `components_total = 1 + 1 + 1 + memory_modules + gpus + disks` (система, плата, CPU плюс комплектующие). Изменение любого хеша или счётчика поднимает триггер Inventory (`change()<>0`).
 
-## 4. Items шаблона State (71 + master)
+## 4. Items шаблона State (76 + master)
 
 Ключи — dependent items шаблона `HwCollector Hardware State`; master `hwmetrics.state.get` описан в [04-zabbix-template.md](04-zabbix-template.md). Числовые items имеют историю 7d/тренды 7d, если не указано иное; строковые — 1d/0 с `DISCARD_UNCHANGED_HEARTBEAT` (`hb`).
 
@@ -112,6 +145,10 @@
 | `hwmetrics.system.model` | — | `$.system.model` | 1d/0 hb | |
 | `hwmetrics.system.os` | — | `$.system.os_name` | 1d/0 hb | TEXT |
 | `hwmetrics.system.os_version` | — | `$.system.os_version` | 1d/0 hb | |
+| `hwmetrics.platform.kind` | — | `$.platform.kind` | 1d/0 hb | `thin_client` / `laptop` / `mini_pc` / `server` / `desktop` / `unknown` |
+| `hwmetrics.platform.confidence` | — | `$.platform.confidence` | 1d/0 hb | `high` / `medium` / `low` |
+| `hwmetrics.platform.chassis_type` | — | `$.platform.chassis_type` | 1d/0 hb | имя кода SMBIOS type 3, например `Desktop` |
+| `hwmetrics.platform.chassis_code` | — | `$.platform.chassis_code` | 7d/0 | UNSIGNED, числовой код SMBIOS type 3 |
 | `hwmetrics.board.manufacturer` | — | `$.motherboard.manufacturer` | 1d/0 hb | |
 | `hwmetrics.board.product` | — | `$.motherboard.product` | 1d/0 hb | TEXT |
 | `hwmetrics.board.version` | — | `$.motherboard.version` | 1d/0 hb | |
@@ -161,11 +198,12 @@
 | `hwmetrics.voltage.12v` | V | `$.voltages.rail_12v_v` | 7d/7d | |
 | `hwmetrics.voltage.5v` | V | `$.voltages.rail_5v_v` | 7d/7d | |
 | `hwmetrics.voltage.3v3` | V | `$.voltages.rail_3v3_v` | 7d/7d | |
-| `hwmetrics.cooling.cpu_fan_rpm` | rpm | `$.cooling.cpu_fan_rpm` | 7d/7d | триггер `last()<{$HW.FAN.MIN.RPM}` |
+| `hwmetrics.cooling.cpu_fan_present` | — | `$.cooling.cpu_fan_present` | 7d/7d | `BOOL_TO_DECIMAL`; триггер `last(...cpu_fan_present)=1 and last(...cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` |
+| `hwmetrics.cooling.cpu_fan_rpm` | rpm | `$.cooling.cpu_fan_rpm` | 7d/7d | входит в триггер «вентилятор CPU не вращается» вместе с `cpu_fan_present` |
 | `hwmetrics.cooling.pump_rpm` | rpm | `$.cooling.pump_rpm` | 7d/7d | |
-| `hwmetrics.cooling.pump_present` | — | `$.cooling.pump_present` | 7d/7d | `BOOL_TO_DECIMAL` |
+| `hwmetrics.cooling.pump_present` | — | `$.cooling.pump_present` | 7d/7d | `BOOL_TO_DECIMAL`; `true` только при вращении помпы (`rpm > 0`) или AIO-устройстве при наличии сенсора помпы |
 | `hwmetrics.cooling.liquid_present` | — | `$.cooling.liquid_cooling_present` | 7d/7d | `BOOL_TO_DECIMAL`; триггер «помпа СЖО не работает» |
-| `hwmetrics.cooling.liquid_status` | — | `$.cooling.liquid_cooling_status` | 1d/0 hb | |
+| `hwmetrics.cooling.liquid_status` | — | `$.cooling.liquid_cooling_status` | 1d/0 hb | `ok` / `stopped` / `not_detected` |
 | `hwmetrics.cooling.case_fans_running` | — | `$.cooling.case_fans_running` | 7d/7d | |
 | `hwmetrics.cooling.fans_total` | — | `$.summary.fans_total` | 7d/0 | |
 | `hwmetrics.cooling.fans_running` | — | `$.summary.fans_running` | 7d/7d | |
@@ -176,7 +214,7 @@
 
 ## 5. Items шаблона Inventory (47 + master)
 
-Все items Inventory — 30d/0 (история 30 дней, без трендов). 18 items участвуют в триггерах `change()<>0`, `hwmetrics.inv.collected_at` — в триггерах `nodata` и «устарел».
+Все items Inventory — 30d/0 (история 30 дней, без трендов). 18 items участвуют в триггерах `change()<>0`, `hwmetrics.inv.collected_at` — в триггерах `nodata` и «устарел». Поле `platform` в JSON на 1.0.3 добавлено без новых items (состав — 48 = master + 47).
 
 | Ключ | Ед. | JSONPath | Триггер замены |
 |---|---|---|---|
@@ -247,9 +285,43 @@
 
 Прототипы триггеров дисков: «Диск [{#DISK_MODEL}]: низкий ресурс», «…: критический ресурс», «…: ошибка SMART», «…: высокая температура», «…: критическая температура», «…: том почти заполнен»; SATA — рост переназначенных секторов, обнаружены нестабильные сектора, обнаружены некорректируемые сектора, рост сообщённых некорректируемых ошибок, рост ошибок UDMA CRC; NVMe — высокий износ, низкий доступный резерв, обнаружены ошибки носителя, критическое предупреждение.
 
-### Обнаружение СЖО
+### Обнаружение СЖО и классификация вентиляторов (1.0.3)
 
-Признаки: сенсор/устройство помпы (`pump_present` или тип `pump` в `fan_map`), ненулевые обороты помпы или связанных вентиляторов, эвристика по имени устройства (`AIO`, `pump`, `liquid`) и числу вентиляторов. Результат: `liquid_cooling_present`, `liquid_cooling_status` (`running`/`stopped`/`not_detected`), `liquid_cooling_confidence` (`low`/`medium`/`high`), `liquid_cooling_devices[]`. Триггер «помпа СЖО не работает» активен только при `last(...liquid_present)=1` и `last(...pump_rpm)<{$HW.FAN.MIN.RPM}`. На стенде СЖО не обнаружена: `liquid_present = 0`, `pump_rpm = 0`, `pump_present = true` (сенсор разъёма без помпы), триггер не срабатывает.
+Сенсоры вентиляторов и управления читаются из LHM-устройств с типом `Motherboard`, `SuperIO`, `EmbeddedController`; тип вентилятора:
+
+- `cpu` — имя сенсора `cpu…fan` / `fan…cpu`; а для платформ `laptop`, `thin_client`, `mini_pc` также простые имена `Fan`, `Fan #1`, `System`, `Cooling Fan`, `Processor Fan` (на таких платах один общий вентилятор CPU);
+- `pump` — имя содержит `pump`, `aio`, `water`;
+- `case` — остальные.
+
+`cpu_fan_present = true` только при наличии правдоподобного (`0..MaxFanRpm`) сенсора типа `cpu` (даже с `rpm = 0`); `cpu_fan_rpm` — обороты первого сенсора CPU. Поэтому плата без CPU-сенсора (например, RABST03: 5 системных вентиляторов) получает `cpu_fan_present = false`, `cpu_fan_rpm = 0`, и общий триггер «HwCollector: вентилятор CPU не вращается» (`cpu_fan_present=1 and cpu_fan_rpm<{$HW.FAN.MIN.RPM}`) не срабатывает ложно.
+
+`pump_present = true` только если сенсор помпы реально вращается (`rpm > 0`) либо найден AIO-девайс (`$aioPattern` по `Win32_PnPEntity`: NZXT/Kraken, Corsair iCUE/Hydro/H1xxi, Arctic Liquid, Liquid Freezer, Thermaltake Water, DeepCool LT/LS/LE, MAG CORELIQUID, Galahad, Ryujin, ROG Strix LC, MasterLiquid, EK-, AIO и др.) **и** в сенсорах присутствует сенсор помпы. Пустой разъём `PUMP_FAN` с 0 об/мин не даёт `pump_present = true` (RABST02: `pump_present = false`, `pump_rpm = null → 0`).
+
+`liquid_cooling_status`: `ok` — помпа вращается (`pump_rpm > 200`); `stopped` — AIO найден, но помпа не вращается; `not_detected` — признаков СЖО нет. `liquid_cooling_confidence`: `high` — найден AIO-девайс или помпа вращается; `medium` — `pump_present` без вращения/AIO; `none` — СЖО не обнаружена. Триггер «помпа СЖО не работает» активен только при `last(...liquid_present)=1` и `last(...pump_rpm)<{$HW.FAN.MIN.RPM}`. На стендах СЖО не обнаружена: RABST02 — `pump_present = 0`, `liquid_present = 0`, `liquid_status = not_detected`, `liquid_cooling_confidence = none`, `fans_implausible = ["System Fan #2"]`; RABST03 — `cpu_fan_present = 0`, `cpu_fan_rpm = 0`, `pump_present = 0`, `liquid_present = 0`, `fans = 5`.
+
+### Температуры и напряжения платы (1.0.3)
+
+Температуры платы (`Get-HwTemperatureInfo`) читаются из LHM-устройств `Motherboard` / `SuperIO` / `EmbeddedController` с проверкой правдоподобия:
+
+| Поле `temperatures` | Сенсор (regex по имени) | Пример RABST02 |
+|---|---|---|
+| `vrm_c` | `VRM` / `MOS` (максимум из подходящих) | 45.5 °C |
+| `chipset_c` | `PCH` / `Chipset` | 50 °C |
+| `motherboard_c` | `^System$` / `^Motherboard$` | 44.5 °C |
+| `cpu_socket_c` | `CPU Socket` | 41.5 °C |
+
+Напряжения (`Get-HwVoltageInfo`) с проверкой диапазона правдоподобия:
+
+| Поле `voltages` | Сенсор | Допустимый диапазон, В | RABST02 |
+|---|---|---|---|
+| `cmos_battery_v` | `Motherboard`/`SuperIO`/`EmbeddedController`: `CMOS` / `VBat` / `RTC` / `Battery` | 1.5–4.0 | 3.16 |
+| `cpu_core_v` | `Cpu`: `^CPU Core$` | 0.2–2.0 | 1.2 |
+| `dimm_v` | плата: `^DIMM$` / `DRAM` | 0.5–2.5 | 1.288 |
+| `rail_12v_v` | плата: `^\+?12V$` | 8–16 | 12.168 |
+| `rail_5v_v` | плата: `^\+?5V$` | 3.5–7 | 4.99 |
+| `rail_3v3_v` | плата: `AVCC3` / `3V3` / `3\.3V` | 2.5–4.5 | 3.344 |
+
+Если значение вне диапазона или сенсор отсутствует, поле остаётся `null` (в Zabbix — `0`). На RABST03 сенсоры платы отдают только CMOS (3.296 В), Vcore (1.066 В) и 3V3 (3.328 В); `dimm_v`, `rail_12v_v`, `rail_5v_v` и температуры VRM/чипсета/платы/сокета — `null` (`0`). Без драйвера PawnIO LHM 0.9.6 не создаёт hardware-объект `Motherboard`, поэтому все эти поля пустые (`cooling.fans = []`, `voltages` — `null`) — это главный симптом неработающего драйвера.
 
 ## 7. LLD-метрики Inventory
 
@@ -263,7 +335,9 @@
 
 ## 8. SMART и расчёт остаточного ресурса
 
-Источники данных: `smartctl` (если задан `SmartCtlPath` и `EnableSmartCtl = true`), нативный ATA SMART через WMI `MSStorageDriver_ATAPISmartData`, LHM NVMe (`percentage_used`, `available_spare`, температура, часы, запись/чтение), `Get-StorageReliabilityCounter` как резерв. Поле `storage_map.<id>.smart.source` показывает фактический источник: `smartctl`, `ata-wmi`, `lhm-nvme`, `reliability`.
+Источники данных: `smartctl` (если задан `SmartCtlPath`, файл существует и `EnableSmartCtl = true`), нативный ATA SMART через WMI `MSStorageDriver_ATAPISmartData`, LHM NVMe (`percentage_used`, `available_spare`, температура, часы, запись/чтение), `Get-StorageReliabilityCounter` как резерв. Поле `storage_map.<id>.smart.source` показывает фактический источник: `smartctl`, `ata-wmi`, `lhm-nvme`, `reliability`.
+
+В 1.0.3 `smartctl.exe` входит в поставку (`tools\smartctl\smartctl.exe`, устанавливается в `TargetRoot\tools\smartctl\smartctl.exe`, `SmartCtlPath` выравнивается установщиком на абсолютный путь), но запускается **только при неполном нативном покрытии**: если `SmartCtlOnlyIfNeeded = true` (по умолчанию) и число дисков с нативным SMART (`ataCount + lhmCount`) не меньше общего числа дисков, коллектор не вызывает `smartctl` и пишет в лог `DEBUG`: `smartctl skipped: native SMART coverage (N ATA + M LHM) covers K disk(s).`. На RABST02 (4 диска: 3 `ata-wmi` + 1 `lhm-nvme`) и RABST03 (3 диска: 3 `ata-wmi`) `smartctl` не запускался. При `SmartCtlOnlyIfNeeded = false` smartctl опрашивается всегда (если доступен); при отсутствии файла `smartctl.exe` нативные провайдеры используются без ошибки.
 
 ### Атрибуты SATA
 
@@ -310,6 +384,6 @@
 - Температуры — °C (округление до 0.1/0.01 в зависимости от сенсора).
 - Напряжения — В, 3 знака.
 - Частоты — MHz, обороты — rpm, объёмы — GB (десятичные, 1024³).
-- `null` в JSON: числовые items — preprocessing `STR_REPLACE 'null' → '0'`, строковые — `'null' → ''`; булевы (`cooling.pump_present`, `cooling.liquid_present`, `fan.running`) дополнительно `BOOL_TO_DECIMAL`.
+- `null` в JSON: числовые items — preprocessing `STR_REPLACE 'null' → '0'`, строковые — `'null' → ''`; булевы (`cooling.cpu_fan_present`, `cooling.pump_present`, `cooling.liquid_present`, `fan.running`) дополнительно `BOOL_TO_DECIMAL`.
 - JSONPath настроен с `error_handler: DISCARD_VALUE`: отсутствующий путь не превращается в ошибку item, а оставляет пустое значение.
 - Наличие данных State проверяется по `hwmetrics.collected_at`, Inventory — по `hwmetrics.inv.collected_at` (у master-items `history = 0`, поэтому их `lastclock` может быть `0`).

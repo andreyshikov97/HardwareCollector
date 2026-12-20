@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-    HwCollector 1.0.2 - universal Windows hardware metrics collector for Zabbix.
+    HwCollector 1.0.3 - universal Windows hardware metrics collector for Zabbix.
 
     The Windows service ('HwCollector', hwcollector-service.exe) runs two
     independent collection schedules and writes two JSON documents:
@@ -131,6 +131,7 @@ function Invoke-HwCollection {
         system            = $null
         cpu               = $null
         motherboard       = $null
+        platform          = $null
         memory            = $null
         gpus              = $null
         storage           = $null
@@ -182,7 +183,27 @@ function Invoke-HwCollection {
         }
     }
     $smartCtl = $null
-    if ($Config.EnableSmartCtl) {
+    $runSmartCtl = [bool]$Config.EnableSmartCtl
+    if ($runSmartCtl -and $Config.SmartCtlOnlyIfNeeded) {
+        # smartctl is an optional helper: run it only when the native providers
+        # (ATA WMI SMART and LHM storage/NVMe) do not cover every physical disk.
+        try {
+            $driveCount = @(Get-CimInstance -ClassName Win32_DiskDrive -ErrorAction Stop).Count
+            $ataCount = @($ataSmart | Where-Object { $_ }).Count
+            $lhmCount = 0
+            if ($sensors -and $sensors.available) {
+                $lhmNames = @($sensors.sensors | Where-Object { $_.hardware_type -eq 'Storage' -and $_.hardware_name } | Select-Object -ExpandProperty hardware_name -Unique)
+                $lhmCount = @($lhmNames).Count
+            }
+            if ($driveCount -gt 0 -and ($ataCount + $lhmCount) -ge $driveCount) {
+                $runSmartCtl = $false
+                Write-HwCollectorLog "smartctl skipped: native SMART coverage ($ataCount ATA + $lhmCount LHM) covers $driveCount disk(s)." 'DEBUG'
+            }
+        } catch {
+            $runSmartCtl = $true
+        }
+    }
+    if ($runSmartCtl) {
         try {
             $smartCtl = Get-HwSmartCtlData -SmartCtlPath $Config.SmartCtlPath -TimeoutSec $Config.SmartCtlTimeoutSec
             if ($smartCtl -and -not $smartCtl.available -and $smartCtl.error -notmatch 'not found') {
@@ -217,6 +238,12 @@ function Invoke-HwCollection {
     } catch {
         $errors.Add([pscustomobject]@{ stage = 'motherboard'; message = $_.Exception.Message })
         $document.motherboard = [pscustomobject]@{ error = $_.Exception.Message }
+    }
+
+    try {
+        $document.platform = Get-HwPlatformProfile -Smbios $smbios -Motherboard $document.motherboard -System $document.system
+    } catch {
+        $errors.Add([pscustomobject]@{ stage = 'platform'; message = $_.Exception.Message })
     }
 
     $memory = $null
@@ -263,7 +290,7 @@ function Invoke-HwCollection {
     }
 
     try {
-        $document.cooling = Get-HwCoolingInfo -Sensors $sensors -MaxFanRpm ([int]$Config.MaxFanRpm)
+        $document.cooling = Get-HwCoolingInfo -Sensors $sensors -MaxFanRpm ([int]$Config.MaxFanRpm) -Platform $document.platform
     } catch {
         $errors.Add([pscustomobject]@{ stage = 'cooling'; message = $_.Exception.Message })
         $document.cooling = [pscustomobject]@{ error = $_.Exception.Message }

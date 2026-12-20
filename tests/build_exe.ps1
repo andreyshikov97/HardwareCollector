@@ -30,8 +30,8 @@ $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if ([string]::IsNullOrWhiteSpace($OutputDir)) { $OutputDir = Join-Path $root 'dist' }
 $buildDir = Join-Path $root 'build'
 $defaultDist = Join-Path $root 'dist'
-$version = '1.0.2.0'
-$shortVersion = '1.0.2'
+$version = '1.0.3.0'
+$shortVersion = '1.0.3'
 
 if (-not (Get-Module -ListAvailable ps2exe)) {
     throw 'The ps2exe module is required. Install-Module ps2exe -Scope CurrentUser.'
@@ -171,6 +171,48 @@ if (-not (Test-Path -LiteralPath (Join-Path $lhmSource 'LibreHardwareMonitorLib.
     throw "LibreHardwareMonitor runtime not found at $lhmSource"
 }
 Copy-Item -Path (Join-Path $lhmSource '*.dll') -Destination $libTarget -Force
+
+# Bundled helper tools (1.0.3):
+#   tools\smartctl\smartctl.exe   - smartmontools 7.5 full ATA/NVMe SMART;
+#   tools\pawnio\PawnIO_setup.exe - signed PawnIO driver installer, required
+#                                   by LibreHardwareMonitor for SuperIO sensors
+#                                   (fans, CMOS battery, +12V/+5V).
+$smartctlTarget = Join-Path $OutputDir 'tools\smartctl'
+$pawnioTarget = Join-Path $OutputDir 'tools\pawnio'
+foreach ($directory in @($smartctlTarget, $pawnioTarget)) {
+    if (-not (Test-Path -LiteralPath $directory)) { New-Item -ItemType Directory -Force -Path $directory | Out-Null }
+}
+
+$smartctlSource = $null
+foreach ($candidate in @(
+    (Join-Path $root 'tools\smartctl\smartctl.exe'),
+    (Join-Path $root 'tools\downloads\smartctl.exe'),
+    'C:\ProgramData\smtools\bin\smartctl.exe',
+    'C:\Program Files\smartmontools\bin\smartctl.exe',
+    'C:\Program Files (x86)\smartmontools\bin\smartctl.exe'
+)) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $smartctlSource = (Get-Item -LiteralPath $candidate).FullName; break }
+}
+if ($smartctlSource) {
+    Copy-Item -LiteralPath $smartctlSource -Destination (Join-Path $smartctlTarget 'smartctl.exe') -Force
+    Write-Host ("Bundled smartctl.exe: {0}" -f $smartctlSource)
+} else {
+    Write-Warning 'smartctl.exe not found; the payload will rely on native SMART providers.'
+}
+
+$pawnioSource = $null
+foreach ($candidate in @(
+    (Join-Path $root 'tools\pawnio\PawnIO_setup.exe'),
+    (Join-Path $root 'tools\downloads\PawnIO_setup.exe')
+)) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $pawnioSource = (Get-Item -LiteralPath $candidate).FullName; break }
+}
+if ($pawnioSource) {
+    Copy-Item -LiteralPath $pawnioSource -Destination (Join-Path $pawnioTarget 'PawnIO_setup.exe') -Force
+    Write-Host ("Bundled PawnIO_setup.exe: {0}" -f $pawnioSource)
+} else {
+    Write-Warning 'PawnIO_setup.exe not found; LHM SuperIO sensors (fans, CMOS) may stay empty.'
+}
 
 $yamlSources = @(
     'zabbix_template_hwcollector_state.yaml',

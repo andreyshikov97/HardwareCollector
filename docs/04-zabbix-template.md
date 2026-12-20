@@ -1,10 +1,10 @@
-# Шаблоны Zabbix 8.0 (1.0.2)
+# Шаблоны Zabbix 8.0 (1.0.3)
 
 ## 1. Состав поставки
 
 | Шаблон | UUID | Items (вкл. master) | Триггеры | LLD-правила | Прототипы items | Прототипы триггеров | Макросы |
 |---|---|---|---|---|---|---|---|
-| `HwCollector Hardware State` | `8ed0127e8c234617896211295f0da253` | 72 | 20 | 8 | 41 | 21 | 22 |
+| `HwCollector Hardware State` | `8ed0127e8c234617896211295f0da253` | 77 | 20 | 8 | 41 | 21 | 22 |
 | `HwCollector Hardware Inventory` | `78863074df1e4c0bb5bc3f521b907fd0` | 48 | 20 | 3 | 36 | 8 | 3 |
 
 - Группа шаблонов — `Templates/Hardware`.
@@ -27,19 +27,22 @@ Master-items имеют `history = 0`, поэтому их `lastclock` може�
 
 1. `JSONPATH` — извлечение значения; `error_handler: DISCARD_VALUE` (нет пути — нет ошибки, пустое значение);
 2. `STR_REPLACE` — `null` → `0` (числовые) или `null` → `` (CHAR/TEXT);
-3. `DISCARD_UNCHANGED_HEARTBEAT` `1d` — для идентификаторов, моделей и версий (не пишем историю без изменений);
-4. `BOOL_TO_DECIMAL` — для булевых: `hwmetrics.cooling.pump_present`, `hwmetrics.cooling.liquid_present`, `hwmetrics.cooling.case_fans_*` (как числовые), прототип `hwmetrics.fan.running[{#FAN_ID}]`.
+3. `DISCARD_UNCHANGED_HEARTBEAT` `1d` — для идентификаторов, моделей, версий и статусов (не пишем историю без изменений);
+4. `BOOL_TO_DECIMAL` — для булевых: `hwmetrics.cooling.cpu_fan_present`, `hwmetrics.cooling.pump_present`, `hwmetrics.cooling.liquid_present`, прототип `hwmetrics.fan.running[{#FAN_ID}]`.
 
 Примеры (как в `template_source.json`):
 
 ```
-hwmetrics.collected_at        : JSONPATH $.collected_at_unix → STR_REPLACE [null, 0]
-hwmetrics.collector.version   : JSONPATH $.collector.version → STR_REPLACE [null, ""] → HEARTBEAT 1d
-hwmetrics.cooling.liquid_present : JSONPATH $.cooling.liquid_cooling_present → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
-hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
+hwmetrics.collected_at            : JSONPATH $.collected_at_unix → STR_REPLACE [null, 0]
+hwmetrics.collector.version       : JSONPATH $.collector.version → STR_REPLACE [null, ""] → HEARTBEAT 1d
+hwmetrics.platform.kind           : JSONPATH $.platform.kind → STR_REPLACE [null, ""] → HEARTBEAT 1d
+hwmetrics.platform.chassis_code   : JSONPATH $.platform.chassis_code → STR_REPLACE [null, 0]
+hwmetrics.cooling.cpu_fan_present : JSONPATH $.cooling.cpu_fan_present → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
+hwmetrics.cooling.liquid_present  : JSONPATH $.cooling.liquid_cooling_present → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
+hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
 ```
 
-Ошибки item в 1.0.2: на стенде `RABST02` — 0 unsupported, 0 ошибок (309 items `hwmetrics.*`).
+Ошибки item в 1.0.3: на стендах `RABST02` — 0 unsupported, 0 ошибок (314 items `hwmetrics.*`: 125 шаблонных + 189 LLD), `RABST03` — 0 ошибок (260 items: 125 + 135 LLD).
 
 ## 4. Макросы
 
@@ -98,12 +101,12 @@ hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running 
 | 14 | HwCollector: высокая температура VRM | `last(...hwmetrics.temperature.vrm)>{$HW.VRM.TEMP.MAX}` |
 | 15 | HwCollector: высокая температура чипсета | `last(...hwmetrics.temperature.chipset)>{$HW.CHIPSET.TEMP.MAX}` |
 | 16 | HwCollector: низкое напряжение батарейки CMOS | `last(...hwmetrics.voltage.cmos)<{$HW.CMOS.MIN}` |
-| 17 | HwCollector: вентилятор CPU не вращается | `last(...hwmetrics.cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` |
+| 17 | HwCollector: вентилятор CPU не вращается | `last(...hwmetrics.cooling.cpu_fan_present)=1 and last(...hwmetrics.cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` |
 | 18 | HwCollector: помпа СЖО не работает | `last(...hwmetrics.cooling.liquid_present)=1 and last(...hwmetrics.cooling.pump_rpm)<{$HW.FAN.MIN.RPM}` |
 | 19 | HwCollector: состояние оборудования не в норме | `last(...hwmetrics.summary.health)<>"ok"` |
 | 20 | HwCollector: обнаружены критические проблемы оборудования | `last(...hwmetrics.summary.issues_critical)>0` |
 
-`...` = `/HwCollector Hardware State/`; в opdata используется `{ITEM.LASTVALUE1}` (или `{ITEM.LASTVALUE2}` для составного выражения). Триггеры 1–3 висят на `hwmetrics.collected_at`, поэтому реально отражают остановку службы, а не потерю отдельного сенсора.
+`...` = `/HwCollector Hardware State/`; в opdata используется `{ITEM.LASTVALUE1}` (или `{ITEM.LASTVALUE2}` для составного выражения: триггер 17 — `Обороты: {ITEM.LASTVALUE2} об/мин` (HIGH), триггер 18 — `Помпа: {ITEM.LASTVALUE2} об/мин` (HIGH)). Триггеры 1–3 висят на `hwmetrics.collected_at`, поэтому реально отражают остановку службы, а не потерю отдельного сенсора. Триггер 17 срабатывает только при наличии cpu-сенсора (`cpu_fan_present=1`): на платах без CPU-вентилятора (RABST03) он остаётся в OK.
 
 ## 6. Триггеры Inventory (20 обычных)
 
@@ -143,7 +146,7 @@ hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running 
 - GPU (10): `hwmetrics.gpu.item.load|temperature|hotspot|memory_temperature|vram_total|vram_used_pct|fan_pct|fan_rpm|power|vram_type[{#GPU_ID}]` — 3 триггера (температура, горячая точка, VRAM);
 - RAM (5): `hwmetrics.ram.size|temperature|speed|type|form_factor[{#RAM_ID}]` — 1 триггер (температура);
 - вентиляторы (3): `hwmetrics.fan.rpm|control|running[{#FAN_ID}]` (`running` — `BOOL_TO_DECIMAL`);
-- CPU-вентилятор (1): `hwmetrics.fan.cpu.rpm[{#FAN_ID}]` — триггер «Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается»;
+- CPU-вентилятор (1): `hwmetrics.fan.cpu.rpm[{#FAN_ID}]` — прототип триггера «Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается» остаётся в правиле `hwmetrics.discovery.cpu_fan` (включается только для плат с сенсором типа `cpu`); общий триггер № 17 использует `cpu_fan_present` + `cpu_fan_rpm`;
 - помпа (1): `hwmetrics.fan.pump.rpm[{#FAN_ID}]` — триггер «Помпа [{#FAN_NAME}]: помпа не работает» (`last(liquid_present)=1 and last(pump_rpm)<{$HW.FAN.MIN.RPM}`).
 
 ## 8. LLD-правила Inventory (3) и прототипы
@@ -172,16 +175,25 @@ hwmetrics.fan.running[{#FAN_ID}] : JSONPATH $.cooling.fan_map.{#FAN_ID}.running 
 
 1. Импорт через UI: **Data collection → Templates → Import** — по очереди оба YAML.
 2. Привязка: **Data collection → Hosts → <хост> → Templates** — добавить **оба** шаблона; у хоста должен быть интерфейс **Zabbix agent** (TCP 10050) на целевой ПК.
-3. Обновление уже привязанных шаблонов на работающем стенде — **in-place импорт** `tools\template_source.json` через API `configuration.import` (`format=json`, `rules.templates.updateExisting=true`) по стабильным UUID, затем экспорт YAML через `configuration.export` и выравнивание файлов в `deploy\`/`dist\`. Импорт YAML через API на стенде зависает (>45 с) — YAML использовать для UI и резервной копии.
+3. Обновление уже привязанных шаблонов на работающем стенде — **in-place импорт** `tools\template_source.json` через API `configuration.import` (`format=json`, `rules.templates.updateExisting=true`) по стабильным UUID, затем экспорт YAML через `configuration.export` и выравнивание файлов в `deploy\`/`dist\`. Импорт YAML через API на стенде зависает (>45 с) — YAML использовать для UI и резервной копии. **Важно (Zabbix 8):** при `updateExisting=true` items обновляются по UUID, но триггер с изменённым выражением создаётся заново с новым `triggerid`, а старый остаётся — после импорта 1.0.3 на каждом хосте/шаблоне нужно удалить старый триггер «HwCollector: вентилятор CPU не вращается» (в его выражении нет `hwmetrics.cooling.cpu_fan_present`), оставив новый (`last(...cpu_fan_present)=1 and last(...cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`).
 4. **Не запускать** полный `tests\build_template.ps1` на production-стенде: скрипт удаляет шаблоны и создаёт их заново с новыми `templateid`, привязка к хостам теряется, обнаруженные LLD-items пересоздаются. Полный запуск допустим только для генерации `template_source.json` и YAML при контролируемом пересоздании Stand.
 5. После пересборки шаблонов пересобрать дистрибутив (`tests\build_exe.ps1`), чтобы обновить YAML внутри `payload.zip` и setup exe.
 
 Проверка привязки (API): `host.get` с `selectParentTemplates: [templateid, name]` — должны присутствовать оба шаблона. Параметр `selectTemplates` в Zabbix 8.0 не используется.
 
-## 11. Контрольные числа приёмки 1.0.2 (хост `RABST02`, id 10834)
+## 11. Контрольные числа приёмки 1.0.3
 
-- Items с ключами `hwmetrics.*` на хосте: **309** = 120 шаблонных + 189 обнаруженных LLD (State 180, Inventory 129 — с учётом масштабирования под конкретное железо).
-- Ошибок/unsupported items: **0**; LLD-правил с ошибками: **0**.
-- Триггеры HwCollector на хосте: **40 обычных** (20 State + 20 Inventory) + **69 обнаруженных LLD** (41 State + 28 Inventory) = **109**; PROBLEM: 0.
-- Проверка значений: `hwmetrics.cpu.max_clock` — числовой, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`.
-- Проверочное ускорение: `task.create` с `type: 6` (check now) для master-items `hwmetrics.state.get` и `hwmetrics.inventory.get`.
+Стенд `RABST02` (hostid 10834, `192.168.0.195`):
+
+- Items с ключами `hwmetrics.*`: **314** = **125 шаблонных** (77 State + 48 Inventory) + **189 обнаруженных LLD** (State 107, Inventory 82).
+- Ошибок/unsupported items: **0**; LLD-правил с ошибками: **0** (11 правил).
+- Триггеры HwCollector: **40 обычных** (20 State + 20 Inventory) + **69 обнаруженных LLD** (50 State + 19 Inventory) = **109**; всего триггеров на хосте 118 (ещё 9 — от посторонних шаблонов ORTP); PROBLEM: **0**.
+- Значения: `hwmetrics.collector.version = 1.0.3`, `hwmetrics.cpu.max_clock` — числовой, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`.
+
+Стенд `RABST03` (hostid 10862, `192.168.0.146`, доступ через Zabbix `system.run`):
+
+- Items с ключами `hwmetrics.*`: **260** = 125 шаблонных + **135 LLD** (State 65, Inventory 70); ошибок items и LLD — **0**.
+- Триггеры HwCollector: **79** = 40 обычных + **39 LLD** (State 23, Inventory 16); PROBLEM: **0**.
+- Значения: `hwmetrics.cooling.cpu_fan_present = 0`, `hwmetrics.cooling.cpu_fan_rpm = 0`, `hwmetrics.cooling.fans_total = 5`, `hwmetrics.platform.kind = desktop`, `hwmetrics.board.chipset = Intel H77`, `hwmetrics.inv.config_hash = b14f80a481b77393`, `hwmetrics.inv.disks = 3`, `hwmetrics.inv.components_total = 9`.
+
+Проверочное ускорение: `task.create` с `type: 6` (check now) для master-items `hwmetrics.state.get` и `hwmetrics.inventory.get` (`request.itemid` — скаляр, например `{"type":6,"request":{"itemid":77419}}` для RABST02).

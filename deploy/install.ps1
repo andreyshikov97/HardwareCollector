@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-    Installs HwCollector 1.0.2 as a Windows service (no Task Scheduler):
+    Installs HwCollector 1.0.3 as a Windows service (no Task Scheduler):
       * hwcollector-service.exe runs two independent collection schedules:
           - State     every StateIntervalMinutes (default 15)  -> out\hw_state.json
           - Inventory every InventoryIntervalHours (default 12) -> out\hw_inventory.json
@@ -23,6 +23,8 @@
       -AgentServiceName        Zabbix agent service (default Zabbix Agent 2)
       -AgentConfDir            Zabbix agent include directory
       -SkipAgent               Do not create user parameters or restart the agent
+      -SkipPawnIO              Do not install the bundled PawnIO driver (LHM SuperIO sensors)
+      -SkipSmartCtl            Do not deploy the bundled smartctl.exe
       -SkipServiceStart        Register the service but do not start it
       -Quiet                   Suppress progress messages
 #>
@@ -37,6 +39,8 @@ param(
     [ValidateRange(1, 168)][int]$InventoryIntervalHours = 12,
     [ValidateRange(0, 300)][int]$StartupDelaySeconds = 3,
     [switch]$SkipAgent,
+    [switch]$SkipPawnIO,
+    [switch]$SkipSmartCtl,
     [switch]$SkipServiceStart,
     [switch]$Quiet
 )
@@ -275,7 +279,7 @@ try {
         throw "HwCollector payload not found near $deployRoot. Build it with tests\build_exe.ps1."
     }
 
-    Write-Step "Installing HwCollector 1.0.2 from $payloadRoot to $TargetRoot"
+    Write-Step "Installing HwCollector 1.0.3 from $payloadRoot to $TargetRoot"
 
     $directories = @(
         $TargetRoot,
@@ -311,11 +315,72 @@ try {
         Copy-FileRobust -Source $dll.FullName -Destination (Join-Path (Join-Path $TargetRoot 'lib') $dll.Name) | Out-Null
     }
 
+    # Bundled helper tools (1.0.3):
+    #   tools\smartctl\smartctl.exe   - smartmontools 7.5: full ATA/NVMe SMART and
+    #                                   attribute decoding. Optional at collection
+    #                                   time: the collector runs it only when the
+    #                                   native providers do not cover all disks.
+    #   tools\pawnio\PawnIO_setup.exe - signed PawnIO installer. LibreHardwareMonitor
+    #                                   needs the PawnIO driver for SuperIO sensors
+    #                                   (fans, CMOS battery, +12V/+5V rails); without
+    #                                   it those values stay empty on most boards.
+    $smartctlExe = Join-Path $TargetRoot 'tools\smartctl\smartctl.exe'
+    $pawnioSetup = Join-Path $TargetRoot 'tools\pawnio\PawnIO_setup.exe'
+    if (-not $SkipSmartCtl) {
+        $smartctlSource = Join-Path $payloadRoot 'tools\smartctl\smartctl.exe'
+        if (Test-Path -LiteralPath $smartctlSource -PathType Leaf) {
+            Copy-FileRobust -Source $smartctlSource -Destination $smartctlExe | Out-Null
+            Write-Step 'Bundled smartctl.exe deployed (tools\smartctl\smartctl.exe).'
+        } else {
+            Write-Warning 'Bundled smartctl.exe is missing in the payload; native SMART providers will be used.'
+        }
+    }
+    if (-not $SkipPawnIO) {
+        $pawnioSource = Join-Path $payloadRoot 'tools\pawnio\PawnIO_setup.exe'
+        if (-not (Test-Path -LiteralPath $pawnioSource -PathType Leaf)) {
+            Write-Warning 'Bundled PawnIO_setup.exe is missing in the payload; LHM SuperIO sensors may stay empty.'
+        } else {
+            Copy-FileRobust -Source $pawnioSource -Destination $pawnioSetup | Out-Null
+            $pawnioService = Get-Service -Name 'PawnIO' -ErrorAction SilentlyContinue
+            if ($pawnioService -and $pawnioService.Status -eq 'Running') {
+                Write-Step 'PawnIO driver is already installed and running.'
+            } elseif ($pawnioService) {
+                try {
+                    Start-Service -Name 'PawnIO' -ErrorAction Stop
+                    Write-Step 'PawnIO driver started.'
+                } catch {
+                    Write-Warning ("PawnIO service exists but could not be started: {0}" -f $_.Exception.Message)
+                }
+            } else {
+                Write-Step 'Installing PawnIO driver (LibreHardwareMonitor SuperIO sensors)...'
+                $pawnioProcess = Start-Process -FilePath $pawnioSetup -ArgumentList '-install', '-silent' -Wait -PassThru -ErrorAction Stop
+                if ($pawnioProcess.ExitCode -ne 0) {
+                    Write-Warning ("PawnIO installer exited with code {0}; LHM SuperIO sensors (fans, CMOS, rails) may stay empty." -f $pawnioProcess.ExitCode)
+                } else {
+                    $deadline = (Get-Date).AddSeconds(20)
+                    do {
+                        Start-Sleep -Milliseconds 500
+                        $pawnioService = Get-Service -Name 'PawnIO' -ErrorAction SilentlyContinue
+                    } while (-not $pawnioService -and (Get-Date) -lt $deadline)
+                    if ($pawnioService) {
+                        Write-Step 'PawnIO driver installed.'
+                    } else {
+                        Write-Warning 'PawnIO installer returned 0, but the PawnIO service is still missing.'
+                    }
+                }
+            }
+        }
+    }
+
     # Configuration: start from the packaged defaults, preserve existing user
     # values on upgrade, and align service schedule and paths.
     $configDest = Join-Path $TargetRoot 'config\hwcollector.json'
     $cfg = Merge-HwConfiguration -DefaultConfigPath (Join-Path $payloadRoot 'config\hwcollector.json') -ExistingConfigPath $configDest
     $cfg.LhmLibraryPath = Join-Path $TargetRoot 'lib\LibreHardwareMonitorLib.dll'
+    if (Test-Path -LiteralPath $smartctlExe -PathType Leaf) {
+        # Absolute path: the service can start from any working directory.
+        $cfg | Add-Member -NotePropertyName 'SmartCtlPath' -NotePropertyValue $smartctlExe -Force
+    }
     if ([string]::IsNullOrWhiteSpace([string]$cfg.StateOutputPath)) { $cfg.StateOutputPath = 'out\hw_state.json' }
     if ([string]::IsNullOrWhiteSpace([string]$cfg.InventoryOutputPath)) { $cfg.InventoryOutputPath = 'out\hw_inventory.json' }
     if (-not $cfg.Service) { $cfg | Add-Member -NotePropertyName 'Service' -NotePropertyValue ([pscustomobject]@{}) -Force }
@@ -399,7 +464,7 @@ try {
         }
         $collectorPath = Join-Path $TargetRoot 'hwcollector.exe'
         $userParameter = @(
-            '# Managed by HwCollector 1.0.2 deploy\install.ps1',
+            '# Managed by HwCollector 1.0.3 deploy\install.ps1',
             ('UserParameter=hwmetrics.state.get,"{0}" -Mode GetState' -f $collectorPath),
             ('UserParameter=hwmetrics.inventory.get,"{0}" -Mode GetInventory' -f $collectorPath)
         ) -join "`r`n"

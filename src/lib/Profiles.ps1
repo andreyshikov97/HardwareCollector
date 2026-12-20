@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-    HwCollector 1.0.2 - document projections.
+    HwCollector 1.0.3 - document projections.
 
     The collector gathers one internal hardware document, then writes two
     independent JSON files on different schedules:
@@ -75,6 +75,7 @@ function Get-HwStateDocument {
         uptime_seconds    = (Get-HwObjectField $Document 'uptime_seconds')
         system            = (Select-HwFields $Document.system @('hostname', 'manufacturer', 'model', 'os_name', 'os_version', 'os_build', 'os_architecture', 'last_boot', 'is_admin'))
         motherboard       = (Select-HwFields $Document.motherboard @('manufacturer', 'product', 'version', 'chipset', 'chipset_source', 'bios_vendor', 'bios_version', 'bios_date', 'board_type'))
+        platform          = (Select-HwFields $Document.platform @('kind', 'confidence', 'chassis_type', 'chassis_code', 'reasons'))
         cpu               = (Select-HwFields $Document.cpu @('name', 'manufacturer', 'socket', 'cores', 'threads', 'current_clock_mhz', 'load_pct', 'temperature_c', 'temperature_max_core_c', 'power_w', 'voltage_v', 'source'))
     }
     $state.collector['mode'] = 'State'
@@ -136,7 +137,7 @@ function Get-HwStateDocument {
         $id = [string](Get-HwObjectField $item 'id')
         if ($id) { $fanMap[$id] = $item }
     }
-    $state['cooling'] = Select-HwFields $Document.cooling @('cpu_fan_rpm', 'pump_rpm', 'pump_present', 'case_fans_rpm', 'case_fans_running', 'liquid_cooling_present', 'liquid_cooling_status', 'liquid_cooling_devices', 'liquid_cooling_confidence', 'fans_implausible')
+    $state['cooling'] = Select-HwFields $Document.cooling @('cpu_fan_rpm', 'cpu_fan_present', 'pump_rpm', 'pump_present', 'case_fans_rpm', 'case_fans_running', 'liquid_cooling_present', 'liquid_cooling_status', 'liquid_cooling_devices', 'liquid_cooling_confidence', 'fans_implausible')
     $state['cooling']['fans'] = @($fanList)
     $state['cooling']['fan_map'] = $fanMap
 
@@ -163,6 +164,7 @@ function Get-HwInventoryDocument {
         uptime_seconds    = (Get-HwObjectField $Document 'uptime_seconds')
         system            = (Select-HwFields $Document.system @('hostname', 'manufacturer', 'model', 'serial_number', 'uuid', 'os_name', 'os_version', 'os_build', 'os_architecture', 'last_boot', 'is_admin'))
         motherboard       = (Select-HwFields $Document.motherboard @('manufacturer', 'product', 'part_number', 'part_number_source', 'serial_number', 'version', 'chipset', 'chipset_source', 'bios_vendor', 'bios_version', 'bios_date', 'board_type'))
+        platform          = (Select-HwFields $Document.platform @('kind', 'confidence', 'chassis_type', 'chassis_code', 'manufacturer', 'model', 'board', 'reasons'))
         cpu               = (Select-HwFields $Document.cpu @('name', 'manufacturer', 'part_number', 'serial_number', 'processor_id', 'socket', 'cores', 'threads', 'base_clock_mhz', 'max_clock_mhz', 'l2_cache_kb', 'l3_cache_kb'))
     }
     $inventory.collector['mode'] = 'Inventory'

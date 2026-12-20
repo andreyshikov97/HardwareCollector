@@ -1,4 +1,4 @@
-# Архитектура HwCollector 1.0.2
+# Архитектура HwCollector 1.0.3
 
 **Автор:** Andrey Shikov
 
@@ -9,17 +9,17 @@
 │ Служба Windows «HwCollector» (hwcollector-service.exe, Automatic, LocalSystem) │
 │   два независимых расписания по config\hwcollector.json:                       │
 │   ├─ State     каждые Service.StateIntervalMinutes (15)                        │
-│   │    hwcollector.exe -Mode State  → out\hw_state.json (~13 КБ, schema=2)     │
+│   │    hwcollector.exe -Mode State  → out\hw_state.json (~10–13 КБ, schema=2) │
 │   └─ Inventory каждые Service.InventoryIntervalHours (12)                      │
-│        hwcollector.exe -Mode Inventory → out\hw_inventory.json (~11 КБ, 2)     │
+│        hwcollector.exe -Mode Inventory → out\hw_inventory.json (~9,5–11,4 КБ) │
 │                                                                                 │
 │ Коллектор (один внутренний документ → две проекции):                           │
-│   ├─ SMBIOS (GetSystemFirmwareTable, таблица RSMB)                              │
-│   ├─ WMI/CIM (CPU, плата, BIOS, RAM, диски, тома)                               │
-│   ├─ LibreHardwareMonitorLib 0.9.6 (один снимок сенсоров)                       │
-│   ├─ SMART: smartctl → ATA WMI → LHM NVMe → reliability counters                │
+│   ├─ SMBIOS (GetSystemFirmwareTable, RSMB; типы 0/1/2/3/4/16/17)                │
+│   ├─ WMI/CIM (CPU, плата, BIOS, RAM, диски, тома, PnP)                         │
+│   ├─ LibreHardwareMonitorLib 0.9.6 + драйвер PawnIO (сенсоры SuperIO/EC)        │
+│   ├─ SMART: ATA WMI + LHM NVMe → smartctl (если нативного покрытия мало)      │
 │   ├─ nvidia-smi (опционально) и PerfDisk                                        │
-│   └─ Profiles.ps1: State (метрики/модели) | Inventory (S/N, P/N, хеши)          │
+│   └─ Profiles.ps1: State (метрики/модели/платформа) | Inventory (S/N, P/N, …)   │
 │                                                                                 │
 │ Zabbix Agent 2                                                                  │
 │   UserParameter=hwmetrics.state.get     → hwcollector.exe -Mode GetState       │
@@ -31,7 +31,7 @@
                      ┌──────────▼──────────┐
                      │ Zabbix 8.0 / proxy  │
                      │ HwCollector State   │  master hwmetrics.state.get (TEXT, history=0)
-                     │  ├─ 71 dependent    │  JSONPath по out\hw_state.json
+                     │  ├─ 76 dependent    │  JSONPath по out\hw_state.json
                      │  ├─ 8 LLD-правил    │  диски/SATA/NVMe, GPU, RAM, вентиляторы, помпа
                      │  └─ 41 триггер      │  20 общих + 21 прототип
                      │ HwCollector Inventory│  master hwmetrics.inventory.get (TEXT, history=0)
@@ -41,28 +41,48 @@
                      └─────────────────────┘
 ```
 
-Ключевая идея 1.0.2: тяжёлая сборка выполняется фоновой **службой Windows** по
+Ключевая идея 1.0.3: тяжёлая сборка выполняется фоновой **службой Windows** по
 двум независимым расписаниям, а Zabbix забирает готовые кэшированные JSON.
 Короткий интервал (State, 15 минут) не пересобирает инвентарь с S/N и P/N, а
 редкий инвентарь (Inventory, 12 часов) не нагружает Zabbix историей переменных
-метрик. Планировщик задач Windows не используется.
+метрик. Планировщик задач Windows не используется. В 1.0.3 в сборку добавлены
+профиль платформы, классификация сенсоров для ноутбуков/тонких клиентов/
+неттопов, драйвер PawnIO (сенсоры платы LHM) и `smartctl.exe` (SMART при
+неполном нативном покрытии дисков).
 
-## Поставка 1.0.2: скомпилированные exe
+## Поставка 1.0.3: скомпилированные exe
 
 На целевом ПК не требуется наличие PowerShell-скриптов: все исполняемые компоненты
 поставляются в виде `.exe`, собранных через **ps2exe 1.0.17** (`-x64`,
 `-noConfigFile`), а служба — через `csc.exe` (.NET Framework 4.x).
 
-| Файл | Назначение |
-|---|---|
-| `HwCollector-Setup-1.0.2.exe` | Единый установочный/удаляющий пакет. Внутри — `payload.zip` (коллектор, служба, `install.exe`, `uninstall.exe`, конфигурация, DLL, два YAML-шаблона) |
-| `hwcollector.exe` | Коллектор: объединённый `src\HwCollector.ps1` + `src\lib\*.ps1` → `build\hwcollector.merged.ps1`; режимы `State`, `Inventory`, `GetState`, `GetInventory` + legacy `Stdout`, `File`, `Send`, `GetCached` |
-| `hwcollector-service.exe` | Служба Windows: два расписания, запуск `hwcollector.exe -Mode State|Inventory`, контроль свежести файлов, лог `logs\hwcollector-service.log` |
-| `install.exe` | Установка/обновление: payload, служба `HwCollector`, UserParameter, агент, самопроверка |
-| `uninstall.exe` | Удаление службы, legacy-задачи, коллектора и UserParameter, опционально каталога данных |
+| Файл | Размер | SHA256 | Назначение |
+|---|---|---|---|
+| `HwCollector-Setup-1.0.3.exe` | 6 494 208 Б | `BBEC3608…B40343` | Единый установочный/удаляющий пакет. Внутри — `payload.zip` |
+| `hwcollector.exe` | 213 504 Б | `CBB894CA…F28F7C` | Коллектор: объединённый `src\HwCollector.ps1` + `src\lib\*.ps1`; режимы `State`, `Inventory`, `GetState`, `GetInventory` + legacy `Stdout`, `File`, `Send`, `GetCached` |
+| `hwcollector-service.exe` | 12 800 Б | `DDA33B26…A9D3379` | Служба Windows: два расписания, запуск `hwcollector.exe -Mode State|Inventory`, контроль свежести файлов, лог `logs\hwcollector-service.log` |
+| `install.exe` | 53 248 Б | `9BABD922…C9744DC` | Установка/обновление: payload, `tools\`, драйвер PawnIO, служба `HwCollector`, UserParameter, агент, самопроверка |
+| `uninstall.exe` | 30 720 Б | `D49491B1…0C151DD` | Удаление службы, legacy-задачи, коллектора и UserParameter, опционально каталога данных |
+| `tools\smartctl\smartctl.exe` | 1 165 312 Б | `B5DB94E5…95EA27D` | smartmontools 7.5 (r5714), без подписи; в payload и `dist\` |
+| `tools\pawnio\PawnIO_setup.exe` | 3 410 960 Б | `1F519A22…FBA3032` | PawnIO 2.2.0, подпись Authenticode Valid (`CN=namazso.eu`); в payload и `dist\` |
 
-Метаданные exe: версия файла `1.0.2.0`, Company/Copyright `Andrey Shikov`, Product
-`HwCollector`. В скомпилированном exe `$PSScriptRoot`, `$PSCommandPath` и
+Полные хеши: setup — `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`;
+`hwcollector.exe` — `CBB894CA923E0298F9C596E11085C271C538AEC1F3DD20951A2CC7CEB4F28F7C`;
+`hwcollector-service.exe` — `DDA33B2621A6C0AF61EB7DF65DCC11604E86BDABF68A7D2FAB9744CF1A9D3379`;
+`install.exe` — `9BABD9227813D7D214CDCCCC196838C898D5503889B0C99BD23B618B8C9744DC`;
+`uninstall.exe` — `D49491B1ACFF8B32D7667C5A90D7DA251D4300AA72994FB65A3E466400C151DD`;
+`smartctl.exe` — `B5DB94E5082C042BE44994B7A4FA8F7B5C8E713B2AB1C9A560D8F7A7995EA27D`;
+`PawnIO_setup.exe` — `1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032`.
+`payload.zip` — 6 463 967 Б, SHA256 `AD226D56402A04537D13109BB70283C3CD5E7096A85BDDF07D8D49AA95D7C1E3`.
+
+`payload.zip` содержит `hwcollector.exe`, `hwcollector-service.exe`, `install.exe`,
+`uninstall.exe`, `config\hwcollector.json`, `lib\*.dll` (runtime
+LibreHardwareMonitorLib и зависимости), `tools\pawnio\PawnIO_setup.exe`,
+`tools\smartctl\smartctl.exe` и оба YAML-шаблона. `install.exe`/`uninstall.exe`
+в `TargetRoot` не копируются — они нужны только в payload/`dist\`.
+
+Метаданные ps2exe-exe: версия файла `1.0.3.0`, Company/Copyright `Andrey Shikov`,
+Product `HwCollector`. В скомпилированном exe `$PSScriptRoot`, `$PSCommandPath` и
 `$MyInvocation.MyCommand.Path` пустые, поэтому корень поставки определяется через
 `[Diagnostics.Process]::GetCurrentProcess().MainModule.FileName`.
 
@@ -71,8 +91,10 @@
 ```
 hwcollector.exe
 hwcollector-service.exe
-config\hwcollector.json
+config\hwcollector.json            (1 284 Б на стенде: абсолютный SmartCtlPath)
 lib\*.dll                          (LibreHardwareMonitorLib и зависимости)
+tools\smartctl\smartctl.exe        (если не указан -SkipSmartCtl)
+tools\pawnio\PawnIO_setup.exe      (если не указан -SkipPawnIO)
 out\hw_state.json                  (создаётся службой)
 out\hw_inventory.json              (создаётся службой)
 logs\hwcollect.log                 (лог коллектора)
@@ -84,6 +106,8 @@ zabbix_template_hwcollector_inventory.yaml
 Устаревшие каталог `src`, шаблон `zabbix_template_hwcollector.yaml` и кэш
 `out\hw_metrics.json` удаляются установщиком при обновлении с 1.0.1. Исходные
 `.ps1`/`.cs` в `src\`, `deploy\` и `tests\` нужны только для сборки и разработки.
+Драйвер PawnIO ставится в систему (служба `PawnIO`, `Running`) и деинсталлятором
+HwCollector не удаляется.
 
 Сборка выполняется скриптом `tests\build_exe.ps1`:
 
@@ -94,9 +118,12 @@ zabbix_template_hwcollector_inventory.yaml
    `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe` (ссылки
    `System.ServiceProcess.dll`, `System.Web.Extensions.dll`) в
    `dist\hwcollector-service.exe`.
-4. Копирует `config\`, `lib\` (LHM runtime) и оба YAML-шаблона из `deploy\`.
+4. Копирует `config\`, `lib\` (LHM runtime), `tools\pawnio\PawnIO_setup.exe`
+   (из `tools\pawnio\` или `tools\downloads\`) и `tools\smartctl\smartctl.exe`
+   (из `tools\smartctl\`, `tools\downloads\` или установленного smartmontools) и
+   оба YAML-шаблона из `deploy\`.
 5. Упаковывает payload в `build\payload.zip` и компилирует `deploy\setup.ps1` с
-   встроенным payload в `dist\HwCollector-Setup-1.0.2.exe`.
+   встроенным payload в `dist\HwCollector-Setup-1.0.3.exe`.
 6. При `-TestCollector` выполняет smoke-тест: `State`, `Inventory`, `GetState`,
    `GetInventory` и проверяет `schema=2` и `mode`.
 
@@ -138,23 +165,25 @@ zabbix_template_hwcollector_inventory.yaml
 ## Поток данных
 
 1. **Сбор.** Служба запускает `hwcollector.exe -Mode State` или `-Mode Inventory`.
-   Коллектор каждый раз выполняет единый внутренний сбор (SMBIOS, WMI/CIM, LHM,
-   SMART, GPU, диски, вентиляторы) и строит из него нужную проекцию через
-   `src\lib\Profiles.ps1`.
+   Коллектор каждый раз выполняет единый внутренний сбор (SMBIOS, WMI/CIM, LHM
+   + PawnIO, SMART, GPU, диски, вентиляторы) и строит из него нужную проекцию
+   через `src\lib\Profiles.ps1`.
 2. **Источники.** Каждый этап изолирован: ошибка этапа попадает в
    `collector.errors[]` и не останавливает остальные.
 3. **Проекции (`schema=2`).**
-   - **State** (`collector.mode="State"`): `system`, `motherboard`, `cpu`,
+   - **State** (`collector.mode="State"`): `system`, `motherboard`, `platform`
+     (`kind`, `confidence`, `chassis_type`, `chassis_code`, `reasons`), `cpu`,
      `memory` (сводка + модули без S/N/P/N), `gpus` (модели и текущие сенсоры без
      идентификаторов), `storage` (диски с health/SMART-счётчиками без S/N, P/N,
-     прошивки и полных атрибутов), `cooling` (+ `fan_map`), `temperatures`,
-     `voltages`, `summary`, `issues`.
+     прошивки и полных атрибутов), `cooling` (+ `cpu_fan_present`, `fan_map`),
+     `temperatures`, `voltages`, `summary`, `issues`.
    - **Inventory** (`collector.mode="Inventory"`): `system` (S/N, UUID),
-     `motherboard` (P/N, S/N, BIOS), `cpu` (P/N, S/N, CPUID, частоты), `memory`
-     (модули и слоты с производителем, P/N, S/N, SPD/рабочей частотой,
-     напряжением), `gpus` (P/N и источник, S/N, UUID, PnP ID, VBIOS, драйверы),
-     `storage` (диски с P/N, S/N, прошивкой, томами, health/SMART), `inventory`
-     (хеши и счётчики).
+     `motherboard` (P/N, S/N, BIOS), `platform` (`kind`, `confidence`,
+     `chassis_type`, `chassis_code`, `manufacturer`, `model`, `board`, `reasons`),
+     `cpu` (P/N, S/N, CPUID, частоты), `memory` (модули и слоты с производителем,
+     P/N, S/N, SPD/рабочей частотой, напряжением), `gpus` (P/N и источник, S/N,
+     UUID, PnP ID, VBIOS, драйверы), `storage` (диски с P/N, S/N, прошивкой,
+     томами, health/SMART), `inventory` (хеши и счётчики).
 4. **Публикация.** Документ сериализуется в компактный JSON (UTF-8 без BOM) и
    атомарно заменяет `out\hw_state.json` или `out\hw_inventory.json` (временный
    файл + `Move-Item`, повторы).
@@ -173,18 +202,18 @@ zabbix_template_hwcollector_inventory.yaml
 
 | Файл | Ответственность |
 |---|---|
-| `src\HwCollector.ps1` | Оркестрация сбора, режимы, мьютекс сбора, запись State/Inventory и legacy-режимов, сводка `summary`, issues, логирование, обработка ошибок; компилируется в `hwcollector.exe` |
-| `src\lib\Common.ps1` | Конфигурация и значения по умолчанию (версия `1.0.2`), разрешение путей, логи, атомарная запись JSON, запуск процессов, CIM-хелперы |
-| `src\lib\Profiles.ps1` | Проекции `Get-HwStateDocument` и `Get-HwInventoryDocument` (`schema=2`), 8-символьные SHA-256-хеши конфигурации и счётчики |
-| `src\lib\Smbios.ps1` | Чтение сырой таблицы SMBIOS через `GetSystemFirmwareTable('RSMB')`, разбор структур Type 0/1/2/4/16/17, типы памяти и форм-факторы |
-| `src\lib\Sensors.Lhm.ps1` | Загрузка `LibreHardwareMonitorLib.dll` в процесс, один снимок `Computer` с CPU/GPU/платой/памятью/дисками, выбор сенсоров, проверка правдоподобия температур/напряжений |
+| `src\HwCollector.ps1` | Оркестрация сбора, режимы, мьютекс сбора, проверка `SmartCtlOnlyIfNeeded`, запись State/Inventory и legacy-режимов, сводка `summary`, issues, логирование, обработка ошибок; компилируется в `hwcollector.exe` |
+| `src\lib\Common.ps1` | Конфигурация и значения по умолчанию (версия `1.0.3`, `SmartCtlPath`, `SmartCtlOnlyIfNeeded`), разрешение путей, логи, атомарная запись JSON, запуск процессов, CIM-хелперы |
+| `src\lib\Profiles.ps1` | Проекции `Get-HwStateDocument` и `Get-HwInventoryDocument` (`schema=2`), включая `platform` и `cooling.cpu_fan_present`, 8-символьные SHA-256-хеши конфигурации и счётчики |
+| `src\lib\Smbios.ps1` | Чтение сырой таблицы SMBIOS через `GetSystemFirmwareTable('RSMB')`, разбор структур Type 0/1/2/3/4/16/17, типы корпусов (`Get-HwSmbiosChassisTypeName`), типы памяти и форм-факторы |
+| `src\lib\Sensors.Lhm.ps1` | Загрузка `LibreHardwareMonitorLib.dll` в процесс, один снимок `Computer` с CPU/GPU/платой/памятью/дисками (через драйвер PawnIO), выбор сенсоров, проверка правдоподобия температур/напряжений |
 | `src\lib\Smart.ps1` | Источники SMART (smartctl JSON, `MSStorageDriver_ATAPISmartData`, LHM NVMe, `Get-StorageReliabilityCounter`), декодирование атрибутов, расчёт остаточного ресурса |
-| `src\lib\Providers.ps1` | Инвентаризация системы/платы/CPU/RAM/GPU/дисков, карты `*_map` для LLD, вентиляторы и СЖО, температуры и напряжения, сводные значения |
+| `src\lib\Providers.ps1` | `Get-HwPlatformProfile`, `Get-HwChipset`, инвентаризация системы/платы/CPU/RAM/GPU/дисков, карты `*_map` для LLD, вентиляторы и СЖО, температуры и напряжения, сводные значения |
 | `src\service\HwCollectorService.cs` | Служба Windows: загрузка конфигурации, два расписания, запуск коллектора с таймаутами, контроль `fresh`, лог с ротацией, обработка остановки/завершения; компилируется в `hwcollector-service.exe` |
-| `deploy\setup.ps1` | Bootstrap единого setup exe: проверка прав, распаковка встроенного payload в `%TEMP%\HwCollectorSetup`, вызов `install.exe` или `uninstall.exe` с параметрами, очистка временного каталога при успехе |
-| `deploy\install.ps1` | Установка/обновление payload, конфигурации, службы `HwCollector`, UserParameter, агента, firewall, самопроверка; компилируется в `install.exe` |
-| `deploy\uninstall.ps1` | Удаление службы, legacy-задачи, процессов коллектора и UserParameter, перезапуск запущенного агента, опциональное удаление каталога; компилируется в `uninstall.exe` |
-| `tests\build_exe.ps1` | Сборка `hwcollector.exe`, `hwcollector-service.exe`, `install.exe`, `uninstall.exe`, `payload.zip` и `HwCollector-Setup-1.0.2.exe`; раскладка `dist\`; smoke-тест |
+| `deploy\setup.ps1` | Bootstrap единого setup exe: проверка прав, распаковка встроенного payload в `%TEMP%\HwCollectorSetup`, вызов `install.exe` или `uninstall.exe` с параметрами (включая `-SkipPawnIO`, `-SkipSmartCtl`), очистка временного каталога при успехе |
+| `deploy\install.ps1` | Установка/обновление payload, `tools\pawnio\PawnIO_setup.exe`, `tools\smartctl\smartctl.exe`, установка/запуск драйвера PawnIO, конфигурация (абсолютный `SmartCtlPath`), служба `HwCollector`, UserParameter, агент, firewall, самопроверка; компилируется в `install.exe` |
+| `deploy\uninstall.ps1` | Удаление службы, legacy-задачи, процессов коллектора и UserParameter, перезапуск запущенного агента, опциональное удаление каталога (драйвер PawnIO не удаляется); компилируется в `uninstall.exe` |
+| `tests\build_exe.ps1` | Сборка `hwcollector.exe`, `hwcollector-service.exe`, `install.exe`, `uninstall.exe`, `payload.zip` и `HwCollector-Setup-1.0.3.exe`; staging `tools\` в `dist\`; раскладка `dist\`; smoke-тест |
 | `tests\build_template.ps1` | Генерация объектной модели двух шаблонов (`tools\template_source.json`), импорт JSON через `configuration.import`, экспорт канонических YAML State/Inventory |
 
 ## Режимы `hwcollector.exe`
@@ -225,28 +254,44 @@ zabbix_template_hwcollector_inventory.yaml
 
 | Данные | Основной источник | Резерв |
 |---|---|---|
-| Система, плата, BIOS, CPU, слоты RAM | SMBIOS (raw) + WMI/CIM | — |
-| Температуры, напряжения, вентиляторы, мощности | LibreHardwareMonitor | ACPI-температура CPU, WMI |
+| Система, плата, BIOS, CPU, слоты RAM, тип корпуса (SMBIOS type 3) | SMBIOS (raw) + WMI/CIM | — |
+| Температуры, напряжения, вентиляторы, мощности, сенсоры платы | LibreHardwareMonitor 0.9.6 + драйвер PawnIO (SuperIO/EmbeddedController) | ACPI-температура CPU, WMI |
+| Профиль платформы (`platform.*`) | SMBIOS type 3 (код корпуса) + модель/производитель/плата | `unknown`/`low` |
+| Чипсет платы | `Win32_PnPEntity` (`pnp`, `pnp_name`) | модель платы (`board_model`) |
 | GPU | NVML/`nvidia-smi` + LHM + PnP | WMI `Win32_VideoController` |
-| SMART SATA | `smartctl` (если установлен) | `MSStorageDriver_ATAPISmartData` |
-| SMART NVMe | LHM | `Get-StorageReliabilityCounter` |
+| SMART SATA | `MSStorageDriver_ATAPISmartData` (ATA WMI) | `smartctl` (если нативного покрытия недостаточно) |
+| SMART NVMe | LHM Storage | `smartctl`, `Get-StorageReliabilityCounter` |
 | Загрузка дисков | `Win32_PerfFormattedData_PerfDisk_PhysicalDisk` | LHM |
 | Объёмы | WMI/CIM `Win32_LogicalDisk` / `Get-Volume` | LHM `Used Space` |
 
-Приоритет SMART в коде: `smartctl` → нативный ATA WMI → LHM NVMe → reliability
-counter. Для SATA-диска с недоступными отдельными атрибутами счётчики публикуются
-как `0`, чтобы dependent items не становились unsupported; поле `source` показывает,
-откуда получены данные. `smartctl.exe` в поставку не входит и опционален.
+`smartctl.exe` входит в поставку 1.0.3 (`SmartCtlPath` по умолчанию
+`tools\smartctl\smartctl.exe`, установщик прописывает абсолютный путь), но при
+`SmartCtlOnlyIfNeeded=true` коллектор запускает его **только если**
+`(ataCount + lhmCount) < driveCount`, где `driveCount` — число физических дисков
+`Win32_DiskDrive`, `ataCount` — диски с данными ATA WMI SMART, `lhmCount` — уникальные
+устройства `Storage` в снимке LHM. При полном нативном покрытии в лог пишется
+DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) covers K disk(s).`
+Приоритет слияния данных SMART: `smartctl` (когда запускался) → `ata-wmi` →
+`lhm-nvme` → `reliability`. Для SATA-диска с недоступными отдельными атрибутами
+счётчики публикуются как `0`, чтобы dependent items не становились unsupported;
+поле `source` показывает, откуда получены данные.
+
+Драйвер **PawnIO** (подписанный установщик `PawnIO_setup.exe` 2.2.0 в
+`tools\pawnio\`, служба `PawnIO`) необходим LibreHardwareMonitor 0.9.6 для
+доступа к сенсорам SuperIO/EmbeddedController на платах: вентиляторы, CMOS/VBat,
+напряжения +12/+5/+3,3 В, температуры платы/VRM/PCH/сокета. Без драйвера LHM
+отдаёт CPU/GPU/RAM/NVMe, но `Motherboard`-сенсоры остаются пустыми.
 
 ## Решения по шаблонам
 
 - **Два независимых шаблона.** State содержит только переменные метрики и модели
   (опрос 15m), Inventory — идентификаторы и хеши (опрос 12h, history 30d, trends 0).
   Общие триггеры замены и пороговые триггеры не смешиваются с быстрыми метриками.
-- **Русские наименования.** Все отображаемые имена 120 items, 11 LLD-правил,
-  40 общих триггеров, 77 прототипов items и 29 прототипов триггеров — на русском
-  языке; описания, opdata и описания макросов также переведены. Технические ключи
-  `hwmetrics.*`, `hwmetrics.inv.*` и JSONPath остаются латинскими.
+- **Русские наименования.** Все отображаемые имена 125 items (77 State + 48
+  Inventory), 11 LLD-правил, 40 общих триггеров, 77 прототипов items и 29
+  прототипов триггеров — на русском языке; описания, opdata и описания макросов
+  также переведены. Технические ключи `hwmetrics.*`, `hwmetrics.inv.*` и JSONPath
+  остаются латинскими.
 - **Раздельные master-items и префиксы.** `hwmetrics.state.get` обслуживает
   State-шаблон, `hwmetrics.inventory.get` — Inventory-шаблон; ключи Inventory
   начинаются с `hwmetrics.inv.*`, что исключает пересечения и позволяет вести
@@ -254,17 +299,19 @@ counter. Для SATA-диска с недоступными отдельными
 - **JSONPath и защита от `null`.** Зависимые items извлекают значения через
   JSONPath с `DISCARD_VALUE` для отсутствующих путей. Для CHAR/TEXT выполняется
   `STR_REPLACE 'null' → ''`, для FLOAT/UNSIGNED — `STR_REPLACE 'null' → '0'`;
-  булевы поля (`cooling.pump_present`, `cooling.liquid_present`, `fan.running`)
-  дополнительно проходят `BOOL_TO_DECIMAL`. Это защищает от ошибок
-  `Value "null" is not suitable for Numeric` на любой платформе.
+  булевы поля (`cooling.cpu_fan_present`, `cooling.pump_present`,
+  `cooling.liquid_present`, `fan.running`) дополнительно проходят
+  `BOOL_TO_DECIMAL`. Это защищает от ошибок `Value "null" is not suitable for
+  Numeric` на любой платформе.
 - **LLD-карты.** Провайдеры и проекции формируют `storage_map`, `gpu_map`,
   `modules_map`, `fan_map` с безопасными ID (`disk0`, `gpu0`, `controller0_dimma2`,
   `cpu_fan`). LLD получает макросы `{#DISK_ID}`, `{#GPU_ID}`, `{#RAM_ID}`,
   `{#FAN_ID}` и подставляет их в JSONPath и ключи items.
 - **История.** State: числовые метрики — history 7d/trends 7d, часть счётчиков
-  (ядра, слоты, объёмы) — 7d/0, текстовые — 1d/0, master — 0/0. Inventory: все
-  items — history 30d/trends 0, master — 0/0. Строковые/идентификационные items
-  дополнительно имеют `DISCARD_UNCHANGED_HEARTBEAT` (1d в State, 1d в Inventory).
+  (ядра, слоты, объёмы) — 7d/0, текстовые и `platform.kind/confidence/chassis_type`
+  — 1d/0, `platform.chassis_code` — 7d/0, master — 0/0. Inventory: все items —
+  history 30d/trends 0, master — 0/0. Строковые/идентификационные items
+  дополнительно имеют `DISCARD_UNCHANGED_HEARTBEAT` (1d в State и в Inventory).
 - **Макросы порогов и интервалов.** Вынесены в `{$HW.*}` на уровне шаблонов и
   переопределяются на хосте без правки шаблона:
   State — `{$HW.STATE.INTERVAL}=15m`, `{$HW.STATE.NODATA.PERIOD}=45m`,
@@ -276,20 +323,25 @@ counter. Для SATA-диска с недоступными отдельными
   `gpus`, `disks`), серийникам/артикулам/CPUID/UUID, а LLD-прототипы — по P/N,
   S/N и прошивке каждой RAM/GPU/диска. Общий триггер `config_hash` имеет HIGH,
   остальные — WARNING.
+- **Триггер вентилятора CPU.** В 1.0.3 «HwCollector: вентилятор CPU не вращается»
+  вычисляется как `last(...cpu_fan_present)=1 and last(...cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`:
+  на платах и устройствах без сенсора CPU-вентилятора (например, RABST03, где
+  вентиляторы названы `Fan 1..5` и относятся к `case`) ложных срабатываний нет.
 
 ## Производительность
 
 | Операция | Время/размер |
 |---|---|
-| Сбор State (`-Mode State`) | 15–17 с на стенде |
-| Сбор Inventory (`-Mode Inventory`) | 17–18 с на стенде |
-| `out\hw_state.json` | ~12,8 КБ (лимит значения Zabbix Text — 64 КБ) |
-| `out\hw_inventory.json` | ~11,2 КБ |
+| Сбор State (`-Mode State`) | 11,2–18,3 с на стендах (RABST02 18,3 с; RABST03 11,2 с) |
+| Сбор Inventory (`-Mode Inventory`) | 11,3–16,1 с на стендах (RABST02 16,1 с; RABST03 11,3 с) |
+| `out\hw_state.json` | 10 308–13 000 Б на стендах (лимит значения Zabbix Text — 64 КБ) |
+| `out\hw_inventory.json` | 9 512–11 399 Б на стендах |
 | `GetState`/`GetInventory` из кэша | доли секунды (запуск exe + чтение файла) |
 | Период State | 15 мин по умолчанию (`Service.StateIntervalMinutes`, 1..1440) |
 | Период Inventory | 12 ч по умолчанию (`Service.InventoryIntervalHours`, 1..168) |
-| Размер setup exe | ~2,9 МБ (payload встроен) |
-| Состав стенда после установки | 309 items `hwmetrics.*`: 120 шаблонных + 189 LLD |
+| Размер setup exe | 6 494 208 Б (~6,5 МБ; payload 6 463 967 Б встроен) |
+| Состав стенда RABST02 | 314 items `hwmetrics.*`: 125 шаблонных + 189 LLD; 109 триггеров HwCollector |
+| Состав стенда RABST03 | 260 items `hwmetrics.*`: 125 шаблонных + 135 LLD; 79 триггеров HwCollector |
 
 Основное время уходит на LHM (инициализация и опрос сенсоров) и WMI/CIM. Если
 документ приблизится к 64 КБ, в первую очередь отключают `IncludeSmartAttributes`
@@ -301,5 +353,5 @@ counter. Для SATA-диска с недоступными отдельными
 идемпотентен и поддерживает тихий режим, служба работает от `SYSTEM`, шаблоны
 применимы к любому числу хостов через группы и Zabbix proxies. Разделение на
 State (15m) и Inventory (12h) снижает нагрузку на БД и сеть по сравнению с
-монолитным снимком каждую минуту. Расчёт нагрузки, профили интервалов и
-централизованное развёртывание описаны в [06-roadmap.md](06-roadmap.md).
+монолитным снимком каждую минуту. Расчёт нагрузки, профили интервалов,
+подписание exe и совместимость с AV/EDR описаны в [06-roadmap.md](06-roadmap.md).

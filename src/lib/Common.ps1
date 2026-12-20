@@ -4,7 +4,7 @@
     PowerShell 5.1 compatible. No external modules required.
 #>
 
-$script:HwCollectorVersion = '1.0.2'
+$script:HwCollectorVersion = '1.0.3'
 $script:HwPlaceholders = @(
     '', 'to be filled by o.e.m.', 'to be filled by oem', 'default string',
     'system serial number', 'system manufacturer', 'system product name',
@@ -146,7 +146,8 @@ function Get-HwConfiguration {
         LogPath                   = 'logs\hwcollect.log'
         LogLevel                  = 'INFO'
         LhmLibraryPath            = 'tools\LibreHardwareMonitor\LibreHardwareMonitorLib.dll'
-        SmartCtlPath              = 'smartctl.exe'
+        SmartCtlPath              = 'tools\smartctl\smartctl.exe'
+        SmartCtlOnlyIfNeeded      = $true
         NvidiaSmiPath             = 'nvidia-smi.exe'
         EnableLhm                 = $true
         EnableSmartCtl            = $true

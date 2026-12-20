@@ -8,12 +8,12 @@ zabbix_export:
       template: 'HwCollector Hardware State'
       name: 'HwCollector Hardware State'
       description: |
-        Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы и SMART-статусы HwCollector 1.0.2
+        Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы и SMART-статусы HwCollector 1.0.3
         (автор: Andrey Shikov; PowerShell 5.1 + LibreHardwareMonitor + нативный Windows SMART).
         Данные берутся из out\hw_state.json через UserParameter hwmetrics.state.get (режим hwcollector.exe -Mode GetState).
         
         Требования к наблюдаемому хосту:
-          * HwCollector 1.0.2 установлен и служба Windows "HwCollector" запущена
+          * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
           * Zabbix Agent 2 с UserParameter hwmetrics.state.get
           * TCP 10050 доступен с Zabbix Server
         
@@ -295,6 +295,27 @@ zabbix_export:
           tags:
             - tag: component
               value: cooling
+        - uuid: 1c2641f301fb4607af2ce1f3be1c5ce5
+          name: 'HwCollector: вентилятор CPU обнаружен'
+          type: DEPENDENT
+          key: hwmetrics.cooling.cpu_fan_present
+          history: 7d
+          trends: 7d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cooling.cpu_fan_present
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+            - type: BOOL_TO_DECIMAL
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: cooling
         - uuid: 4599a176ce044646b08ac78fafe4cefa
           name: 'HwCollector: обороты вентилятора CPU'
           type: DEPENDENT
@@ -316,16 +337,6 @@ zabbix_export:
           tags:
             - tag: component
               value: cooling
-          triggers:
-            - uuid: 266cef41ef0e4438a5505d3e174a1658
-              expression: 'last(/HwCollector Hardware State/hwmetrics.cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}'
-              name: 'HwCollector: вентилятор CPU не вращается'
-              opdata: 'Текущее: {ITEM.LASTVALUE1} об/мин'
-              priority: HIGH
-              description: 'Обороты вентилятора CPU ниже {$HW.FAN.MIN.RPM} об/мин. Проверьте подключение вентилятора и кулер.'
-              tags:
-                - tag: component
-                  value: cooling
         - uuid: 54b16b792e2b4d4cb640e5d22d2ee8c5
           name: 'HwCollector: работающих вентиляторов'
           type: DEPENDENT
@@ -1021,6 +1032,95 @@ zabbix_export:
               tags:
                 - tag: component
                   value: memory
+        - uuid: 30dcb4603b1e4eaabea9b7cb37d6d123
+          name: 'HwCollector: код типа корпуса (SMBIOS)'
+          type: DEPENDENT
+          key: hwmetrics.platform.chassis_code
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.platform.chassis_code
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: platform
+        - uuid: 679b3d11202749e4ac461da0b7b9707b
+          name: 'HwCollector: тип корпуса (SMBIOS)'
+          type: DEPENDENT
+          key: hwmetrics.platform.chassis_type
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.platform.chassis_type
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: platform
+        - uuid: debde743788a471087ecce2e9285cede
+          name: 'HwCollector: достоверность класса платформы'
+          type: DEPENDENT
+          key: hwmetrics.platform.confidence
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.platform.confidence
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: platform
+        - uuid: 301d1396723d4f1c863e23d95a951a89
+          name: 'HwCollector: класс платформы'
+          type: DEPENDENT
+          key: hwmetrics.platform.kind
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.platform.kind
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: platform
         - uuid: 51b2dd86992e4b0999e36ea29c23be91
           name: 'HwCollector: состояние оборудования (JSON)'
           key: hwmetrics.state.get
@@ -3195,6 +3295,15 @@ zabbix_export:
           value: '95'
           description: 'Порог температуры VRM MOS, °C.'
   triggers:
+    - uuid: 4a0a6afe3c6c427c8af6003d61748dc9
+      expression: 'last(/HwCollector Hardware State/hwmetrics.cooling.cpu_fan_present)=1 and last(/HwCollector Hardware State/hwmetrics.cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}'
+      name: 'HwCollector: вентилятор CPU не вращается'
+      opdata: 'Обороты: {ITEM.LASTVALUE2} об/мин'
+      priority: HIGH
+      description: 'Вентилятор CPU обнаружен коллектором, но его обороты ниже {$HW.FAN.MIN.RPM} об/мин. Проверьте подключение вентилятора и кулер. Если LHM не распознал вентилятор CPU (нет сенсора с именем CPU Fan), триггер не срабатывает: контролируйте обороты через LLD-триггер вентилятора.'
+      tags:
+        - tag: component
+          value: cooling
     - uuid: 8fe41b1609f84bd899a460a008c6cd55
       expression: 'last(/HwCollector Hardware State/hwmetrics.cooling.liquid_present)=1 and last(/HwCollector Hardware State/hwmetrics.cooling.pump_rpm)<{$HW.FAN.MIN.RPM}'
       name: 'HwCollector: помпа СЖО не работает'

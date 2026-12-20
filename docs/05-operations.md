@@ -1,4 +1,4 @@
-# Эксплуатация и диагностика (1.0.2)
+# Эксплуатация и диагностика (1.0.3)
 
 ## 1. Ежедневные проверки
 
@@ -36,7 +36,18 @@ Get-Content C:\ProgramData\HWCollector\logs\hwcollect.log -Tail 30 -Encoding UTF
 - в `hwcollector-service.log` есть строки `Collection finished: mode=State, exit=0, duration=..., fresh=True` и `mode=Inventory`;
 - оба JSON существуют, `schema=2`, `mode` соответствует документу, `collector.errors` пуст;
 - возраст `hw_state.json` не превышает `Service.StateIntervalMinutes` (15 мин) + длительность сбора, `hw_inventory.json` — `Service.InventoryIntervalHours` (12 ч);
-- `hw_state.json` ~12,8 КБ, `hw_inventory.json` ~11,2 КБ (на стенде `RABST02`), `summary.health_status = ok`, `issues = []`.
+- `hw_state.json` ~10,3–13 КБ, `hw_inventory.json` ~9,5–11,4 КБ (RABST02: 13 000 / 11 399 Б; RABST03: 10 308 / 9 512 Б), `summary.health_status = ok`, `issues = []`, `platform.kind` заполнен (`desktop` на обоих стендах).
+
+Полезно в ежедневную проверку добавить состояние драйвера PawnIO и наличие встроенных инструментов:
+
+```powershell
+Get-Service HwCollector, PawnIO | Select-Object Name, Status, StartType
+Get-Item C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe,
+         C:\ProgramData\HWCollector\tools\smartctl\smartctl.exe -ErrorAction SilentlyContinue |
+    Select-Object FullName, Length
+```
+
+`PawnIO` должен быть `Running` — без него LHM 0.9.6 не отдаёт сенсоры платы (`cooling`/`voltages` пустые). `smartctl.exe` может отсутствовать, если установка выполнена с `-SkipSmartCtl` или пакет собран без него: при `SmartCtlOnlyIfNeeded = true` нативные источники (`ata-wmi`, `lhm-nvme`) покрывают диски и без `smartctl`.
 
 ## 2. Настройка службы и интервалов
 
@@ -50,26 +61,30 @@ Get-Content C:\ProgramData\HWCollector\logs\hwcollect.log -Tail 30 -Encoding UTF
     "StartupDelaySeconds": 3
   },
   "StateOutputPath": "out\\hw_state.json",
-  "InventoryOutputPath": "out\\hw_inventory.json"
+  "InventoryOutputPath": "out\\hw_inventory.json",
+  "SmartCtlPath": "C:\\ProgramData\\HWCollector\\tools\\smartctl\\smartctl.exe",
+  "SmartCtlOnlyIfNeeded": true
 }
 ```
 
 - `StateIntervalMinutes` — 1..1440 (по умолчанию 15), `InventoryIntervalHours` — 1..168 (по умолчанию 12), `StartupDelaySeconds` — 0..300 (по умолчанию 3).
+- `SmartCtlPath` — путь к `smartctl.exe`; в `dist\config\hwcollector.json` он относительный (`tools\smartctl\smartctl.exe`), установщик `install.ps1` выравнивает его на абсолютный `<TargetRoot>\tools\smartctl\smartctl.exe`, если файл разложен. `SmartCtlOnlyIfNeeded = true` (по умолчанию) — `smartctl` запускается только когда нативные источники (`ata-wmi` + `lhm-nvme`) не покрывают все диски; иначе в `logs\hwcollect.log` пишется `DEBUG: smartctl skipped: native SMART coverage (N ATA + M LHM) covers K disk(s).` При `SmartCtlOnlyIfNeeded = false` `smartctl` опрашивается всегда (если файл доступен).
+- Драйвер `PawnIO` устанавливается/запускается установщиком (`PawnIO_setup.exe -install -silent`), служба `PawnIO` должна быть `Running`: `Get-Service PawnIO`; если остановлена — `Start-Service PawnIO`, если отсутствует — `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`. Флаги `-SkipPawnIO` / `-SkipSmartCtl` отключают соответствующую часть при установке.
 - После правки конфигурации перезапустить службу: `Restart-Service HwCollector`. При отсутствии или устаревании файлов служба выполняет немедленный первый сбор, не дожидаясь границы интервала.
 - При смене интервалов **согласовать макросы шаблонов**: `{$HW.STATE.INTERVAL}` = `Service.StateIntervalMinutes` (в минутах), `{$HW.INVENTORY.INTERVAL}` = `Service.InventoryIntervalHours` (в часах), `{$HW.STATE.NODATA.PERIOD}` / `{$HW.STATE.DATA.AGE.MAX}` и `{$HW.INVENTORY.NODATA.PERIOD}` / `{$HW.INVENTORY.DATA.AGE.MAX}` — с запасом (45m / 1800 и 26h / 129600 при 15 мин / 12 ч). Несогласованные значения дают ложные срабатывания «снимок устарел» или лишние опросы неизменённого кэша.
-- Проще всего менять интервалы повторным запуском установщика: `.\\HwCollector-Setup-1.0.2.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12` — он выровняет секцию `Service` и перезапустит службу. **Если параметры не переданы, установщик выставит значения по умолчанию 15 мин / 12 ч / 3 с.**
+- Проще всего менять интервалы повторным запуском установщика: `.\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12` — он выровняет секцию `Service` и перезапустит службу. **Если параметры не переданы, установщик выставит значения по умолчанию 15 мин / 12 ч / 3 с.**
 
 ## 3. Ручные запуски коллектора
 
 ```powershell
 cd C:\ProgramData\HWCollector
-.\\hwcollector.exe -Mode State        # выполнить сбор State и переписать out\hw_state.json
-.\\hwcollector.exe -Mode Inventory    # выполнить сбор Inventory и переписать out\hw_inventory.json
-.\\hwcollector.exe -Mode GetState     # только прочитать кэш (без сбора) и вывести JSON в stdout
-.\\hwcollector.exe -Mode GetInventory
+.\hwcollector.exe -Mode State        # выполнить сбор State и переписать out\hw_state.json
+.\hwcollector.exe -Mode Inventory    # выполнить сбор Inventory и переписать out\hw_inventory.json
+.\hwcollector.exe -Mode GetState     # только прочитать кэш (без сбора) и вывести JSON в stdout
+.\hwcollector.exe -Mode GetInventory
 ```
 
-- Глобальный мьютекс `Global\HwCollectorCollect` (fallback `Local\`) не даёт двум сборкам идти одновременно: ручной запуск во время планового сбора подождёт или завершится без перезаписи файла.
+- Глобальный мьютекс `Global\HwCollectorCollect` (fallback `Local\`) не даёт двум сборкам идти одновременно: ручной запуск во время планового сбора подождёт или завершится без перезаписи файла. На стендах ручной `-Mode State` занимает ~11–18 с (RABST02 ~18,3 с при 4 дисках и RTX 4080 SUPER, RABST03 ~11,2 с), `Inventory` ~11–16 с (RABST02 ~16,1 с, RABST03 ~11,3 с).
 - Режимы `GetState`/`GetInventory` никогда не запускают сбор — они лишь читают готовый файл, поэтому безопасны для отладки UserParameter.
 - Legacy-режимы `Stdout`, `File`, `Send`, `GetCached` сохранены для ручной диагностики и пишут/печатают полный внутренний документ без проекции.
 
@@ -107,23 +122,25 @@ UserParameter=hwmetrics.inventory.get,"C:\ProgramData\HWCollector\hwcollector.ex
 | Ошибки items | `item.get` | фильтр по `hwmetrics.*`, затем `state != 0` или `error != ""` |
 | Обычные триггеры HwCollector | `trigger.get` | `hostids`, `selectItems: [key_]`, `flags = 0` |
 | Обнаруженные LLD-триггеры | `trigger.get` | `flags = 4`, группировка по (description, набор items) — поиск дублей |
-| Актуальные прототипы триггеров | `triggerprototype.get` | `hostids: [10860, 10861]` (id шаблонов), `expandExpression: true` |
-| Проблемы | `problem.get` | `hostids`, `output: [eventid, name, severity, clock]` |
-| Ускоренный сбор | `task.create` | `type: 6`, `request: {itemid: 77419}` (State) / `77420` (Inventory) |
+| Актуальные прототипы триггеров | `triggerprototype.get` | `hostids: [10863, 10864]` (id шаблонов State и Inventory), `expandExpression: true` |
+| Проблемы | `problem.get` | `hostids: [10834, 10862]`, `output: [eventid, name, severity, clock]` |
+| Ускоренный сбор | `task.create` | `type: 6`, `request: {itemid: 77419}` (RABST02 State) / `77420` (RABST02 Inventory), на RABST03 — `77796` / `77797` |
 
 Проверка «всё ли живо» без сбора:
 
 ```powershell
 # оба master-ключа и dependent-метка времени
 # hwmetrics.state.get / hwmetrics.inventory.get — history=0, lastclock может быть 0;
-# реальную свежесть смотрите по hwmetrics.collected_at[76807] и hwmetrics.inv.collected_at[77436].
+# реальную свежесть смотрите по hwmetrics.collected_at[76807] и hwmetrics.inv.collected_at[77436] (RABST02).
 ```
 
-После `task.create` (type 6) на стенде: 309 items `hwmetrics.*`, 0 ошибок/unsupported, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `problem.get` пуст. Единственная посторонняя ошибка — триггер `33276` (шаблон `10822 ORTP ARM HWMON ACTIVE`, `hwmon_fan_rpms`), к HwCollector не относится.
+После `task.create` (type 6) на стенде RABST02: **314 items `hwmetrics.*`** (125 шаблонных + 189 LLD), 0 ошибок/unsupported HwCollector, `hwmetrics.collector.version = 1.0.3`, `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`; триггеры HwCollector — 109 (40 обычных + 69 LLD: 50 State + 19 Inventory), всего на хосте 118, `problem.get` по RABST02/RABST03 пуст. На стенде RABST03 — 260 items (125 + 135 LLD), 79 триггеров HwCollector (40 + 39), 0 ошибок.
+
+Посторонние ошибки на RABST02 (не HwCollector): items `hwmon_fan_rpms` / `hwmon_mb_temp` / `hwmon_volts_avcc3` и триггер `33276` «Проблема с кулером CPU» из шаблона ORTP (ошибка `item is not supported`), item `net.if.MACAddress`, LLD-правила `net.if.MACAddress.discavery*` и `smart.disk.discovery` — к HwCollector не относятся; все 11 LLD-правил HwCollector и все 125 шаблонных + LLD items HwCollector — без ошибок. На RABST03 посторонних ошибок и правил нет.
 
 ## 6. Диагностика дублей LLD-триггеров
 
-Дубли появляются после in-place импорта/пересборки шаблонов, когда прототип сменил выражение (`min(...,5m)` → `last()`), а старый обнаруженный триггер остался на хосте.
+В 1.0.2 дубли LLD-триггеров появлялись после in-place импорта/пересборки шаблонов, когда прототип менял выражение (`min(...,5m)` → `last()`), а осиротевший обнаруженный триггер с `templateid=0` оставался на хосте. После удаления осиротевших прототипов (на приёмке 1.0.2 удалены 19 дублей) и in-place обновления шаблонов 1.0.3 дубли не появляются. Если дубли всё же обнаружены (например, после ручных экспериментов с шаблонами), диагностика:
 
 ```python
 trs = get("trigger.get", {"hostids": [10834], "flags": 4,
@@ -136,9 +153,10 @@ for t in trs:
 dups = {k: v for k, v in g.items() if len(v) > 1}
 ```
 
-- У дублей различаются `expression` (старые — `min(...,5m)`/`avg(...,5m)`/`min(...,30m)`/`min(...,3m)`, актуальные — `last()`, `avg(...,#3)`, `last(...)`) и `triggerid`. Удалять только старые, предварительно убедившись, что они `flags=4`, `value=0`, `lastchange=0` и висят на `hwmetrics.*`-items; актуальные прототипы сверять через `triggerprototype.get` (`hostids` шаблонов, `expandExpression=true`).
-- Удаление: `trigger.delete` со списком `triggerid` (на приёмке 1.0.2 так удалено 19 дублей: 34564, 34565, 34566, 34507, 34521–34532, 34570, 34572, 34573).
-- После удаления повторить `trigger.get`: ожидается 69 обнаруженных триггеров HwCollector (41 State + 28 Inventory) и 0 дублей; затем `task.create` (type 6) и убедиться, что удалённые не пересоздались.
+- У дублей различаются `expression` (старые — `min(...,5m)`/`avg(...,5m)`/`min(...,30m)`/`min(...,3m)` или выражения без актуальных условий, актуальные — `last()`, `avg(...,#3)`, `last(...)`) и `triggerid`. Удалять только старые, предварительно убедившись, что они `flags=4`, `value=0`, `lastchange=0` и висят на `hwmetrics.*`-items; актуальные прототипы сверять через `triggerprototype.get` (`hostids`: 10863/10864, `expandExpression=true`).
+- Удаление: `trigger.delete` со списком `triggerid`.
+- Контрольные числа после обновления 1.0.3: на `RABST02` — 69 обнаруженных LLD-триггеров HwCollector (50 State + 19 Inventory) и 0 дублей; на `RABST03` — 39 (23 State + 16 Inventory) и 0 дублей. После удаления повторить `trigger.get` и `task.create` (type 6) и убедиться, что удалённые не пересоздались.
+- Отдельно: после in-place импорта шаблона State 1.0.3 с изменённым выражением общего триггера «HwCollector: вентилятор CPU не вращается» Zabbix создаёт новый триггер, оставляя старый (без `cpu_fan_present`). Старый нужно удалить — иначе на платах без CPU-вентилятора (RABST03) он будет ложно срабатывать; в шаблоне должен остаться один триггер с выражением `last(...cooling.cpu_fan_present)=1 and last(...cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`.
 
 ## 7. Типовые проблемы
 
@@ -153,8 +171,13 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 | После обновления интервал снова 15 мин / 12 ч | Установщик запущен без `-StateIntervalMinutes`/`-InventoryIntervalHours` | Запустить setup с нужными параметрами |
 | Лишние дубли LLD-триггеров после импорта шаблона | Старые обнаруженные триггеры от прежних прототипов | Удалить через `trigger.delete` (раздел 6) |
 | `unsupported item` после смены шаблона | Прототип/JSONPath изменён, нет пути или значения | `item.get` с `error`, сверить с `tpl_ref.txt`, in-place импорт обновлённого `template_source.json` |
+| Пустые `cooling`/`voltages` (`fans = []`, нет сенсоров `Motherboard`) | Не установлен или не запущен драйвер PawnIO (LHM 0.9.6 без него не отдаёт SuperIO/EC-сенсоры) | `Get-Service PawnIO`; при необходимости `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`, `Start-Service PawnIO`; переустановить setup без `-SkipPawnIO` |
+| `hwmetrics.cooling.cpu_fan_present = 0` / `cpu_fan_rpm = 0` | На плате нет отдельного сенсора CPU-вентилятора (например, RABST03: 5 системных вентиляторов) | Штатное поведение: общий триггер «вентилятор CPU не вращается» не срабатывает; сенсоры видны в `hwmetrics.fan.rpm[*]` |
+| `hwmetrics.cooling.pump_present = 0`, `liquid_present = 0` | Пустой разъём помпы (0 об/мин) или СЖО отсутствует | Штатное поведение: `pump_present = true` только при вращении помпы либо AIO-устройстве при наличии сенсора помпы |
+| `hwmetrics.board.chipset = Unknown` (source `none`) | Код чипсета не распознан ни в PnP-именах, ни в модели платы | Проверить `Win32_PnPEntity` (LPC/eSPI/ISA bridge/FCH/PCH) и `motherboard.product`; при необходимости дополнить списки в `Get-HwChipset` (`src\lib\Providers.ps1`) |
+| В логе `smartctl skipped: native SMART coverage ...` | `SmartCtlOnlyIfNeeded = true`, нативные ATA WMI + LHM NVMe покрывают все диски | Штатное DEBUG-сообщение, действий не требуется |
 | `ERROR: ... being used by another process` при обновлении | Файл занят процессом вне `TargetRoot` или антивирусом | Установщик делает rename-aside и отложенное удаление; перезапустить setup или ПК, проверить антивирус |
-| В `out\` остался `hw_metrics.json` | Установка 1.0.2 не завершилась | Повторить установку 1.0.2; legacy-файлы удаляются установщиком |
+| В `out\` остался `hw_metrics.json` | Установка не завершилась | Повторить установку 1.0.3; legacy-файлы удаляются установщиком |
 | Антивирус блокирует exe | Эвристика к ps2exe-упакованным exe | Подписать exe (Authenticode), добавить в исключения после пилотного теста |
 
 ## 8. Логи, ротация и очистка
@@ -167,18 +190,18 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 ## 9. Удаление и полная очистка
 
 ```powershell
-# Служба, legacy-задача, UserParameter; данные сохраняются
-.\\HwCollector-Setup-1.0.2.exe -Uninstall -Quiet -NoPause
+# Служба, legacy-задача, UserParameter; данные и встроенные tools сохраняются
+.\HwCollector-Setup-1.0.3.exe -Uninstall -Quiet -NoPause
 
-# Полное удаление, включая C:\ProgramData\HWCollector
-.\\HwCollector-Setup-1.0.2.exe -Uninstall -RemoveData -Quiet -NoPause
+# Полное удаление, включая C:\ProgramData\HWCollector (в т. ч. tools\pawnio и tools\smartctl)
+.\HwCollector-Setup-1.0.3.exe -Uninstall -RemoveData -Quiet -NoPause
 ```
 
-Не удаляется автоматически: шаблоны Zabbix, их привязка к хосту, элементы данных и история, правило firewall `Zabbix Agent 2 (TCP 10050)`, сам setup exe. Шаблоны и историю удаляйте в Zabbix вручную (или через API `template.delete` после отвязки хостов).
+Не удаляется автоматически: драйвер PawnIO, установленный в систему (служба `PawnIO` остаётся — при необходимости удалите его отдельно); шаблоны Zabbix, их привязка к хосту, элементы данных и история; правило firewall `Zabbix Agent 2 (TCP 10050)`; сам setup exe. Шаблоны и историю удаляйте в Zabbix вручную (или через API `template.delete` после отвязки хостов).
 
 ## 10. Регламент после изменений
 
-1. Правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.2.exe`).
+1. Правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.3.exe`).
 2. Правки в `tests\build_template.ps1` → генерация `tools\template_source.json` → in-place импорт через API → экспорт YAML в `deploy\` и `dist\` → пересборка дистрибутива.
-3. После установки на стенд: проверка службы, обоих JSON, обоих UserParameter, `Latest data`, `trigger.get` (0 дублей, 0 ошибок), `problem.get` пуст.
+3. После установки на стенд: проверка службы `HwCollector` и `PawnIO`, обоих JSON, обоих UserParameter, `Latest data`, `trigger.get` (0 дублей, 0 ошибок), `problem.get` пуст.
 4. Обновить [CHANGELOG.md](../CHANGELOG.md) и документацию при изменении поведения или состава метрик.

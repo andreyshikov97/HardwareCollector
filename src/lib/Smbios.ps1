@@ -133,6 +133,25 @@ function Get-HwSmbiosMemoryTypeName {
     return "Unknown (0x{0:X2})" -f $Code
 }
 
+function Get-HwSmbiosChassisTypeName {
+    [CmdletBinding()]
+    param([int]$Code)
+    $map = @{
+        0x01 = 'Other'; 0x02 = 'Unknown'; 0x03 = 'Desktop'; 0x04 = 'Low Profile Desktop';
+        0x05 = 'Pizza Box'; 0x06 = 'Mini Tower'; 0x07 = 'Tower'; 0x08 = 'Portable';
+        0x09 = 'Laptop'; 0x0A = 'Notebook'; 0x0B = 'Hand Held'; 0x0C = 'Docking Station';
+        0x0D = 'All in One'; 0x0E = 'Sub Notebook'; 0x0F = 'Space-saving'; 0x10 = 'Lunch Box';
+        0x11 = 'Main Server Chassis'; 0x12 = 'Expansion Chassis'; 0x13 = 'Sub Chassis';
+        0x14 = 'Bus Expansion Chassis'; 0x15 = 'Peripheral Chassis'; 0x16 = 'RAID Chassis';
+        0x17 = 'Rack Mount Chassis'; 0x18 = 'Sealed-case PC'; 0x19 = 'Multi-system Chassis';
+        0x1A = 'Compact PCI'; 0x1B = 'Advanced TCA'; 0x1C = 'Blade'; 0x1D = 'Blade Enclosure';
+        0x1E = 'Tablet'; 0x1F = 'Convertible'; 0x20 = 'Detachable'; 0x21 = 'IoT Gateway';
+        0x22 = 'Embedded PC'; 0x23 = 'Mini PC'; 0x24 = 'Stick PC'
+    }
+    if ($map.ContainsKey($Code)) { return $map[$Code] }
+    return 'Unknown'
+}
+
 function Get-HwSmbiosFormFactorName {
     [CmdletBinding()]
     param([int]$Code)
@@ -161,6 +180,7 @@ function Get-HwSmbiosData {
         asset_tag = $null; board_type = $null
     }
     $bios = [ordered]@{ vendor = $null; version = $null; release_date = $null }
+    $chassis = [ordered]@{ type = $null; type_code = $null; lock_present = $null; asset_tag = $null; sku = $null }
     $processors = New-Object System.Collections.Generic.List[object]
     $memorySlots = New-Object System.Collections.Generic.List[object]
     $memoryArray = [ordered]@{ slots_total = $null; max_capacity_gb = $null; error_correction = $null }
@@ -202,6 +222,18 @@ function Get-HwSmbiosData {
                     }
                     $bios.release_date = $date
                 }
+            }
+            3 {
+                # SMBIOS type 3 (System Enclosure): 0x04 manufacturer,
+                # 0x05 type (bit 7 lock, bits 0..6 chassis type), 0x06 version,
+                # 0x07 serial, 0x08 asset tag, 0x09 SKU.
+                if ($bytes.Length -ge 0x07) {
+                    $chassis.lock_present = [bool]($bytes[0x05] -band 0x80)
+                    $chassis.type_code = [int]($bytes[0x05] -band 0x7F)
+                    $chassis.type = Get-HwSmbiosChassisTypeName $chassis.type_code
+                }
+                if ($bytes.Length -ge 0x09) { $chassis.asset_tag = Get-HwSmbiosString $structure ([int]$bytes[0x08]) }
+                if ($bytes.Length -ge 0x0A) { $chassis.sku = Get-HwSmbiosString $structure ([int]$bytes[0x09]) }
             }
             4 {
                 $socket = Get-HwSmbiosString $structure ([int]$bytes[0x04])
@@ -323,6 +355,7 @@ function Get-HwSmbiosData {
         system       = [pscustomobject]$system
         board        = [pscustomobject]$board
         bios         = [pscustomobject]$bios
+        chassis      = [pscustomobject]$chassis
         processors   = $processors.ToArray()
         memory_slots = $memorySlots.ToArray()
         memory_array = [pscustomobject]$memoryArray

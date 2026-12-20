@@ -8,12 +8,12 @@ zabbix_export:
       template: 'HwCollector Hardware Inventory'
       name: 'HwCollector Hardware Inventory'
       description: |
-        Инвентаризация оборудования HwCollector 1.0.2: серийные номера (S/N), парт-номера (P/N), артикулы,
+        Инвентаризация оборудования HwCollector 1.0.3: серийные номера (S/N), парт-номера (P/N), артикулы,
         прошивки, объёмы и хеши конфигурации. Данные берутся из out\hw_inventory.json через UserParameter
         hwmetrics.inventory.get (режим hwcollector.exe -Mode GetInventory) и обновляются дважды в сутки ({.INVENTORY.INTERVAL}).
         
         Требования к наблюдаемому хосту:
-          * HwCollector 1.0.2 установлен и служба Windows "HwCollector" запущена
+          * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
           * Zabbix Agent 2 с UserParameter hwmetrics.inventory.get
           * TCP 10050 доступен с Zabbix Server
         

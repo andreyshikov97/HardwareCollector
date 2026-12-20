@@ -1,6 +1,6 @@
 #requires -Version 5.1
 <#
-    Removes the HwCollector 1.0.2 Windows service, the legacy scheduled task
+    Removes the HwCollector 1.0.3 Windows service, the legacy scheduled task
     (if still present) and the Zabbix user parameter file.
     The data directory is kept unless -RemoveData is specified.
 #>
