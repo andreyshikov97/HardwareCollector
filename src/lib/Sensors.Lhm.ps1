@@ -7,6 +7,52 @@
     contain non-ASCII characters.
 #>
 
+function Get-HwLhmHardwareRecord {
+    [CmdletBinding()]
+    param($Hardware, [int]$Index, $Parent = $null)
+    $hardwareRecord = [pscustomobject]@{
+        type  = [string]$Hardware.HardwareType
+        name  = [string]$Hardware.Name
+        index = $Index
+        parent = $Parent
+    }
+    $sensorRecords = New-Object System.Collections.Generic.List[object]
+    if ($Hardware.Sensors) {
+        foreach ($sensor in @($Hardware.Sensors)) {
+            if ($null -eq $sensor.Value) { continue }
+            $sensorRecords.Add([pscustomobject]@{
+                hardware_type  = [string]$Hardware.HardwareType
+                hardware_name  = [string]$Hardware.Name
+                hardware_index = $Index
+                sensor_type    = [string]$sensor.SensorType
+                name           = [string]$sensor.Name
+                value          = [double]$sensor.Value
+                identifier     = [string]$sensor.Identifier
+            })
+        }
+    }
+    return [pscustomobject]@{ hardware = $hardwareRecord; sensors = $sensorRecords }
+}
+
+function Get-HwLhmSensorKey {
+    param([string]$HardwareType, [string]$HardwareName, [string]$Identifier)
+    return ('{0}|{1}|{2}' -f $HardwareType, $HardwareName, $Identifier)
+}
+
+function Update-HwLhmSensorValues {
+    [CmdletBinding()]
+    param($Hardware, [hashtable]$SensorMap)
+    if (-not $Hardware.Sensors) { return }
+    foreach ($sensor in @($Hardware.Sensors)) {
+        if ($null -eq $sensor.Value) { continue }
+        $key = Get-HwLhmSensorKey -HardwareType ([string]$Hardware.HardwareType) -HardwareName ([string]$Hardware.Name) -Identifier ([string]$sensor.Identifier)
+        if (-not $SensorMap.ContainsKey($key)) { continue }
+        foreach ($record in $SensorMap[$key]) {
+            $record.value = [double]$sensor.Value
+        }
+    }
+}
+
 function Get-HwLhmSnapshot {
     [CmdletBinding()]
     param(
@@ -52,73 +98,31 @@ function Get-HwLhmSnapshot {
             foreach ($hardware in @($computer.Hardware)) {
                 $hardwareIndex++
                 try { $hardware.Update() } catch { }
-                $hardwareList.Add([pscustomobject]@{
-                    type  = [string]$hardware.HardwareType
-                    name  = [string]$hardware.Name
-                    index = $hardwareIndex
-                    parent = $null
-                })
-                if ($hardware.Sensors) {
-                    foreach ($sensor in @($hardware.Sensors)) {
-                        if ($null -eq $sensor.Value) { continue }
-                        $sensors.Add([pscustomobject]@{
-                            hardware_type  = [string]$hardware.HardwareType
-                            hardware_name  = [string]$hardware.Name
-                            hardware_index = $hardwareIndex
-                            sensor_type    = [string]$sensor.SensorType
-                            name           = [string]$sensor.Name
-                            value          = [double]$sensor.Value
-                            identifier     = [string]$sensor.Identifier
-                        })
-                    }
-                }
+                $hardwareRecord = Get-HwLhmHardwareRecord -Hardware $hardware -Index $hardwareIndex
+                $hardwareList.Add($hardwareRecord.hardware)
+                foreach ($sensor in $hardwareRecord.sensors) { $sensors.Add($sensor) }
                 foreach ($subHardware in @($hardware.SubHardware)) {
                     try { $subHardware.Update() } catch { }
-                    $hardwareList.Add([pscustomobject]@{
-                        type  = [string]$subHardware.HardwareType
-                        name  = [string]$subHardware.Name
-                        index = $hardwareIndex
-                        parent = [string]$hardware.Name
-                    })
-                    if ($subHardware.Sensors) {
-                        foreach ($sensor in @($subHardware.Sensors)) {
-                            if ($null -eq $sensor.Value) { continue }
-                            $sensors.Add([pscustomobject]@{
-                                hardware_type  = [string]$subHardware.HardwareType
-                                hardware_name  = [string]$subHardware.Name
-                                hardware_index = $hardwareIndex
-                                sensor_type    = [string]$sensor.SensorType
-                                name           = [string]$sensor.Name
-                                value          = [double]$sensor.Value
-                                identifier     = [string]$sensor.Identifier
-                            })
-                        }
-                    }
+                    $subRecord = Get-HwLhmHardwareRecord -Hardware $subHardware -Index $hardwareIndex -Parent ([string]$hardware.Name)
+                    $hardwareList.Add($subRecord.hardware)
+                    foreach ($sensor in $subRecord.sensors) { $sensors.Add($sensor) }
                 }
             }
 
             # Second pass improves the first value of rate/power sensors.
             Start-Sleep -Milliseconds 400
+            $sensorMap = @{}
+            foreach ($sensor in $sensors) {
+                $key = Get-HwLhmSensorKey -HardwareType $sensor.hardware_type -HardwareName $sensor.hardware_name -Identifier $sensor.identifier
+                if (-not $sensorMap.ContainsKey($key)) { $sensorMap[$key] = New-Object System.Collections.ArrayList }
+                [void]$sensorMap[$key].Add($sensor)
+            }
             foreach ($hardware in @($computer.Hardware)) {
                 try { $hardware.Update() } catch { }
+                Update-HwLhmSensorValues -Hardware $hardware -SensorMap $sensorMap
                 foreach ($subHardware in @($hardware.SubHardware)) {
                     try { $subHardware.Update() } catch { }
-                }
-            }
-            foreach ($sensor in $sensors) {
-                $hardware = $computer.Hardware | Where-Object { [string]$_.Name -eq $sensor.hardware_name -and [string]$_.HardwareType -eq $sensor.hardware_type } | Select-Object -First 1
-                $sourceSensor = $null
-                if ($hardware) {
-                    $sourceSensor = @($hardware.Sensors) | Where-Object { [string]$_.Identifier -eq $sensor.identifier } | Select-Object -First 1
-                    if ($null -eq $sourceSensor) {
-                        foreach ($sub in @($hardware.SubHardware)) {
-                            $sourceSensor = @($sub.Sensors) | Where-Object { [string]$_.Identifier -eq $sensor.identifier } | Select-Object -First 1
-                            if ($sourceSensor) { break }
-                        }
-                    }
-                }
-                if ($sourceSensor -and $null -ne $sourceSensor.Value) {
-                    $sensor.value = [double]$sourceSensor.Value
+                    Update-HwLhmSensorValues -Hardware $subHardware -SensorMap $sensorMap
                 }
             }
 
@@ -164,19 +168,6 @@ function Get-HwLhmSensorValue {
     if ($values.Count -eq 0) { return $null }
     if ($Maximum) { return ($values | Measure-Object -Maximum).Maximum }
     return $values[0]
-}
-
-function Get-HwLhmSensors {
-    [CmdletBinding()]
-    param([Parameter(Mandatory = $true)]$Snapshot, [string]$HardwareType, [string]$SensorType)
-    if ($null -eq $Snapshot -or -not $Snapshot.available) { return @() }
-    $list = @()
-    foreach ($sensor in @($Snapshot.sensors)) {
-        if ($HardwareType -and $sensor.hardware_type -ne $HardwareType) { continue }
-        if ($SensorType -and $sensor.sensor_type -ne $SensorType) { continue }
-        $list += $sensor
-    }
-    return $list
 }
 
 function Test-HwPlausibleTemperature {

@@ -259,13 +259,16 @@ function Write-HwJsonAtomic {
 function ConvertTo-HwJson {
     [CmdletBinding()]
     param($InputObject, [switch]$Pretty, [int]$Depth = 12)
-    $previousCulture = [Threading.Thread]::CurrentThread.CurrentCulture
+    $thread = [Threading.Thread]::CurrentThread
+    $previousCulture = $thread.CurrentCulture
+    $previousUICulture = $thread.CurrentUICulture
     try {
-        [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
-        [Threading.Thread]::CurrentThread.CurrentUICulture = [Globalization.CultureInfo]::InvariantCulture
+        $thread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
+        $thread.CurrentUICulture = [Globalization.CultureInfo]::InvariantCulture
         return ($InputObject | ConvertTo-Json -Depth $Depth -Compress:(-not $Pretty))
     } finally {
-        [Threading.Thread]::CurrentThread.CurrentCulture = $previousCulture
+        $thread.CurrentCulture = $previousCulture
+        $thread.CurrentUICulture = $previousUICulture
     }
 }
 
@@ -312,39 +315,4 @@ function Invoke-HwProcess {
         StdOut   = $stdout
         StdErr   = $stderr
     }
-}
-
-function Get-HwCimInstanceSafe {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)][string]$ClassName,
-        [string]$Namespace = 'root\cimv2',
-        [hashtable]$Filter = @{}
-    )
-    try {
-        if ($Filter.Count -gt 0) {
-            return @(Get-CimInstance -ClassName $ClassName -Namespace $Namespace -Filter (($Filter.GetEnumerator() | ForEach-Object { "$($_.Key)='$($_.Value)'" }) -join ' AND ') -ErrorAction Stop)
-        }
-        return @(Get-CimInstance -ClassName $ClassName -Namespace $Namespace -ErrorAction Stop)
-    } catch {
-        return @()
-    }
-}
-
-function Get-HwFileVersionSafe {
-    [CmdletBinding()]
-    param([string]$Path)
-    try {
-        if (Test-Path -LiteralPath $Path) {
-            return (Get-Item -LiteralPath $Path).VersionInfo.FileVersion
-        }
-    } catch { }
-    return $null
-}
-
-function Get-HwFreeDriveLetters {
-    [CmdletBinding()]
-    param()
-    $used = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-    return @('C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z' | Where-Object { $used -notcontains $_ })
 }

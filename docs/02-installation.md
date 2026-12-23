@@ -29,7 +29,7 @@
 
 Скачайте `HwCollector-Setup-1.0.3.exe` из GitHub Releases (артефакты сборки
 не хранятся в git; локальная сборка создаёт файл в `dist\`) — 6 494 720 Б,
-SHA256 `5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`
+SHA256 `AF18E3205CAB306A1DB2F9CA0BEBD7369198FC1579505B957BF898AA0E3611B6`
 — скопируйте в ASCII-каталог (например, `C:\Dist`) и запустите от имени администратора
 (двойным щелчком с повышением прав или из консоли PowerShell, запущенной от
 администратора):
@@ -73,8 +73,8 @@ cd C:\Dist
 ### Как устроен setup exe
 
 `HwCollector-Setup-1.0.3.exe` — скомпилированный `deploy\setup.ps1` со встроенным
-`payload.zip` (6 464 473 Б, SHA256
-`755A2CF0A0C2B1ED5C337E8E7CF061840CC7061E769DA1026E5045C32CD363F9`). При запуске он:
+`payload.zip` (6 464 419 Б, SHA256
+`C64B61F50D4936CF0D29F0ED8CB46EF969F457EEF027BD9291023B38E12D3EAF`). При запуске он:
 
 1. Проверяет наличие прав администратора.
 2. Распаковывает `%TEMP%\HwCollectorSetup\payload.zip` в

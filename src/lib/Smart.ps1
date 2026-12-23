@@ -54,6 +54,50 @@ function Get-HwSmartAttributeName {
     return ('Vendor_Specific_0x{0:X2}' -f $Id)
 }
 
+function New-HwSmartData {
+    [CmdletBinding()]
+    param(
+        [string]$Source,
+        [string]$Status = 'UNKNOWN',
+        $TemperatureC = $null,
+        $PowerOnHours = $null,
+        $PowerCycles = $null,
+        $PercentageUsed = $null,
+        $AvailableSpare = $null,
+        $AvailableSpareThreshold = $null,
+        $MediaErrors = $null,
+        $CriticalWarning = $null,
+        $DataWrittenGb = $null,
+        $DataReadGb = $null,
+        $ReallocatedSectors = $null,
+        $PendingSectors = $null,
+        $UncorrectableSectors = $null,
+        $CrcErrors = $null,
+        $ReportedUncorrect = $null,
+        $Attributes = @()
+    )
+    return [pscustomobject][ordered]@{
+        source                    = $Source
+        status                    = $Status
+        temperature_c             = $TemperatureC
+        power_on_hours            = $PowerOnHours
+        power_cycles              = $PowerCycles
+        percentage_used           = $PercentageUsed
+        available_spare           = $AvailableSpare
+        available_spare_threshold = $AvailableSpareThreshold
+        media_errors              = $MediaErrors
+        critical_warning          = $CriticalWarning
+        data_written_gb           = $DataWrittenGb
+        data_read_gb              = $DataReadGb
+        reallocated_sectors       = $ReallocatedSectors
+        pending_sectors           = $PendingSectors
+        uncorrectable_sectors     = $UncorrectableSectors
+        crc_errors                = $CrcErrors
+        reported_uncorrect          = $ReportedUncorrect
+        attributes                = @($Attributes)
+    }
+}
+
 function Get-HwAtaSmartData {
     [CmdletBinding()]
     param()
@@ -304,26 +348,15 @@ function Get-HwSmartFromAta {
     if ($null -ne $powerOn) { $powerOn = [uint64]$powerOn -band 0xFFFFFFFF }
     $powerCycles = Get-HwAttributeRaw -Attributes $attrs -Id 12
     if ($null -ne $powerCycles) { $powerCycles = [uint64]$powerCycles -band 0xFFFFFFFF }
-    return [pscustomobject]@{
-        source                  = 'ata-wmi'
-        status                  = $status
-        temperature_c           = Get-HwAtaTemperature -Attributes $attrs
-        power_on_hours          = $powerOn
-        power_cycles            = $powerCycles
-        percentage_used         = $null
-        available_spare         = $null
-        available_spare_threshold = $null
-        media_errors            = $null
-        critical_warning        = $null
-        data_written_gb         = $null
-        data_read_gb            = $null
-        reallocated_sectors     = Get-HwAttributeRaw -Attributes $attrs -Id 5
-        pending_sectors         = Get-HwAttributeRaw -Attributes $attrs -Id 197
-        uncorrectable_sectors   = Get-HwAttributeRaw -Attributes $attrs -Id 198
-        crc_errors              = Get-HwAttributeRaw -Attributes $attrs -Id 199
-        reported_uncorrect      = Get-HwAttributeRaw -Attributes $attrs -Id 187
-        attributes              = $attrs
-    }
+    return New-HwSmartData -Source 'ata-wmi' -Status $status `
+        -TemperatureC (Get-HwAtaTemperature -Attributes $attrs) `
+        -PowerOnHours $powerOn -PowerCycles $powerCycles `
+        -ReallocatedSectors (Get-HwAttributeRaw -Attributes $attrs -Id 5) `
+        -PendingSectors (Get-HwAttributeRaw -Attributes $attrs -Id 197) `
+        -UncorrectableSectors (Get-HwAttributeRaw -Attributes $attrs -Id 198) `
+        -CrcErrors (Get-HwAttributeRaw -Attributes $attrs -Id 199) `
+        -ReportedUncorrect (Get-HwAttributeRaw -Attributes $attrs -Id 187) `
+        -Attributes $attrs
 }
 
 function Get-HwSmartFromLhmStorage {
@@ -363,26 +396,11 @@ function Get-HwSmartFromLhmStorage {
     if ($null -eq $percentageUsed -and $null -eq $temperature -and $null -eq $powerOn) { return $null }
     $status = 'UNKNOWN'
     if ($null -ne $percentageUsed) { $status = 'PASSED' }
-    return [pscustomobject]@{
-        source                  = 'lhm-nvme'
-        status                  = $status
-        temperature_c           = $temperature
-        power_on_hours          = $powerOn
-        power_cycles            = $powerCycles
-        percentage_used         = $percentageUsed
-        available_spare         = $availableSpare
-        available_spare_threshold = $spareThreshold
-        media_errors            = $null
-        critical_warning        = $null
-        data_written_gb         = $dataWritten
-        data_read_gb            = $dataRead
-        reallocated_sectors     = $null
-        pending_sectors         = $null
-        uncorrectable_sectors   = $null
-        crc_errors              = $null
-        reported_uncorrect      = $null
-        attributes              = @()
-    }
+    return New-HwSmartData -Source 'lhm-nvme' -Status $status `
+        -TemperatureC $temperature -PowerOnHours $powerOn -PowerCycles $powerCycles `
+        -PercentageUsed $percentageUsed -AvailableSpare $availableSpare `
+        -AvailableSpareThreshold $spareThreshold `
+        -DataWrittenGb $dataWritten -DataReadGb $dataRead
 }
 
 function Get-HwSmartFromReliability {
@@ -395,26 +413,9 @@ function Get-HwSmartFromReliability {
     if ($null -eq $wear -and $null -eq $temperature -and $null -eq $powerOn) { return $null }
     $percentageUsed = $null
     if ($null -ne $wear -and $wear -gt 0) { $percentageUsed = $wear }
-    return [pscustomobject]@{
-        source                  = 'storage-reliability'
-        status                  = if ($null -ne $percentageUsed) { 'PASSED' } else { 'UNKNOWN' }
-        temperature_c           = $temperature
-        power_on_hours          = $powerOn
-        power_cycles            = $null
-        percentage_used         = $percentageUsed
-        available_spare         = $null
-        available_spare_threshold = $null
-        media_errors            = $null
-        critical_warning        = $null
-        data_written_gb         = $null
-        data_read_gb            = $null
-        reallocated_sectors     = $null
-        pending_sectors         = $null
-        uncorrectable_sectors   = $null
-        crc_errors              = $null
-        reported_uncorrect      = $null
-        attributes              = @()
-    }
+    return New-HwSmartData -Source 'storage-reliability' `
+        -Status $(if ($null -ne $percentageUsed) { 'PASSED' } else { 'UNKNOWN' }) `
+        -TemperatureC $temperature -PowerOnHours $powerOn -PercentageUsed $percentageUsed
 }
 
 function ConvertFrom-HwSmartCtlAta {
@@ -450,26 +451,14 @@ function ConvertFrom-HwSmartCtlAta {
     if ($null -ne $Json.power_cycle_count) { $powerCycles = [double]$Json.power_cycle_count }
     $temperature = $null
     if ($Json.temperature -and $null -ne $Json.temperature.current) { $temperature = [double]$Json.temperature.current }
-    return [pscustomobject]@{
-        source                  = 'smartctl'
-        status                  = $status
-        temperature_c           = $temperature
-        power_on_hours          = $powerOn
-        power_cycles            = $powerCycles
-        percentage_used         = $null
-        available_spare         = $null
-        available_spare_threshold = $null
-        media_errors            = $null
-        critical_warning        = $null
-        data_written_gb         = $null
-        data_read_gb            = $null
-        reallocated_sectors     = Get-HwAttributeRaw -Attributes $attrs -Id 5
-        pending_sectors         = Get-HwAttributeRaw -Attributes $attrs -Id 197
-        uncorrectable_sectors   = Get-HwAttributeRaw -Attributes $attrs -Id 198
-        crc_errors              = Get-HwAttributeRaw -Attributes $attrs -Id 199
-        reported_uncorrect      = Get-HwAttributeRaw -Attributes $attrs -Id 187
-        attributes              = $attrs
-    }
+    return New-HwSmartData -Source 'smartctl' -Status $status `
+        -TemperatureC $temperature -PowerOnHours $powerOn -PowerCycles $powerCycles `
+        -ReallocatedSectors (Get-HwAttributeRaw -Attributes $attrs -Id 5) `
+        -PendingSectors (Get-HwAttributeRaw -Attributes $attrs -Id 197) `
+        -UncorrectableSectors (Get-HwAttributeRaw -Attributes $attrs -Id 198) `
+        -CrcErrors (Get-HwAttributeRaw -Attributes $attrs -Id 199) `
+        -ReportedUncorrect (Get-HwAttributeRaw -Attributes $attrs -Id 187) `
+        -Attributes $attrs
 }
 
 function ConvertFrom-HwSmartCtlNvme {
@@ -491,26 +480,16 @@ function ConvertFrom-HwSmartCtlNvme {
     if ($null -ne $log.data_units_written) { $writtenGb = [Math]::Round(([double]$log.data_units_written * 512000) / 1GB, 2) }
     $readGb = $null
     if ($null -ne $log.data_units_read) { $readGb = [Math]::Round(([double]$log.data_units_read * 512000) / 1GB, 2) }
-    return [pscustomobject]@{
-        source                  = 'smartctl-nvme'
-        status                  = $status
-        temperature_c           = $temperature
-        power_on_hours          = if ($null -ne $log.power_on_hours) { [double]$log.power_on_hours } else { $null }
-        power_cycles            = if ($null -ne $log.power_cycles) { [double]$log.power_cycles } else { $null }
-        percentage_used         = if ($null -ne $log.percentage_used) { [double]$log.percentage_used } else { $null }
-        available_spare         = if ($null -ne $log.available_spare) { [double]$log.available_spare } else { $null }
-        available_spare_threshold = if ($null -ne $log.available_spare_threshold) { [double]$log.available_spare_threshold } else { $null }
-        media_errors            = if ($null -ne $log.media_errors) { [double]$log.media_errors } else { $null }
-        critical_warning        = if ($null -ne $log.critical_warning) { [double]$log.critical_warning } else { $null }
-        data_written_gb         = $writtenGb
-        data_read_gb            = $readGb
-        reallocated_sectors     = $null
-        pending_sectors         = $null
-        uncorrectable_sectors   = $null
-        crc_errors              = $null
-        reported_uncorrect      = $null
-        attributes              = @()
-    }
+    return New-HwSmartData -Source 'smartctl-nvme' -Status $status `
+        -TemperatureC $temperature `
+        -PowerOnHours $(if ($null -ne $log.power_on_hours) { [double]$log.power_on_hours } else { $null }) `
+        -PowerCycles $(if ($null -ne $log.power_cycles) { [double]$log.power_cycles } else { $null }) `
+        -PercentageUsed $(if ($null -ne $log.percentage_used) { [double]$log.percentage_used } else { $null }) `
+        -AvailableSpare $(if ($null -ne $log.available_spare) { [double]$log.available_spare } else { $null }) `
+        -AvailableSpareThreshold $(if ($null -ne $log.available_spare_threshold) { [double]$log.available_spare_threshold } else { $null }) `
+        -MediaErrors $(if ($null -ne $log.media_errors) { [double]$log.media_errors } else { $null }) `
+        -CriticalWarning $(if ($null -ne $log.critical_warning) { [double]$log.critical_warning } else { $null }) `
+        -DataWrittenGb $writtenGb -DataReadGb $readGb
 }
 
 function Get-HwSmartCtlData {

@@ -139,8 +139,8 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
   смещения SMBIOS type 3; `Get-HwChipset` покрывает Intel 5–300 серий, legacy
   Intel/AMD и источники `pnp`/`pnp_name`/`board_model`.
 - **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 720 Б, SHA256
-  `5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`;
-  `hwcollector.exe` 213 504 Б, `hwcollector-service.exe` 12 800 Б.
+  `AF18E3205CAB306A1DB2F9CA0BEBD7369198FC1579505B957BF898AA0E3611B6`;
+  `hwcollector.exe` 210 432 Б, `hwcollector-service.exe` 12 800 Б.
 - **Приёмка:** `stand-01` — 314 items `hwmetrics.*` (125 шаблонных + 189 LLD),
   109 триггеров HwCollector (40 обычных + 69 LLD), всего на хосте 118
   триггеров, 0 unsupported/ошибок, 0 PROBLEM; `stand-02` — 260 items

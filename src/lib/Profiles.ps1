@@ -63,6 +63,22 @@ function ConvertTo-HwHashPart {
     return ([string]$Value).Trim().ToUpperInvariant()
 }
 
+function Select-HwFieldCollection {
+    [CmdletBinding()]
+    param($Items, [string[]]$Fields, [scriptblock]$Customize)
+    $list = @()
+    $map = [ordered]@{}
+    if ($null -eq $Items) { $Items = @() }
+    foreach ($entry in @($Items)) {
+        $item = Select-HwFields $entry $Fields
+        if ($Customize) { & $Customize $item $entry }
+        $list += $item
+        $id = [string](Get-HwObjectField $item 'id')
+        if ($id) { $map[$id] = $item }
+    }
+    return [pscustomobject]@{ items = @($list); map = $map }
+}
+
 function Get-HwStateDocument {
     [CmdletBinding()]
     param($Document)
@@ -82,64 +98,36 @@ function Get-HwStateDocument {
 
     # Memory: module identity is limited to slot/type/speed/size/temperature.
     $memory = Select-HwFields $Document.memory @('total_gb', 'used_gb', 'free_gb', 'used_pct', 'type', 'speed_mts', 'voltage_v', 'slots_total', 'slots_used', 'slots_free', 'temperature_max_c')
-    $memoryModules = @()
-    $memoryMap = [ordered]@{}
-    foreach ($module in (Get-HwObjectField $Document.memory 'modules')) {
-        $item = Select-HwFields $module @('id', 'slot', 'bank', 'installed', 'size_gb', 'type', 'form_factor', 'configured_speed_mts', 'temperature_c')
-        $memoryModules += $item
-        $id = [string](Get-HwObjectField $item 'id')
-        if ($id) { $memoryMap[$id] = $item }
-    }
-    $memory['modules'] = @($memoryModules)
-    $memory['modules_map'] = $memoryMap
+    $memoryProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.memory 'modules') -Fields @('id', 'slot', 'bank', 'installed', 'size_gb', 'type', 'form_factor', 'configured_speed_mts', 'temperature_c')
+    $memory['modules'] = @($memoryProjection.items)
+    $memory['modules_map'] = $memoryProjection.map
     $state['memory'] = $memory
 
     # GPUs: model/vendor/state only; serials, P/N and firmware live in inventory.
-    $gpuList = @()
-    $gpuMap = [ordered]@{}
-    foreach ($gpu in (Get-HwObjectField $Document.gpus 'gpus')) {
-        $item = Select-HwFields $gpu @('id', 'index', 'name', 'vendor', 'manufacturer', 'board_partner', 'vram_total_mb', 'vram_used_mb', 'vram_used_pct', 'vram_type', 'load_pct', 'temperature_c', 'hotspot_c', 'memory_temp_c', 'fan_speed_pct', 'fan_speed_rpm', 'power_w', 'virtual')
-        $gpuList += $item
-        $id = [string](Get-HwObjectField $item 'id')
-        if ($id) { $gpuMap[$id] = $item }
-    }
+    $gpuProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.gpus 'gpus') -Fields @('id', 'index', 'name', 'vendor', 'manufacturer', 'board_partner', 'vram_total_mb', 'vram_used_mb', 'vram_used_pct', 'vram_type', 'load_pct', 'temperature_c', 'hotspot_c', 'memory_temp_c', 'fan_speed_pct', 'fan_speed_rpm', 'power_w', 'virtual')
     $state['gpus'] = [ordered]@{
-        count   = @($gpuList).Count
-        gpus    = @($gpuList)
-        gpu_map = $gpuMap
+        count   = @($gpuProjection.items).Count
+        gpus    = @($gpuProjection.items)
+        gpu_map = $gpuProjection.map
     }
 
     # Storage: model, capacity, health and runtime counters; no serial/firmware/attributes.
-    $diskList = @()
-    $diskMap = [ordered]@{}
-    foreach ($disk in (Get-HwObjectField $Document.storage 'disks')) {
-        $item = Select-HwFields $disk @('id', 'index', 'model', 'manufacturer', 'media_type', 'bus_type', 'interface', 'capacity_gb', 'temperature_c', 'power_on_hours', 'power_cycles', 'load_pct', 'read_bps', 'write_bps', 'queue_length', 'used_pct', 'free_gb', 'used_gb', 'volumes')
-        $sourceHealth = Get-HwObjectField $disk 'health'
-        $item['health'] = Select-HwFields $sourceHealth @('percent', 'status', 'reasons', 'source')
-        $sourceSmart = Get-HwObjectField $disk 'smart'
-        $item['smart'] = Select-HwFields $sourceSmart @('source', 'status', 'temperature_c', 'power_on_hours', 'power_cycles', 'percentage_used', 'available_spare', 'available_spare_threshold', 'media_errors', 'critical_warning', 'data_written_gb', 'data_read_gb', 'reallocated_sectors', 'pending_sectors', 'uncorrectable_sectors', 'crc_errors', 'reported_uncorrect', 'attributes_count')
-        $diskList += $item
-        $id = [string](Get-HwObjectField $item 'id')
-        if ($id) { $diskMap[$id] = $item }
+    $diskProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.storage 'disks') -Fields @('id', 'index', 'model', 'manufacturer', 'media_type', 'bus_type', 'interface', 'capacity_gb', 'temperature_c', 'power_on_hours', 'power_cycles', 'load_pct', 'read_bps', 'write_bps', 'queue_length', 'used_pct', 'free_gb', 'used_gb', 'volumes') -Customize {
+        param($item, $disk)
+        $item['health'] = Select-HwFields (Get-HwObjectField $disk 'health') @('percent', 'status', 'reasons', 'source')
+        $item['smart'] = Select-HwFields (Get-HwObjectField $disk 'smart') @('source', 'status', 'temperature_c', 'power_on_hours', 'power_cycles', 'percentage_used', 'available_spare', 'available_spare_threshold', 'media_errors', 'critical_warning', 'data_written_gb', 'data_read_gb', 'reallocated_sectors', 'pending_sectors', 'uncorrectable_sectors', 'crc_errors', 'reported_uncorrect', 'attributes_count')
     }
     $state['storage'] = [ordered]@{
-        disks         = @($diskList)
-        storage_map   = $diskMap
+        disks         = @($diskProjection.items)
+        storage_map   = $diskProjection.map
         smart_summary = (Select-HwFields $Document.storage.smart_summary @('disks_total', 'disks_ssd', 'disks_hdd', 'health_min_pct', 'smart_failed', 'temperature_max_c', 'total_capacity_gb'))
     }
 
     # Cooling: names, RPM and controls (fan LLD is part of the state template).
-    $fanList = @()
-    $fanMap = [ordered]@{}
-    foreach ($fan in (Get-HwObjectField $Document.cooling 'fans')) {
-        $item = Select-HwFields $fan @('id', 'name', 'type', 'rpm', 'raw_rpm', 'plausible', 'control_pct', 'running')
-        $fanList += $item
-        $id = [string](Get-HwObjectField $item 'id')
-        if ($id) { $fanMap[$id] = $item }
-    }
+    $fanProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.cooling 'fans') -Fields @('id', 'name', 'type', 'rpm', 'raw_rpm', 'plausible', 'control_pct', 'running')
     $state['cooling'] = Select-HwFields $Document.cooling @('cpu_fan_rpm', 'cpu_fan_present', 'pump_rpm', 'pump_present', 'case_fans_rpm', 'case_fans_running', 'liquid_cooling_present', 'liquid_cooling_status', 'liquid_cooling_devices', 'liquid_cooling_confidence', 'fans_implausible')
-    $state['cooling']['fans'] = @($fanList)
-    $state['cooling']['fan_map'] = $fanMap
+    $state['cooling']['fans'] = @($fanProjection.items)
+    $state['cooling']['fan_map'] = $fanProjection.map
 
     $state['temperatures'] = Select-HwFields $Document.temperatures @('cpu_package_c', 'cpu_core_max_c', 'gpu_core_c', 'gpu_hotspot_c', 'gpu_memory_c', 'vrm_c', 'chipset_c', 'motherboard_c', 'cpu_socket_c', 'storage_max_c')
     $state['voltages'] = Select-HwFields $Document.voltages @('cmos_battery_v', 'cpu_core_v', 'dimm_v', 'rail_12v_v', 'rail_5v_v', 'rail_3v3_v', 'source')
@@ -172,55 +160,33 @@ function Get-HwInventoryDocument {
     # Memory inventory: SPD fields, including S/N and P/N.
     $memory = Select-HwFields $Document.memory @('total_gb', 'type', 'speed_mts', 'voltage_v', 'slots_total', 'slots_used', 'slots_free')
     $moduleFields = @('id', 'slot', 'bank', 'installed', 'size_gb', 'type', 'form_factor', 'speed_mts', 'configured_speed_mts', 'voltage_v', 'manufacturer', 'part_number', 'serial_number')
-    $modules = @()
-    $modulesMap = [ordered]@{}
-    foreach ($module in (Get-HwObjectField $Document.memory 'modules')) {
-        $item = Select-HwFields $module $moduleFields
-        $modules += $item
-        $id = [string](Get-HwObjectField $item 'id')
-        if ($id) { $modulesMap[$id] = $item }
-    }
-    $slots = @()
-    foreach ($slot in (Get-HwObjectField $Document.memory 'slots')) {
-        $slots += Select-HwFields $slot $moduleFields
-    }
-    $memory['modules'] = @($modules)
-    $memory['slots'] = @($slots)
-    $memory['modules_map'] = $modulesMap
+    $moduleProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.memory 'modules') -Fields $moduleFields
+    $slotProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.memory 'slots') -Fields $moduleFields
+    $memory['modules'] = @($moduleProjection.items)
+    $memory['slots'] = @($slotProjection.items)
+    $memory['modules_map'] = $moduleProjection.map
     $inventory['memory'] = $memory
 
     # GPU inventory: PCI IDs, P/N, S/N, UUID, VBIOS/driver.
     $gpuFields = @('id', 'index', 'name', 'vendor', 'manufacturer', 'board_partner', 'pn', 'pn_source', 'serial_number', 'uuid', 'pnp_device_id', 'vram_total_mb', 'vram_type', 'driver_version', 'driver_version_windows', 'driver_date', 'vbios_version', 'virtual')
-    $gpuList = @()
-    $gpuMap = [ordered]@{}
-    foreach ($gpu in (Get-HwObjectField $Document.gpus 'gpus')) {
-        $item = Select-HwFields $gpu $gpuFields
-        $gpuList += $item
-        $id = [string](Get-HwObjectField $item 'id')
-        if ($id) { $gpuMap[$id] = $item }
-    }
+    $gpuProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.gpus 'gpus') -Fields $gpuFields
     $inventory['gpus'] = [ordered]@{
-        count   = @($gpuList).Count
-        gpus    = @($gpuList)
-        gpu_map = $gpuMap
+        count   = @($gpuProjection.items).Count
+        gpus    = @($gpuProjection.items)
+        gpu_map = $gpuProjection.map
     }
 
     # Storage inventory: model, P/N, S/N, firmware, capacity, SMART identity/health.
     $diskFields = @('id', 'index', 'model', 'manufacturer', 'part_number', 'serial_number', 'firmware', 'media_type', 'bus_type', 'interface', 'capacity_gb', 'volumes')
     $smartFields = @('source', 'status', 'power_on_hours', 'power_cycles', 'percentage_used', 'available_spare', 'available_spare_threshold', 'media_errors', 'critical_warning', 'data_written_gb', 'data_read_gb', 'reallocated_sectors', 'pending_sectors', 'uncorrectable_sectors', 'crc_errors', 'reported_uncorrect')
-    $diskList = @()
-    $diskMap = [ordered]@{}
-    foreach ($disk in (Get-HwObjectField $Document.storage 'disks')) {
-        $item = Select-HwFields $disk $diskFields
+    $diskProjection = Select-HwFieldCollection -Items (Get-HwObjectField $Document.storage 'disks') -Fields $diskFields -Customize {
+        param($item, $disk)
         $item['health'] = Select-HwFields (Get-HwObjectField $disk 'health') @('percent', 'status', 'reasons', 'source')
         $item['smart'] = Select-HwFields (Get-HwObjectField $disk 'smart') $smartFields
-        $diskList += $item
-        $id = [string](Get-HwObjectField $item 'id')
-        if ($id) { $diskMap[$id] = $item }
     }
     $inventory['storage'] = [ordered]@{
-        disks         = @($diskList)
-        storage_map   = $diskMap
+        disks         = @($diskProjection.items)
+        storage_map   = $diskProjection.map
         smart_summary = (Select-HwFields $Document.storage.smart_summary @('disks_total', 'disks_ssd', 'disks_hdd', 'health_min_pct', 'smart_failed', 'total_capacity_gb'))
     }
 

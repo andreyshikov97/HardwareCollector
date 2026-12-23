@@ -13,7 +13,7 @@
 
 Версия 1.0.3 поставляется скомпилированными `.exe`-файлами и единым установочным
 пакетом `HwCollector-Setup-1.0.3.exe` (6 494 720 Б, SHA256
-`5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`), который не
+`AF18E3205CAB306A1DB2F9CA0BEBD7369198FC1579505B957BF898AA0E3611B6`), который не
 требует исходных скриптов на целевом ПК. Планировщик задач Windows не
 используется. В состав поставки входят подписанный установщик драйвера PawnIO
 2.2.0 и `smartctl.exe` (smartmontools 7.5).
@@ -194,7 +194,7 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
   покрывает Intel 5–300 серий, legacy Intel/AMD и источники
   `pnp`/`pnp_name`/`board_model`.
 - **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 720 Б; `hwcollector.exe`
-  213 504 Б, `hwcollector-service.exe` 12 800 Б, `install.exe` 54 784 Б,
+  210 432 Б, `hwcollector-service.exe` 12 800 Б, `install.exe` 54 784 Б,
   `uninstall.exe` 30 720 Б.
 - **Приёмка:** stand-01 — 314 items (125 + 189), 109 триггеров HwCollector
   (40 + 69 LLD), всего на хосте 118 триггеров, 0 ошибок, 0 PROBLEM; stand-02 —

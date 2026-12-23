@@ -21,7 +21,7 @@ def s10(d):
     rows = [
         ["Файл в dist\\", "Размер", "Назначение"],
         ["HwCollector-Setup-1.0.3.exe", "6,49 МБ", "единый пакет: установка и удаление"],
-        ["hwcollector.exe", "213 504 Б", "коллектор: State, Inventory, геттеры"],
+        ["hwcollector.exe", "210 432 Б", "коллектор: State, Inventory, геттеры"],
         ["hwcollector-service.exe", "12 800 Б", "служба-планировщик, ServiceBase"],
         ["install.exe", "54 784 Б", "установка, обновление, миграция"],
         ["uninstall.exe", "30 720 Б", "удаление"],
