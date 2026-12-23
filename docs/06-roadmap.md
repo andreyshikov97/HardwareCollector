@@ -59,6 +59,10 @@
 
 ## 5. План развития
 
+> Актуальный согласованный план по версиям — в
+> [07-development-plan.md](07-development-plan.md). Раздел ниже сохранён как
+> исходные предложения и ограничения 1.0.3.
+
 ### 1.0.4+ (предложения, не реализовано)
 
 - **Подписание exe (Authenticode)**: сертификат OV/EV Code Signing, timestamping (RFC 3161), подпись `hwcollector.exe`, `hwcollector-service.exe`, `install.exe`, `uninstall.exe` и `HwCollector-Setup-*.exe`.
