@@ -42,7 +42,7 @@ hwmetrics.cooling.liquid_present  : JSONPATH $.cooling.liquid_cooling_present �
 hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
 ```
 
-Ошибки item в 1.0.3: на стендах `RABST02` — 0 unsupported, 0 ошибок (314 items `hwmetrics.*`: 125 шаблонных + 189 LLD), `RABST03` — 0 ошибок (260 items: 125 + 135 LLD).
+Ошибки item в 1.0.3: на стендах `stand-01` — 0 unsupported, 0 ошибок (314 items `hwmetrics.*`: 125 шаблонных + 189 LLD), `stand-02` — 0 ошибок (260 items: 125 + 135 LLD).
 
 ## 4. Макросы
 
@@ -106,7 +106,7 @@ hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running
 | 19 | HwCollector: состояние оборудования не в норме | `last(...hwmetrics.summary.health)<>"ok"` |
 | 20 | HwCollector: обнаружены критические проблемы оборудования | `last(...hwmetrics.summary.issues_critical)>0` |
 
-`...` = `/HwCollector Hardware State/`; в opdata используется `{ITEM.LASTVALUE1}` (или `{ITEM.LASTVALUE2}` для составного выражения: триггер 17 — `Обороты: {ITEM.LASTVALUE2} об/мин` (HIGH), триггер 18 — `Помпа: {ITEM.LASTVALUE2} об/мин` (HIGH)). Триггеры 1–3 висят на `hwmetrics.collected_at`, поэтому реально отражают остановку службы, а не потерю отдельного сенсора. Триггер 17 срабатывает только при наличии cpu-сенсора (`cpu_fan_present=1`): на платах без CPU-вентилятора (RABST03) он остаётся в OK.
+`...` = `/HwCollector Hardware State/`; в opdata используется `{ITEM.LASTVALUE1}` (или `{ITEM.LASTVALUE2}` для составного выражения: триггер 17 — `Обороты: {ITEM.LASTVALUE2} об/мин` (HIGH), триггер 18 — `Помпа: {ITEM.LASTVALUE2} об/мин` (HIGH)). Триггеры 1–3 висят на `hwmetrics.collected_at`, поэтому реально отражают остановку службы, а не потерю отдельного сенсора. Триггер 17 срабатывает только при наличии cpu-сенсора (`cpu_fan_present=1`): на платах без CPU-вентилятора (stand-02) он остаётся в OK.
 
 ## 6. Триггеры Inventory (20 обычных)
 
@@ -169,31 +169,31 @@ hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running
 | State: числовые метрики (температуры, напряжения, загрузки, объёмы) | 7d | 7d | Есть триггеры порогов |
 | State: строки и идентификаторы (модели, версии, статусы) | 1d | 0 | `DISCARD_UNCHANGED_HEARTBEAT` |
 | State: счётчики-структуры (`cpu.cores`, `threads`, `slots_*`, `gpu.count`, `fans_total`) | 7d | 0 | |
-| Inventory: все items и прототипы | 30d | 0 | Хеши и счётчики — с триггерами `change()` |
+| Inventory: все items и прототипы | 1d | 0 | Снижено с 30d для S/N, UUID, CPUID, P/N, прошивок и хешей; `change()`-триггеры работают |
 
 ## 10. Импорт, обновление и привязка
 
 1. Импорт через UI: **Data collection → Templates → Import** — по очереди оба YAML.
 2. Привязка: **Data collection → Hosts → <хост> → Templates** — добавить **оба** шаблона; у хоста должен быть интерфейс **Zabbix agent** (TCP 10050) на целевой ПК.
-3. Обновление уже привязанных шаблонов на работающем стенде — **in-place импорт** `tools\template_source.json` через API `configuration.import` (`format=json`, `rules.templates.updateExisting=true`) по стабильным UUID, затем экспорт YAML через `configuration.export` и выравнивание файлов в `deploy\`/`dist\`. Импорт YAML через API на стенде зависает (>45 с) — YAML использовать для UI и резервной копии. **Важно (Zabbix 8):** при `updateExisting=true` items обновляются по UUID, но триггер с изменённым выражением создаётся заново с новым `triggerid`, а старый остаётся — после импорта 1.0.3 на каждом хосте/шаблоне нужно удалить старый триггер «HwCollector: вентилятор CPU не вращается» (в его выражении нет `hwmetrics.cooling.cpu_fan_present`), оставив новый (`last(...cpu_fan_present)=1 and last(...cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`).
-4. **Не запускать** полный `tests\build_template.ps1` на production-стенде: скрипт удаляет шаблоны и создаёт их заново с новыми `templateid`, привязка к хостам теряется, обнаруженные LLD-items пересоздаются. Полный запуск допустим только для генерации `template_source.json` и YAML при контролируемом пересоздании Stand.
+3. Обновление уже привязанных шаблонов на работающем стенде — **in-place импорт** через `tests\build_template.ps1 -InPlace` (или вручную `tools\template_source.json` через API `configuration.import` с `format=json`, `rules.templates.updateExisting=true`). Скрипт импортирует модель по стабильным UUID, **автоматически удаляет дубли обычных триггеров и прототипов** (оставляет объект с UUID из модели), затем экспортирует канонический YAML в `deploy\`. Для Zabbix 7.0/7.4 копии `*_7.0.yaml` синхронизируются заменой `version: '8.0'` на `'7.0'`. Импорт YAML через API на стенде зависает (>45 с) — YAML использовать для UI и резервной копии. **Важно (Zabbix 8):** при `updateExisting=true` items обновляются по UUID, но триггер с изменённым выражением может создаться заново с новым `triggerid`, а старый остаться; `-InPlace` удаляет такие дубли автоматически (например, старый «HwCollector: вентилятор CPU не вращается» без `cpu_fan_present`). Если импорт выполнялся без скрипта — удалите старый триггер вручную, оставив один триггер с выражением `last(...cooling.cpu_fan_present)=1 and last(...cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`.
+4. **Не запускать** полный `tests\build_template.ps1` на production-стенде: скрипт удаляет шаблоны и создаёт их заново с новыми `templateid`, привязка к хостам теряется, обнаруженные LLD-items пересоздаются. Для обновления существующих шаблонов используйте `-InPlace`; для офлайн-генерации `tools\template_source.json` — `-SkipImport`. Параметры подключения (`-Server`, `-User`, `-Password` или `ZABBIX_URL`, `ZABBIX_USER`, `ZABBIX_PASSWORD`) в репозитории не заданы.
 5. После пересборки шаблонов пересобрать дистрибутив (`tests\build_exe.ps1`), чтобы обновить YAML внутри `payload.zip` и setup exe.
 
 Проверка привязки (API): `host.get` с `selectParentTemplates: [templateid, name]` — должны присутствовать оба шаблона. Параметр `selectTemplates` в Zabbix 8.0 не используется.
 
 ## 11. Контрольные числа приёмки 1.0.3
 
-Стенд `RABST02` (hostid 10834, `192.168.0.195`):
+Стенд `stand-01`:
 
 - Items с ключами `hwmetrics.*`: **314** = **125 шаблонных** (77 State + 48 Inventory) + **189 обнаруженных LLD** (State 107, Inventory 82).
 - Ошибок/unsupported items: **0**; LLD-правил с ошибками: **0** (11 правил).
 - Триггеры HwCollector: **40 обычных** (20 State + 20 Inventory) + **69 обнаруженных LLD** (50 State + 19 Inventory) = **109**; всего триггеров на хосте 118 (ещё 9 — от посторонних шаблонов ORTP); PROBLEM: **0**.
 - Значения: `hwmetrics.collector.version = 1.0.3`, `hwmetrics.cpu.max_clock` — числовой, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`.
 
-Стенд `RABST03` (hostid 10862, `192.168.0.146`, доступ через Zabbix `system.run`):
+Стенд `stand-02`:
 
 - Items с ключами `hwmetrics.*`: **260** = 125 шаблонных + **135 LLD** (State 65, Inventory 70); ошибок items и LLD — **0**.
 - Триггеры HwCollector: **79** = 40 обычных + **39 LLD** (State 23, Inventory 16); PROBLEM: **0**.
 - Значения: `hwmetrics.cooling.cpu_fan_present = 0`, `hwmetrics.cooling.cpu_fan_rpm = 0`, `hwmetrics.cooling.fans_total = 5`, `hwmetrics.platform.kind = desktop`, `hwmetrics.board.chipset = Intel H77`, `hwmetrics.inv.config_hash = b14f80a481b77393`, `hwmetrics.inv.disks = 3`, `hwmetrics.inv.components_total = 9`.
 
-Проверочное ускорение: `task.create` с `type: 6` (check now) для master-items `hwmetrics.state.get` и `hwmetrics.inventory.get` (`request.itemid` — скаляр, например `{"type":6,"request":{"itemid":77419}}` для RABST02).
+Проверочное ускорение: `task.create` с `type: 6` (check now) для master-items `hwmetrics.state.get` и `hwmetrics.inventory.get` (`request.itemid` — id master-item на конкретном хосте).

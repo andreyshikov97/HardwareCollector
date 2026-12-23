@@ -36,7 +36,7 @@ Get-Content C:\ProgramData\HWCollector\logs\hwcollect.log -Tail 30 -Encoding UTF
 - в `hwcollector-service.log` есть строки `Collection finished: mode=State, exit=0, duration=..., fresh=True` и `mode=Inventory`;
 - оба JSON существуют, `schema=2`, `mode` соответствует документу, `collector.errors` пуст;
 - возраст `hw_state.json` не превышает `Service.StateIntervalMinutes` (15 мин) + длительность сбора, `hw_inventory.json` — `Service.InventoryIntervalHours` (12 ч);
-- `hw_state.json` ~10,3–13 КБ, `hw_inventory.json` ~9,5–11,4 КБ (RABST02: 13 000 / 11 399 Б; RABST03: 10 308 / 9 512 Б), `summary.health_status = ok`, `issues = []`, `platform.kind` заполнен (`desktop` на обоих стендах).
+- `hw_state.json` ~10,3–13 КБ, `hw_inventory.json` ~9,5–11,4 КБ (stand-01: 13 000 / 11 399 Б; stand-02: 10 308 / 9 512 Б), `summary.health_status = ok`, `issues = []`, `platform.kind` заполнен (`desktop` на обоих стендах).
 
 Полезно в ежедневную проверку добавить состояние драйвера PawnIO и наличие встроенных инструментов:
 
@@ -84,7 +84,7 @@ cd C:\ProgramData\HWCollector
 .\hwcollector.exe -Mode GetInventory
 ```
 
-- Глобальный мьютекс `Global\HwCollectorCollect` (fallback `Local\`) не даёт двум сборкам идти одновременно: ручной запуск во время планового сбора подождёт или завершится без перезаписи файла. На стендах ручной `-Mode State` занимает ~11–18 с (RABST02 ~18,3 с при 4 дисках и RTX 4080 SUPER, RABST03 ~11,2 с), `Inventory` ~11–16 с (RABST02 ~16,1 с, RABST03 ~11,3 с).
+- Глобальный мьютекс `Global\HwCollectorCollect` (fallback `Local\`) не даёт двум сборкам идти одновременно: ручной запуск во время планового сбора подождёт или завершится без перезаписи файла. На стендах ручной `-Mode State` занимает ~11–18 с (stand-01 ~18,3 с при 4 дисках и RTX 4080 SUPER, stand-02 ~11,2 с), `Inventory` ~11–16 с (stand-01 ~16,1 с, stand-02 ~11,3 с).
 - Режимы `GetState`/`GetInventory` никогда не запускают сбор — они лишь читают готовый файл, поэтому безопасны для отладки UserParameter.
 - Legacy-режимы `Stdout`, `File`, `Send`, `GetCached` сохранены для ручной диагностики и пишут/печатают полный внутренний документ без проекции.
 
@@ -111,39 +111,42 @@ UserParameter=hwmetrics.inventory.get,"C:\ProgramData\HWCollector\hwcollector.ex
 
 ## 5. Проверки через Zabbix API
 
-Токен: `user.login` (Admin) → `auth`; запросы — `POST http://192.168.0.166/api_jsonrpc.php` с `Content-Type: application/json-rpc`. Пример вспомогательного клиента (не входит в поставку) — `zbx.py` в `%TEMP%\opencode\hwc_dash`: `get(method, params)` и `call(method, params, token)`.
+Токен: `user.login` (учётная запись с правами API) → `auth`; запросы —
+`POST http://<zabbix-server>/api_jsonrpc.php` с `Content-Type: application/json-rpc`.
+Адрес, логин и пароль задавайте через параметры или переменные окружения
+(`ZABBIX_URL`, `ZABBIX_USER`, `ZABBIX_PASSWORD`); в репозитории они не хранятся.
 
-Типовые запросы:
+Типовые запросы (замените `<hostid>`, `<templateid-*>`, `<itemid-*>` на реальные id):
 
 | Что проверить | Метод | Ключевые параметры |
 |---|---|---|
 | Привязанные шаблоны хоста | `host.get` | `output: [hostid, host]`, `selectParentTemplates: [templateid, name]` |
-| Items хоста | `item.get` | `hostids: [10834]`, `output: [itemid, key_, name, state, error, flags, lastclock]` |
+| Items хоста | `item.get` | `hostids: [<hostid>]`, `output: [itemid, key_, name, state, error, flags, lastclock]` |
 | Ошибки items | `item.get` | фильтр по `hwmetrics.*`, затем `state != 0` или `error != ""` |
 | Обычные триггеры HwCollector | `trigger.get` | `hostids`, `selectItems: [key_]`, `flags = 0` |
 | Обнаруженные LLD-триггеры | `trigger.get` | `flags = 4`, группировка по (description, набор items) — поиск дублей |
-| Актуальные прототипы триггеров | `triggerprototype.get` | `hostids: [10863, 10864]` (id шаблонов State и Inventory), `expandExpression: true` |
-| Проблемы | `problem.get` | `hostids: [10834, 10862]`, `output: [eventid, name, severity, clock]` |
-| Ускоренный сбор | `task.create` | `type: 6`, `request: {itemid: 77419}` (RABST02 State) / `77420` (RABST02 Inventory), на RABST03 — `77796` / `77797` |
+| Актуальные прототипы триггеров | `triggerprototype.get` | `hostids: [<templateid-state>, <templateid-inventory>]`, `expandExpression: true` |
+| Проблемы | `problem.get` | `hostids: [<hostid-1>, <hostid-2>]`, `output: [eventid, name, severity, clock]` |
+| Ускоренный сбор | `task.create` | `type: 6`, `request: {itemid: <itemid-state>}` или `{itemid: <itemid-inventory>}` |
 
 Проверка «всё ли живо» без сбора:
 
 ```powershell
 # оба master-ключа и dependent-метка времени
 # hwmetrics.state.get / hwmetrics.inventory.get — history=0, lastclock может быть 0;
-# реальную свежесть смотрите по hwmetrics.collected_at[76807] и hwmetrics.inv.collected_at[77436] (RABST02).
+# реальную свежесть смотрите по hwmetrics.collected_at и hwmetrics.inv.collected_at.
 ```
 
-После `task.create` (type 6) на стенде RABST02: **314 items `hwmetrics.*`** (125 шаблонных + 189 LLD), 0 ошибок/unsupported HwCollector, `hwmetrics.collector.version = 1.0.3`, `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`; триггеры HwCollector — 109 (40 обычных + 69 LLD: 50 State + 19 Inventory), всего на хосте 118, `problem.get` по RABST02/RABST03 пуст. На стенде RABST03 — 260 items (125 + 135 LLD), 79 триггеров HwCollector (40 + 39), 0 ошибок.
+После `task.create` (type 6) на стенде stand-01: **314 items `hwmetrics.*`** (125 шаблонных + 189 LLD), 0 ошибок/unsupported HwCollector, `hwmetrics.collector.version = 1.0.3`, `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`; триггеры HwCollector — 109 (40 обычных + 69 LLD: 50 State + 19 Inventory), всего на хосте 118, `problem.get` по stand-01/stand-02 пуст. На стенде stand-02 — 260 items (125 + 135 LLD), 79 триггеров HwCollector (40 + 39), 0 ошибок.
 
-Посторонние ошибки на RABST02 (не HwCollector): items `hwmon_fan_rpms` / `hwmon_mb_temp` / `hwmon_volts_avcc3` и триггер `33276` «Проблема с кулером CPU» из шаблона ORTP (ошибка `item is not supported`), item `net.if.MACAddress`, LLD-правила `net.if.MACAddress.discavery*` и `smart.disk.discovery` — к HwCollector не относятся; все 11 LLD-правил HwCollector и все 125 шаблонных + LLD items HwCollector — без ошибок. На RABST03 посторонних ошибок и правил нет.
+Посторонние ошибки на stand-01 (не HwCollector): items `hwmon_fan_rpms` / `hwmon_mb_temp` / `hwmon_volts_avcc3` и триггер `<triggerid>` «Проблема с кулером CPU» из шаблона ORTP (ошибка `item is not supported`), item `net.if.MACAddress`, LLD-правила `net.if.MACAddress.discavery*` и `smart.disk.discovery` — к HwCollector не относятся; все 11 LLD-правил HwCollector и все 125 шаблонных + LLD items HwCollector — без ошибок. На stand-02 посторонних ошибок и правил нет.
 
 ## 6. Диагностика дублей LLD-триггеров
 
-В 1.0.2 дубли LLD-триггеров появлялись после in-place импорта/пересборки шаблонов, когда прототип менял выражение (`min(...,5m)` → `last()`), а осиротевший обнаруженный триггер с `templateid=0` оставался на хосте. После удаления осиротевших прототипов (на приёмке 1.0.2 удалены 19 дублей) и in-place обновления шаблонов 1.0.3 дубли не появляются. Если дубли всё же обнаружены (например, после ручных экспериментов с шаблонами), диагностика:
+В 1.0.2 дубли LLD-триггеров появлялись после in-place импорта/пересборки шаблонов, когда прототип менял выражение (`min(...,5m)` → `last()`), а осиротевший обнаруженный триггер с `templateid=0` оставался на хосте. После удаления осиротевших прототипов (на приёмке 1.0.2 удалены 19 дублей) и in-place обновления шаблонов 1.0.3 дубли не появляются. Для in-place импорта используйте `build_template.ps1 -InPlace`: после импорта скрипт автоматически удаляет дубли обычных триггеров и прототипов, оставляя объект, UUID которого совпадает с моделью шаблона. Если дубли всё же обнаружены (например, после ручных экспериментов с шаблонами), диагностика:
 
 ```python
-trs = get("trigger.get", {"hostids": [10834], "flags": 4,
+trs = get("trigger.get", {"hostids": [<hostid>], "flags": 4,
                           "output": ["triggerid","description","expression","value","lastchange"],
                           "selectItems": ["key_"], "expandExpression": True})
 g = {}
@@ -153,10 +156,10 @@ for t in trs:
 dups = {k: v for k, v in g.items() if len(v) > 1}
 ```
 
-- У дублей различаются `expression` (старые — `min(...,5m)`/`avg(...,5m)`/`min(...,30m)`/`min(...,3m)` или выражения без актуальных условий, актуальные — `last()`, `avg(...,#3)`, `last(...)`) и `triggerid`. Удалять только старые, предварительно убедившись, что они `flags=4`, `value=0`, `lastchange=0` и висят на `hwmetrics.*`-items; актуальные прототипы сверять через `triggerprototype.get` (`hostids`: 10863/10864, `expandExpression=true`).
+- У дублей различаются `expression` (старые — `min(...,5m)`/`avg(...,5m)`/`min(...,30m)`/`min(...,3m)` или выражения без актуальных условий, актуальные — `last()`, `avg(...,#3)`, `last(...)`) и `triggerid`. Удалять только старые, предварительно убедившись, что они `flags=4`, `value=0`, `lastchange=0` и висят на `hwmetrics.*`-items; актуальные прототипы сверять через `triggerprototype.get` (`hostids`: id шаблонов State/Inventory, `expandExpression=true`).
 - Удаление: `trigger.delete` со списком `triggerid`.
-- Контрольные числа после обновления 1.0.3: на `RABST02` — 69 обнаруженных LLD-триггеров HwCollector (50 State + 19 Inventory) и 0 дублей; на `RABST03` — 39 (23 State + 16 Inventory) и 0 дублей. После удаления повторить `trigger.get` и `task.create` (type 6) и убедиться, что удалённые не пересоздались.
-- Отдельно: после in-place импорта шаблона State 1.0.3 с изменённым выражением общего триггера «HwCollector: вентилятор CPU не вращается» Zabbix создаёт новый триггер, оставляя старый (без `cpu_fan_present`). Старый нужно удалить — иначе на платах без CPU-вентилятора (RABST03) он будет ложно срабатывать; в шаблоне должен остаться один триггер с выражением `last(...cooling.cpu_fan_present)=1 and last(...cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`.
+- Контрольные числа после обновления 1.0.3: на `stand-01` — 69 обнаруженных LLD-триггеров HwCollector (50 State + 19 Inventory) и 0 дублей; на `stand-02` — 39 (23 State + 16 Inventory) и 0 дублей. После удаления повторить `trigger.get` и `task.create` (type 6) и убедиться, что удалённые не пересоздались.
+- Отдельно: после in-place импорта шаблона State 1.0.3 с изменённым выражением общего триггера «HwCollector: вентилятор CPU не вращается» Zabbix создаёт новый триггер, оставляя старый (без `cpu_fan_present`). Скрипт `build_template.ps1 -InPlace` удаляет такой дубль автоматически; вручную старый удалять нужно только при импорте без скрипта. В шаблоне должен остаться один триггер с выражением `last(...cooling.cpu_fan_present)=1 and last(...cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`.
 
 ## 7. Типовые проблемы
 
@@ -172,7 +175,7 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 | Лишние дубли LLD-триггеров после импорта шаблона | Старые обнаруженные триггеры от прежних прототипов | Удалить через `trigger.delete` (раздел 6) |
 | `unsupported item` после смены шаблона | Прототип/JSONPath изменён, нет пути или значения | `item.get` с `error`, сверить с `tpl_ref.txt`, in-place импорт обновлённого `template_source.json` |
 | Пустые `cooling`/`voltages` (`fans = []`, нет сенсоров `Motherboard`) | Не установлен или не запущен драйвер PawnIO (LHM 0.9.6 без него не отдаёт SuperIO/EC-сенсоры) | `Get-Service PawnIO`; при необходимости `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`, `Start-Service PawnIO`; переустановить setup без `-SkipPawnIO` |
-| `hwmetrics.cooling.cpu_fan_present = 0` / `cpu_fan_rpm = 0` | На плате нет отдельного сенсора CPU-вентилятора (например, RABST03: 5 системных вентиляторов) | Штатное поведение: общий триггер «вентилятор CPU не вращается» не срабатывает; сенсоры видны в `hwmetrics.fan.rpm[*]` |
+| `hwmetrics.cooling.cpu_fan_present = 0` / `cpu_fan_rpm = 0` | На плате нет отдельного сенсора CPU-вентилятора (например, stand-02: 5 системных вентиляторов) | Штатное поведение: общий триггер «вентилятор CPU не вращается» не срабатывает; сенсоры видны в `hwmetrics.fan.rpm[*]` |
 | `hwmetrics.cooling.pump_present = 0`, `liquid_present = 0` | Пустой разъём помпы (0 об/мин) или СЖО отсутствует | Штатное поведение: `pump_present = true` только при вращении помпы либо AIO-устройстве при наличии сенсора помпы |
 | `hwmetrics.board.chipset = Unknown` (source `none`) | Код чипсета не распознан ни в PnP-именах, ни в модели платы | Проверить `Win32_PnPEntity` (LPC/eSPI/ISA bridge/FCH/PCH) и `motherboard.product`; при необходимости дополнить списки в `Get-HwChipset` (`src\lib\Providers.ps1`) |
 | В логе `smartctl skipped: native SMART coverage ...` | `SmartCtlOnlyIfNeeded = true`, нативные ATA WMI + LHM NVMe покрывают все диски | Штатное DEBUG-сообщение, действий не требуется |
@@ -202,6 +205,6 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 ## 10. Регламент после изменений
 
 1. Правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.3.exe`).
-2. Правки в `tests\build_template.ps1` → генерация `tools\template_source.json` → in-place импорт через API → экспорт YAML в `deploy\` и `dist\` → пересборка дистрибутива.
+2. Правки в `tests\build_template.ps1` → генерация `tools\template_source.json` (`-SkipImport`) → in-place импорт через API с автоочисткой дублей (`-InPlace`) → экспорт YAML в `deploy\` и синхронизация копий `*_7.0.yaml` → пересборка дистрибутива (`tests\build_exe.ps1`).
 3. После установки на стенд: проверка службы `HwCollector` и `PawnIO`, обоих JSON, обоих UserParameter, `Latest data`, `trigger.get` (0 дублей, 0 ошибок), `problem.get` пуст.
 4. Обновить [CHANGELOG.md](../CHANGELOG.md) и документацию при изменении поведения или состава метрик.

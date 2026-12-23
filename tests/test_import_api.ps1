@@ -1,6 +1,12 @@
+param(
+    [string]$Server = $env:ZABBIX_URL,
+    [string]$Token = $env:ZABBIX_TOKEN
+)
 $ErrorActionPreference = 'Stop'
-$server = 'http://192.168.0.166/api_jsonrpc.php'
-$token = 'd4430aa91c80bc2e1ff2381b7d4aa67d'
+if (-not $Server) { throw 'Zabbix API URL is not set. Pass -Server or set ZABBIX_URL.' }
+if (-not $Token) { throw 'Zabbix API token is not set. Pass -Token or set ZABBIX_TOKEN.' }
+$server = $Server
+$token = $Token
 
 function Invoke-ZbxApi {
     param([string]$Method, $Params, [string]$AuthToken)

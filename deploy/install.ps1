@@ -54,6 +54,12 @@ if ([string]::IsNullOrWhiteSpace($selfPath)) { $selfPath = Join-Path (Get-Locati
 $deployRoot = Split-Path -Parent $selfPath
 $projectRoot = Split-Path -Parent $deployRoot
 
+# Pinned SHA256 hashes of bundled third-party executables (see
+# tools\checksums.sha256). The installer never executes or deploys a bundled
+# helper whose hash does not match.
+$script:ExpectedSmartctlSha256 = 'B5DB94E5082C042BE44994B7A4FA8F7B5C8E713B2AB1C9A560D8F7A7995EA27D'
+$script:ExpectedPawnIoSha256 = '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032'
+
 function Write-Step {
     param([string]$Message)
     if (-not $Quiet) { Write-Host ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $Message) }
@@ -329,8 +335,13 @@ try {
     if (-not $SkipSmartCtl) {
         $smartctlSource = Join-Path $payloadRoot 'tools\smartctl\smartctl.exe'
         if (Test-Path -LiteralPath $smartctlSource -PathType Leaf) {
-            Copy-FileRobust -Source $smartctlSource -Destination $smartctlExe | Out-Null
-            Write-Step 'Bundled smartctl.exe deployed (tools\smartctl\smartctl.exe).'
+            $smartctlHash = Get-SafeHash -Path $smartctlSource
+            if ($smartctlHash -ne $script:ExpectedSmartctlSha256) {
+                Write-Warning ("Bundled smartctl.exe SHA256 mismatch (expected {0}, got {1}); skipped deployment." -f $script:ExpectedSmartctlSha256, $smartctlHash)
+            } else {
+                Copy-FileRobust -Source $smartctlSource -Destination $smartctlExe | Out-Null
+                Write-Step 'Bundled smartctl.exe deployed (tools\smartctl\smartctl.exe), SHA256 verified.'
+            }
         } else {
             Write-Warning 'Bundled smartctl.exe is missing in the payload; native SMART providers will be used.'
         }
@@ -340,32 +351,42 @@ try {
         if (-not (Test-Path -LiteralPath $pawnioSource -PathType Leaf)) {
             Write-Warning 'Bundled PawnIO_setup.exe is missing in the payload; LHM SuperIO sensors may stay empty.'
         } else {
-            Copy-FileRobust -Source $pawnioSource -Destination $pawnioSetup | Out-Null
-            $pawnioService = Get-Service -Name 'PawnIO' -ErrorAction SilentlyContinue
-            if ($pawnioService -and $pawnioService.Status -eq 'Running') {
-                Write-Step 'PawnIO driver is already installed and running.'
-            } elseif ($pawnioService) {
-                try {
-                    Start-Service -Name 'PawnIO' -ErrorAction Stop
-                    Write-Step 'PawnIO driver started.'
-                } catch {
-                    Write-Warning ("PawnIO service exists but could not be started: {0}" -f $_.Exception.Message)
-                }
+            $pawnioHash = Get-SafeHash -Path $pawnioSource
+            $pawnioSignatureValid = $false
+            try {
+                $pawnioSig = Get-AuthenticodeSignature -LiteralPath $pawnioSource -ErrorAction Stop
+                $pawnioSignatureValid = ($pawnioSig.Status -eq 'Valid')
+            } catch { }
+            if ($pawnioHash -ne $script:ExpectedPawnIoSha256 -or -not $pawnioSignatureValid) {
+                Write-Warning ("Bundled PawnIO_setup.exe failed integrity check (SHA256 expected {0}, got {1}; signature valid: {2}); skipped." -f $script:ExpectedPawnIoSha256, $pawnioHash, $pawnioSignatureValid)
             } else {
-                Write-Step 'Installing PawnIO driver (LibreHardwareMonitor SuperIO sensors)...'
-                $pawnioProcess = Start-Process -FilePath $pawnioSetup -ArgumentList '-install', '-silent' -Wait -PassThru -ErrorAction Stop
-                if ($pawnioProcess.ExitCode -ne 0) {
-                    Write-Warning ("PawnIO installer exited with code {0}; LHM SuperIO sensors (fans, CMOS, rails) may stay empty." -f $pawnioProcess.ExitCode)
+                Copy-FileRobust -Source $pawnioSource -Destination $pawnioSetup | Out-Null
+                $pawnioService = Get-Service -Name 'PawnIO' -ErrorAction SilentlyContinue
+                if ($pawnioService -and $pawnioService.Status -eq 'Running') {
+                    Write-Step 'PawnIO driver is already installed and running.'
+                } elseif ($pawnioService) {
+                    try {
+                        Start-Service -Name 'PawnIO' -ErrorAction Stop
+                        Write-Step 'PawnIO driver started.'
+                    } catch {
+                        Write-Warning ("PawnIO service exists but could not be started: {0}" -f $_.Exception.Message)
+                    }
                 } else {
-                    $deadline = (Get-Date).AddSeconds(20)
-                    do {
-                        Start-Sleep -Milliseconds 500
-                        $pawnioService = Get-Service -Name 'PawnIO' -ErrorAction SilentlyContinue
-                    } while (-not $pawnioService -and (Get-Date) -lt $deadline)
-                    if ($pawnioService) {
-                        Write-Step 'PawnIO driver installed.'
+                    Write-Step 'Installing PawnIO driver (LibreHardwareMonitor SuperIO sensors)...'
+                    $pawnioProcess = Start-Process -FilePath $pawnioSetup -ArgumentList '-install', '-silent' -Wait -PassThru -ErrorAction Stop
+                    if ($pawnioProcess.ExitCode -ne 0) {
+                        Write-Warning ("PawnIO installer exited with code {0}; LHM SuperIO sensors (fans, CMOS, rails) may stay empty." -f $pawnioProcess.ExitCode)
                     } else {
-                        Write-Warning 'PawnIO installer returned 0, but the PawnIO service is still missing.'
+                        $deadline = (Get-Date).AddSeconds(20)
+                        do {
+                            Start-Sleep -Milliseconds 500
+                            $pawnioService = Get-Service -Name 'PawnIO' -ErrorAction SilentlyContinue
+                        } while (-not $pawnioService -and (Get-Date) -lt $deadline)
+                        if ($pawnioService) {
+                            Write-Step 'PawnIO driver installed.'
+                        } else {
+                            Write-Warning 'PawnIO installer returned 0, but the PawnIO service is still missing.'
+                        }
                     }
                 }
             }

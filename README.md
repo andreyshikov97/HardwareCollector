@@ -37,12 +37,13 @@
   состояния и контроль устаревания/отсутствия данных.
 - **Поставка 1.0.3** — скомпилированные `.exe`: `hwcollector.exe`,
   `hwcollector-service.exe`, `install.exe`, `uninstall.exe` и единый установочный
-  пакет `HwCollector-Setup-1.0.3.exe` (6 494 208 Б).
+  пакет `HwCollector-Setup-1.0.3.exe` (6 494 720 Б).
 
 ## Быстрый старт
 
-1. Скопировать на целевой ПК `dist\HwCollector-Setup-1.0.3.exe` в ASCII-путь
-   (например, `C:\Dist`) и запустить его от имени администратора:
+1. Скачать `HwCollector-Setup-1.0.3.exe` со страницы **GitHub Releases**
+   (артефакты сборки не хранятся в git; локальная сборка создаёт их в `dist\`),
+   скопировать в ASCII-путь (например, `C:\Dist`) и запустить от имени администратора:
 
    ```powershell
    cd C:\Dist
@@ -56,7 +57,7 @@
    ```
 
 2. Импортировать в Zabbix 8.0 **оба** шаблона (они устанавливаются в
-   `C:\ProgramData\HWCollector\` и лежат в `dist\`):
+   `C:\ProgramData\HWCollector\`; исходники — в `deploy\`):
    - `zabbix_template_hwcollector_state.yaml` → `HwCollector Hardware State`;
    - `zabbix_template_hwcollector_inventory.yaml` → `HwCollector Hardware Inventory`.
 3. Привязать оба шаблона к хосту (или группе хостов) с интерфейсом Zabbix agent,
@@ -73,8 +74,9 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 задача `HWCollector`, шаблон `zabbix_template_hwcollector.yaml` и кэш
 `out\hw_metrics.json` удаляются; старый шаблон `HwCollector Hardware Metrics`
 нужно отвязать/удалить в Zabbix вручную. При обновлении с 1.0.2 шаблоны
-обновляются in-place импортом `tools\template_source.json`, а старый триггер
-«вентилятор CPU не вращается» (до 1.0.3) удаляется на хостах вручную.
+обновляются in-place импортом `tools\template_source.json` (`tests\build_template.ps1 -InPlace`),
+который автоматически удаляет дубли триггеров и прототипов; вручную старый
+триггер «вентилятор CPU не вращается» удалять нужно только при импорте без скрипта.
 
 ## Интервалы и макросы
 
@@ -136,12 +138,12 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
   `cpu`; DDR3 при 1.2–1.45 В → `DDR3L`; расширенная карта типов памяти; исправлены
   смещения SMBIOS type 3; `Get-HwChipset` покрывает Intel 5–300 серий, legacy
   Intel/AMD и источники `pnp`/`pnp_name`/`board_model`.
-- **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 208 Б, SHA256
-  `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`;
+- **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 720 Б, SHA256
+  `5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`;
   `hwcollector.exe` 213 504 Б, `hwcollector-service.exe` 12 800 Б.
-- **Приёмка:** `RABST02` — 314 items `hwmetrics.*` (125 шаблонных + 189 LLD),
+- **Приёмка:** `stand-01` — 314 items `hwmetrics.*` (125 шаблонных + 189 LLD),
   109 триггеров HwCollector (40 обычных + 69 LLD), всего на хосте 118
-  триггеров, 0 unsupported/ошибок, 0 PROBLEM; `RABST03` — 260 items
+  триггеров, 0 unsupported/ошибок, 0 PROBLEM; `stand-02` — 260 items
   (125 + 135), 79 триггеров (40 + 39), 0 ошибок, 0 PROBLEM.
 
 ### 1.0.2 (19.12.2026)
@@ -190,19 +192,20 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 ## Состав
 
 ```
-dist\       готовый пакет: HwCollector-Setup-1.0.3.exe, hwcollector.exe,
-            hwcollector-service.exe, install.exe, uninstall.exe, config\, lib\,
-            tools\pawnio\PawnIO_setup.exe, tools\smartctl\smartctl.exe,
-            zabbix_template_hwcollector_state.yaml,
-            zabbix_template_hwcollector_inventory.yaml
+.gitignore  исключает локальные артефакты: dist\, build\, logs\, out\
 src\        исходные PowerShell-модули коллектора и HwCollectorService.cs
 deploy\     исходные install/uninstall/setup и канонические YAML обоих шаблонов
-tests\      build_exe.ps1, build_template.ps1 и отладочные скрипты
+tests\      build_exe.ps1, build_template.ps1, verify_checksums.ps1 и отладочные скрипты
 docs\       документация
 presentation\ презентация HwCollector-1.0.3.pdf и материалы
 tools\      LibreHardwareMonitor runtime, template_source.json, pawnio\, smartctl\,
-            downloads\ (дистрибутивы-источники PawnIO и smartmontools 7.5)
+            downloads\ (дистрибутивы-источники PawnIO и smartmontools 7.5),
+            checksums.sha256 (SHA256-манифест сторонних бинарников)
 config\     конфигурация по умолчанию
+dist\       локальная сборка (не в git): HwCollector-Setup-1.0.3.exe и payload;
+            готовые артефакты публикуются в GitHub Releases
+build\      локальная сборка (не в git): merged-скрипт и payload.zip
+logs\       локальные логи (не в git)
 ```
 
 ## Требования
@@ -221,6 +224,11 @@ SMART + LHM NVMe) он не запускается (`SmartCtlOnlyIfNeeded=true`)
 работают нативный ATA SMART, LHM NVMe и `Get-StorageReliabilityCounter`. Полный
 запуск `tests\build_template.ps1` пересоздаёт шаблоны с новыми templateid и
 отвязывает хосты; для обновления уже привязанных шаблонов используйте in-place
-импорт из `tools\template_source.json` по стабильным UUID. Подписание exe и
-совместимость с AV/EDR описаны в [docs/06-roadmap.md](docs/06-roadmap.md);
+импорт из `tools\template_source.json` по стабильным UUID (автоматически, с
+очисткой дублей триггеров: `tests\build_template.ps1 -InPlace`). Артефакты
+сборки (`dist\`, `build\`, `logs\`) в git не отслеживаются и публикуются в
+GitHub Releases. Целостность сторонних бинарников проверяется по
+`tools\checksums.sha256` (`tests\verify_checksums.ps1`, `tests\build_exe.ps1` и
+`deploy\install.ps1`). Подписание exe и совместимость с AV/EDR описаны в
+[docs/06-roadmap.md](docs/06-roadmap.md);
 подробности по шаблонам — в [docs/04-zabbix-template.md](docs/04-zabbix-template.md).

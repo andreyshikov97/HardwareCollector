@@ -13,21 +13,32 @@
       * generates the template object model;
       * writes tools\template_source.json with both source models;
       * imports it through configuration.import (format=json);
+      * removes duplicate template triggers / trigger prototypes left by an
+        in-place import (keeps objects whose UUID matches the source model);
       * exports the canonical YAML from Zabbix into
           deploy\zabbix_template_hwcollector_state.yaml
           deploy\zabbix_template_hwcollector_inventory.yaml.
 
-    Usage (from an elevated or normal prompt):
+    Connection settings are not stored in the repository. Pass -Server/-User/-Password
+    or set environment variables ZABBIX_URL / ZABBIX_USER / ZABBIX_PASSWORD.
+
+    Usage:
+      # offline model generation (no Zabbix API):
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.ps1 -SkipImport
+      # full re-creation on a test stand (deletes templates, loses host links):
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.ps1
+      # safe in-place update of already linked templates:
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.ps1 -InPlace
 #>
 [CmdletBinding()]
 param(
-    [string]$Server = 'http://192.168.0.166/api_jsonrpc.php',
-    [string]$User = 'Admin',
-    [string]$Password = 'zabbix',
+    [string]$Server = $env:ZABBIX_URL,
+    [string]$User = $env:ZABBIX_USER,
+    [string]$Password = $env:ZABBIX_PASSWORD,
     [string]$StateTemplateName = 'HwCollector Hardware State',
     [string]$InventoryTemplateName = 'HwCollector Hardware Inventory',
-    [switch]$SkipImport
+    [switch]$SkipImport,
+    [switch]$InPlace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -113,7 +124,7 @@ function New-InvItem {
         [Parameter(Mandatory = $true)][string]$Path,
         [string]$ValueType = 'CHAR',
         [string]$Units,
-        [string]$History = '30d',
+        [string]$History = '1d',
         [string]$Trends = '0',
         [string]$Component = 'inventory',
         [switch]$Heartbeat
@@ -185,7 +196,7 @@ function New-InvProto {
         [Parameter(Mandatory = $true)][string]$Path,
         [string]$ValueType = 'CHAR',
         [string]$Units,
-        [string]$History = '30d',
+        [string]$History = '1d',
         [string]$Trends = '0',
         [string]$Component = 'inventory',
         [string]$LldName,
@@ -693,8 +704,8 @@ Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: версия к�
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: имя узла' -Key 'hwmetrics.inv.system.hostname' -Path '$.system.hostname' -Component 'inventory.system')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: производитель компьютера' -Key 'hwmetrics.inv.system.manufacturer' -Path '$.system.manufacturer' -Component 'inventory.system')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: модель компьютера' -Key 'hwmetrics.inv.system.model' -Path '$.system.model' -Component 'inventory.system')
-Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер системы' -Key 'hwmetrics.inv.system.serial' -Path '$.system.serial_number' -Component 'inventory.system')
-Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: UUID системы' -Key 'hwmetrics.inv.system.uuid' -Path '$.system.uuid' -Component 'inventory.system')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер системы' -Key 'hwmetrics.inv.system.serial' -Path '$.system.serial_number' -Component 'inventory.system' -History '1d')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: UUID системы' -Key 'hwmetrics.inv.system.uuid' -Path '$.system.uuid' -Component 'inventory.system' -History '1d')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: имя ОС' -Key 'hwmetrics.inv.system.os' -Path '$.system.os_name' -ValueType 'TEXT' -Component 'inventory.system')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: версия ОС' -Key 'hwmetrics.inv.system.os_version' -Path '$.system.os_version' -Component 'inventory.system')
 
@@ -702,7 +713,7 @@ Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: версия О�
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: производитель материнской платы' -Key 'hwmetrics.inv.board.manufacturer' -Path '$.motherboard.manufacturer' -Component 'inventory.motherboard')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: модель материнской платы' -Key 'hwmetrics.inv.board.product' -Path '$.motherboard.product' -ValueType 'TEXT' -Component 'inventory.motherboard')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: артикул материнской платы' -Key 'hwmetrics.inv.board.part_number' -Path '$.motherboard.part_number' -Component 'inventory.motherboard')
-Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер материнской платы' -Key 'hwmetrics.inv.board.serial' -Path '$.motherboard.serial_number' -Component 'inventory.motherboard')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер материнской платы' -Key 'hwmetrics.inv.board.serial' -Path '$.motherboard.serial_number' -Component 'inventory.motherboard' -History '1d')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: ревизия материнской платы' -Key 'hwmetrics.inv.board.version' -Path '$.motherboard.version' -Component 'inventory.motherboard')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: чипсет' -Key 'hwmetrics.inv.board.chipset' -Path '$.motherboard.chipset' -Component 'inventory.motherboard')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: версия BIOS' -Key 'hwmetrics.inv.board.bios_version' -Path '$.motherboard.bios_version' -Component 'inventory.motherboard')
@@ -712,8 +723,8 @@ Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: дата BIOS' -
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: модель CPU' -Key 'hwmetrics.inv.cpu.name' -Path '$.cpu.name' -ValueType 'TEXT' -Component 'inventory.cpu')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: производитель CPU' -Key 'hwmetrics.inv.cpu.manufacturer' -Path '$.cpu.manufacturer' -Component 'inventory.cpu')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: артикул CPU' -Key 'hwmetrics.inv.cpu.part_number' -Path '$.cpu.part_number' -Component 'inventory.cpu')
-Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер CPU' -Key 'hwmetrics.inv.cpu.serial' -Path '$.cpu.serial_number' -Component 'inventory.cpu')
-Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: идентификатор CPU (CPUID)' -Key 'hwmetrics.inv.cpu.processor_id' -Path '$.cpu.processor_id' -Component 'inventory.cpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: серийный номер CPU' -Key 'hwmetrics.inv.cpu.serial' -Path '$.cpu.serial_number' -Component 'inventory.cpu' -History '1d')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: идентификатор CPU (CPUID)' -Key 'hwmetrics.inv.cpu.processor_id' -Path '$.cpu.processor_id' -Component 'inventory.cpu' -History '1d')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: сокет CPU' -Key 'hwmetrics.inv.cpu.socket' -Path '$.cpu.socket' -Component 'inventory.cpu')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: ядра CPU' -Key 'hwmetrics.inv.cpu.cores' -Path '$.cpu.cores' -ValueType 'UNSIGNED' -Component 'inventory.cpu')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: потоки CPU' -Key 'hwmetrics.inv.cpu.threads' -Path '$.cpu.threads' -ValueType 'UNSIGNED' -Component 'inventory.cpu')
@@ -799,7 +810,7 @@ $invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: производител
 $invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: артикул' -Key 'hwmetrics.inv.ram.part_number[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.part_number') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}' -Triggers @(
     (New-TriggerProto -Name 'RAM [{#RAM_SLOT}]: изменился артикул (замена модуля)' -Expression ('change(/{0}/hwmetrics.inv.ram.part_number[{{#RAM_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.memory' -Opdata 'P/N: {ITEM.LASTVALUE1}' -Description 'Изменился парт-номер модуля RAM в слоте {#RAM_SLOT}. Возможна замена модуля ОЗУ. Сверьте значения и подтвердите замену.')
 )
-$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: серийный номер' -Key 'hwmetrics.inv.ram.serial[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.serial_number') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}' -Triggers @(
+$invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: серийный номер' -Key 'hwmetrics.inv.ram.serial[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.serial_number') -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}' -History '1d' -Triggers @(
     (New-TriggerProto -Name 'RAM [{#RAM_SLOT}]: изменился серийный номер (замена модуля)' -Expression ('change(/{0}/hwmetrics.inv.ram.serial[{{#RAM_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.memory' -Opdata 'S/N: {ITEM.LASTVALUE1}' -Description 'Изменился серийный номер модуля RAM в слоте {#RAM_SLOT}. Модуль ОЗУ заменён. Сверьте S/N и подтвердите замену.')
 )
 $invRamProtos += New-InvProto -Name 'RAM [{#RAM_SLOT}]: объём' -Key 'hwmetrics.inv.ram.size[{#RAM_ID}]' -Path ('$.memory.modules_map.{#RAM_ID}.size_gb') -ValueType 'FLOAT' -Units 'GB' -Component 'inventory.memory' -LldName 'slot' -LldValue '{#RAM_ID}'
@@ -830,10 +841,10 @@ $invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: артикул (P/N)' -K
     (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: изменился артикул (замена видеокарты)' -Expression ('change(/{0}/hwmetrics.inv.gpu.pn[{{#GPU_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.gpu' -Opdata 'P/N: {ITEM.LASTVALUE1}' -Description 'Изменился артикул (P/N) GPU {#GPU_NAME}. Возможна замена видеокарты. Сверьте P/N и подтвердите замену.')
 )
 $invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: источник P/N' -Key 'hwmetrics.inv.gpu.pn_source[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.pn_source') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
-$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: серийный номер' -Key 'hwmetrics.inv.gpu.serial[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.serial_number') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: серийный номер' -Key 'hwmetrics.inv.gpu.serial[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.serial_number') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -History '1d' -Triggers @(
     (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: изменился серийный номер (замена видеокарты)' -Expression ('change(/{0}/hwmetrics.inv.gpu.serial[{{#GPU_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.gpu' -Opdata 'S/N: {ITEM.LASTVALUE1}' -Description 'Изменился серийный номер GPU {#GPU_NAME}. Видеокарта заменена. Сверьте S/N и подтвердите замену.')
 )
-$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: UUID' -Key 'hwmetrics.inv.gpu.uuid[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.uuid') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Triggers @(
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: UUID' -Key 'hwmetrics.inv.gpu.uuid[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.uuid') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -History '1d' -Triggers @(
     (New-TriggerProto -Name 'GPU [{#GPU_NAME}]: изменился UUID' -Expression ('change(/{0}/hwmetrics.inv.gpu.uuid[{{#GPU_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.gpu' -Opdata 'UUID: {ITEM.LASTVALUE1}' -Description 'Изменился UUID GPU {#GPU_NAME}. Возможна замена видеокарты или смена устройства в слоте.')
 )
 $invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: PnP Device ID' -Key 'hwmetrics.inv.gpu.pnp_device_id[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.pnp_device_id') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
@@ -861,7 +872,7 @@ $invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: производ
 $invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: артикул (P/N)' -Key 'hwmetrics.inv.disk.part_number[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.part_number') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
     (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: изменился артикул (замена накопителя)' -Expression ('change(/{0}/hwmetrics.inv.disk.part_number[{{#DISK_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.storage' -Opdata 'P/N: {ITEM.LASTVALUE1}' -Description 'Изменился артикул (P/N) диска [{#DISK_MODEL}]. Возможна замена накопителя. Сверьте P/N и подтвердите замену.')
 )
-$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: серийный номер' -Key 'hwmetrics.inv.disk.serial[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.serial_number') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
+$invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: серийный номер' -Key 'hwmetrics.inv.disk.serial[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.serial_number') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -History '1d' -Triggers @(
     (New-TriggerProto -Name 'Диск [{#DISK_MODEL}]: изменился серийный номер (замена накопителя)' -Expression ('change(/{0}/hwmetrics.inv.disk.serial[{{#DISK_ID}}])<>0' -f $TI) -Priority 'WARNING' -Component 'inventory.storage' -Opdata 'S/N: {ITEM.LASTVALUE1}' -Description 'Изменился серийный номер диска [{#DISK_MODEL}]. Накопитель заменён. Сверьте S/N и подтвердите замену.')
 )
 $invDiskProtos += New-InvProto -Name 'Диск [{#DISK_MODEL}]: прошивка' -Key 'hwmetrics.inv.disk.firmware[{#DISK_ID}]' -Path ('$.storage.storage_map.{#DISK_ID}.firmware') -Component 'inventory.storage' -LldName 'disk' -LldValue '{#DISK_ID}' -Triggers @(
@@ -936,6 +947,9 @@ Write-Host ("State:     items={0}, triggers={1}, discovery rules={2}" -f $items.
 Write-Host ("Inventory: items={0}, triggers={1}, discovery rules={2}" -f $invItems.Count, $invTriggers.Count, 3)
 
 if (-not $SkipImport) {
+    if (-not $Server) { throw 'Zabbix API URL is not set. Pass -Server or set ZABBIX_URL.' }
+    if (-not $User) { throw 'Zabbix API user is not set. Pass -User or set ZABBIX_USER.' }
+    if (-not $Password) { throw 'Zabbix API password is not set. Pass -Password or set ZABBIX_PASSWORD.' }
     $api = $Server
     $loginBody = @{ jsonrpc = '2.0'; method = 'user.login'; params = @{ username = $User; password = $Password }; id = 1 } | ConvertTo-Json -Depth 5 -Compress
     $token = (Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($loginBody)) -TimeoutSec 30).result
@@ -951,12 +965,70 @@ if (-not $SkipImport) {
         return $resp.result
     }
 
+    function Remove-DuplicateTemplateTriggers {
+        param(
+            [string]$TemplateId,
+            [string]$TemplateName,
+            [object]$TemplateModel
+        )
+        $expectedTriggers = @{}
+        foreach ($item in @($TemplateModel['items'])) {
+            foreach ($tr in @($item['triggers'])) {
+                if ($tr -and $tr['name']) { $expectedTriggers[[string]$tr['name']] = [string]$tr['uuid'] }
+            }
+        }
+        $expectedPrototypes = @{}
+        foreach ($rule in @($TemplateModel['discovery_rules'])) {
+            foreach ($proto in @($rule['item_prototypes'])) {
+                foreach ($tr in @($proto['trigger_prototypes'])) {
+                    if ($tr -and $tr['name']) { $expectedPrototypes[[string]$tr['name']] = [string]$tr['uuid'] }
+                }
+            }
+        }
+        $checks = @(
+            @{ GetMethod = 'trigger.get'; DeleteMethod = 'trigger.delete'; Expected = $expectedTriggers; Label = 'trigger' },
+            @{ GetMethod = 'triggerprototype.get'; DeleteMethod = 'triggerprototype.delete'; Expected = $expectedPrototypes; Label = 'trigger prototype' }
+        )
+        foreach ($check in $checks) {
+            $rows = @(Invoke-Zabbix -Method $check.GetMethod -Params @{ hostids = @($TemplateId); output = @('triggerid', 'description', 'expression', 'uuid') })
+            $groups = @($rows | Group-Object -Property description)
+            $toDelete = New-Object System.Collections.ArrayList
+            foreach ($group in $groups) {
+                if ($group.Count -le 1) { continue }
+                $trigName = [string]$group.Name
+                $keepUuid = [string]$check.Expected[$trigName]
+                if (-not $keepUuid) {
+                    Write-Warning ("Template '{0}': duplicate {1} '{2}' has no matching UUID in source model; skipped." -f $TemplateName, $check.Label, $trigName)
+                    continue
+                }
+                $keeper = @($group.Group | Where-Object { [string]$_.uuid -eq $keepUuid })
+                if ($keeper.Count -ne 1) {
+                    Write-Warning ("Template '{0}': cannot pick source {1} '{2}' by UUID {3}; skipped." -f $TemplateName, $check.Label, $trigName, $keepUuid)
+                    continue
+                }
+                foreach ($extra in @($group.Group | Where-Object { [string]$_.triggerid -ne [string]$keeper[0].triggerid })) {
+                    [void]$toDelete.Add([string]$extra.triggerid)
+                    Write-Host ("Duplicate {0} '{1}' in '{2}': removing triggerid={3}, uuid={4} (kept triggerid={5}, uuid={6})." -f $check.Label, $trigName, $TemplateName, $extra.triggerid, $extra.uuid, $keeper[0].triggerid, $keeper[0].uuid)
+                }
+            }
+            if ($toDelete.Count -gt 0) {
+                [void](Invoke-Zabbix -Method $check.DeleteMethod -Params @($toDelete.ToArray()))
+                Write-Host ("Removed {0} duplicate {1}(s) from template '{2}'." -f $toDelete.Count, $check.Label, $TemplateName)
+            } else {
+                Write-Host ("No duplicate {0}s found in template '{1}'." -f $check.Label, $TemplateName)
+            }
+        }
+    }
+
     $templateTargets = @(
-        @{ Name = $T; YamlOut = $stateYamlOut },
-        @{ Name = $TI; YamlOut = $inventoryYamlOut }
+        @{ Name = $T; YamlOut = $stateYamlOut; Model = $stateTemplate },
+        @{ Name = $TI; YamlOut = $inventoryYamlOut; Model = $inventoryTemplate }
     )
 
-    # Remove previously imported copies of these templates (unlink from hosts first).
+    # Remove previously imported copies of these templates (full mode only).
+    if ($InPlace) {
+        Write-Host 'In-place import mode: existing templates are kept; duplicate triggers will be cleaned up after import.'
+    } else {
     foreach ($target in $templateTargets) {
         $existing = @(Invoke-Zabbix -Method 'template.get' -Params @{ output = @('templateid', 'host'); filter = @{ host = $target.Name } })
         foreach ($tpl in $existing) {
@@ -970,6 +1042,7 @@ if (-not $SkipImport) {
             [void](Invoke-Zabbix -Method 'template.delete' -Params @($tpl.templateid))
             Write-Host ("Existing template '{0}' deleted: {1}" -f $target.Name, $tpl.templateid)
         }
+    }
     }
 
     $importParams = @{
@@ -1001,6 +1074,7 @@ if (-not $SkipImport) {
         if ($created.Count -eq 0) { throw ("Template was imported but cannot be found: " + $target.Name) }
         $templateId = $created[0].templateid
         Write-Host ("Template '{0}' id: {1}" -f $target.Name, $templateId)
+        Remove-DuplicateTemplateTriggers -TemplateId $templateId -TemplateName $target.Name -TemplateModel $target.Model
         $yaml = Invoke-Zabbix -Method 'configuration.export' -Params @{ format = 'yaml'; options = @{ templates = @($templateId) } } -TimeoutSec 120
         [IO.File]::WriteAllText($target.YamlOut, $yaml, (New-Object Text.UTF8Encoding($false)))
         Write-Host ("Canonical YAML exported: {0} ({1:N0} bytes)" -f $target.YamlOut, (Get-Item $target.YamlOut).Length)

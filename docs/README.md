@@ -12,8 +12,8 @@
 и JSONPath остаются латинскими для совместимости.
 
 Версия 1.0.3 поставляется скомпилированными `.exe`-файлами и единым установочным
-пакетом `HwCollector-Setup-1.0.3.exe` (6 494 208 Б, SHA256
-`BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`), который не
+пакетом `HwCollector-Setup-1.0.3.exe` (6 494 720 Б, SHA256
+`5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`), который не
 требует исходных скриптов на целевом ПК. Планировщик задач Windows не
 используется. В состав поставки входят подписанный установщик драйвера PawnIO
 2.2.0 и `smartctl.exe` (smartmontools 7.5).
@@ -57,7 +57,7 @@
 
 Проверено на:
 
-| Параметр | RABST02 | RABST03 |
+| Параметр | stand-01 | stand-02 |
 |---|---|---|
 | Windows | Windows 11 Pro 26300 | Windows 11 Pro 26200 |
 | CPU | Intel Core i7-12700KF (12 ядер / 20 потоков) | Intel Xeon E3-1270 V2 @ 3.50 ГГц (4 / 8, LGA1155) |
@@ -67,25 +67,25 @@
 | RAM | 2 × 16 ГБ DDR5-6000, 4 слота | 2 × 8 ГБ DDR3-1600 Hynix, 4 слота |
 | Накопители | 3 × HDD SATA + 1 × NVMe SSD | ADATA SU650 (SSD) + 2 × MB1000GCWCV (HDD) |
 | Платформа | `desktop` / `high` / Desktop (3) | `desktop` / `high` / Desktop (3) |
-| Zabbix | 8.0, `192.168.0.166` | 8.0, `192.168.0.166` |
+| Zabbix | 8.0, `zabbix.example.local` | 8.0, `zabbix.example.local` |
 | Агент | Zabbix Agent 2, пассивные проверки, TCP 10050 | Zabbix Agent 2, пассивные проверки, TCP 10050 |
 
 Результат приёмочного прогона версии 1.0.3:
 
-- **RABST02 (hostid 10834):** 314 items `hwmetrics.*` (125 шаблонных: 77 State +
+- **stand-01:** 314 items `hwmetrics.*` (125 шаблонных: 77 State +
   48 Inventory; 189 обнаруженных LLD: 107 State + 82 Inventory), 0 unsupported,
   0 ошибок items, 11 LLD-правил без ошибок. Триггеров HwCollector — 109
   (40 обычных + 69 обнаруженных LLD: 50 State + 19 Inventory), всего на хосте
   118 триггеров (109 HwCollector + 9 посторонних шаблонов), 0 PROBLEM.
-- **RABST03 (hostid 10862):** 260 items `hwmetrics.*` (125 шаблонных + 135
+- **stand-02:** 260 items `hwmetrics.*` (125 шаблонных + 135
   обнаруженных: 65 State + 70 Inventory), 0 unsupported, 0 ошибок items,
   11 LLD-правил без ошибок. Триггеров — 79 (40 обычных + 39 LLD: 23 State +
   16 Inventory), 0 PROBLEM.
-- Размеры документов: RABST02 — `hw_state.json` 13 000 Б, `hw_inventory.json`
-  11 399 Б; RABST03 — 10 308 Б и 9 512 Б. Длительность сбора: RABST02 —
-  State 18,3 с, Inventory 16,1 с; RABST03 — 11,2 с и 11,3 с. Отдача из кэша
+- Размеры документов: stand-01 — `hw_state.json` 13 000 Б, `hw_inventory.json`
+  11 399 Б; stand-02 — 10 308 Б и 9 512 Б. Длительность сбора: stand-01 —
+  State 18,3 с, Inventory 16,1 с; stand-02 — 11,2 с и 11,3 с. Отдача из кэша
   через `GetState`/`GetInventory` — доли секунды (запуск exe).
-- Ключевые значения RABST02: `collector.version=1.0.3`,
+- Ключевые значения stand-01: `collector.version=1.0.3`,
   `platform.kind=desktop`, `confidence=high`, `chassis_type=Desktop`,
   `chassis_code=3`, `board.chipset=Intel Z690`, `cooling.cpu_fan_present=1`,
   `cooling.cpu_fan_rpm=934`, `cooling.fans_total=7`, `cooling.fans_running=1`,
@@ -93,7 +93,7 @@
   `voltage.cmos=3.16`, `voltage.vcore=1.2`, `voltage.dimm=1.288`,
   `voltage.12v=12.168`, `voltage.5v=4.99`, `voltage.3v3=3.344`,
   `inv.config_hash=998f4f70e843be64`, `inv.components_total=10`.
-- Ключевые значения RABST03: `collector.version=1.0.3`,
+- Ключевые значения stand-02: `collector.version=1.0.3`,
   `platform.kind=desktop`, `confidence=high`, `chassis_type=Desktop`,
   `chassis_code=3`, `board.chipset=Intel H77`,
   `cooling.cpu_fan_present=0`, `cooling.cpu_fan_rpm=0` (null → 0),
@@ -105,8 +105,9 @@
 
 ## Быстрый старт
 
-Скопировать на целевой хост `dist\HwCollector-Setup-1.0.3.exe` в ASCII-путь
-(например, `C:\Dist`) и запустить от имени администратора:
+Скачать `HwCollector-Setup-1.0.3.exe` из **GitHub Releases** (артефакты сборки
+не хранятся в git; локальная сборка создаёт их в `dist\`), скопировать в
+ASCII-путь (например, `C:\Dist`) и запустить от имени администратора:
 
 ```powershell
 cd C:\Dist
@@ -192,11 +193,11 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
   `cpu`; DDR3 1.2–1.45 В → `DDR3L`; расширена карта типов памяти; `Get-HwChipset`
   покрывает Intel 5–300 серий, legacy Intel/AMD и источники
   `pnp`/`pnp_name`/`board_model`.
-- **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 208 Б; `hwcollector.exe`
-  213 504 Б, `hwcollector-service.exe` 12 800 Б, `install.exe` 53 248 Б,
+- **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 720 Б; `hwcollector.exe`
+  213 504 Б, `hwcollector-service.exe` 12 800 Б, `install.exe` 54 784 Б,
   `uninstall.exe` 30 720 Б.
-- **Приёмка:** RABST02 — 314 items (125 + 189), 109 триггеров HwCollector
-  (40 + 69 LLD), всего на хосте 118 триггеров, 0 ошибок, 0 PROBLEM; RABST03 —
+- **Приёмка:** stand-01 — 314 items (125 + 189), 109 триггеров HwCollector
+  (40 + 69 LLD), всего на хосте 118 триггеров, 0 ошибок, 0 PROBLEM; stand-02 —
   260 items (125 + 135), 79 триггеров (40 + 39 LLD), 0 ошибок, 0 PROBLEM.
 
 ### 1.0.2 (19.12.2026)
@@ -246,18 +247,18 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 
 ```
 HardwareCollector\
-  dist\                      готовый дистрибутив
-    HwCollector-Setup-1.0.3.exe  единый установочный/удаляющий пакет (6 494 208 Б)
+  dist\                      локальная сборка (не в git); готовый дистрибутив публикуется в GitHub Releases
+    HwCollector-Setup-1.0.3.exe  единый установочный/удаляющий пакет (6 494 720 Б)
     hwcollector.exe          скомпилированный коллектор (State/Inventory/GetState/GetInventory + legacy)
     hwcollector-service.exe  служба Windows, два независимых расписания
     install.exe              установщик без setup-обёртки
     uninstall.exe            деинсталлятор
-    config\hwcollector.json  конфигурация по умолчанию (1 015 Б)
+    config\hwcollector.json  конфигурация по умолчанию (1 011 Б)
     lib\*.dll                LibreHardwareMonitor и зависимости
     tools\pawnio\PawnIO_setup.exe   подписанный установщик драйвера PawnIO 2.2.0
     tools\smartctl\smartctl.exe     smartctl 7.5 (smartmontools)
     zabbix_template_hwcollector_state.yaml      шаблон State (Zabbix 8.0, 126 579 Б)
-    zabbix_template_hwcollector_inventory.yaml  шаблон Inventory (Zabbix 8.0, 92 782 Б)
+    zabbix_template_hwcollector_inventory.yaml  шаблон Inventory (Zabbix 8.0, 92 699 Б)
   src\HwCollector.ps1        главный сценарий коллектора (компилируется в hwcollector.exe)
   src\service\HwCollectorService.cs  служба Windows (компилируется в hwcollector-service.exe)
   src\lib\Common.ps1         конфигурация, логи, JSON, процессы
@@ -273,12 +274,14 @@ HardwareCollector\
   deploy\zabbix_template_hwcollector_inventory.yaml  канонический шаблон Inventory
   tests\build_exe.ps1        сборка exe, службы, payload.zip и setup exe (со staging tools\)
   tests\build_template.ps1   генерация, импорт и экспорт обоих шаблонов
-  tools\template_source.json актуальная объектная модель шаблонов (1 088 287 Б)
+  tools\template_source.json актуальная объектная модель шаблонов (1 088 204 Б)
   tools\pawnio\PawnIO_setup.exe      копия PawnIO 2.2.0 для сборки payload
   tools\smartctl\smartctl.exe        smartctl 7.5 для сборки payload
   tools\downloads\           исходные дистрибутивы (LHM, PawnIO, smartmontools 7.5)
+  tools\checksums.sha256     SHA256-манифест сторонних бинарников и дистрибутивов
+  tests\verify_checksums.ps1 проверка SHA256 по манифесту
   config\hwcollector.json    рабочая конфигурация
-  logs\                      логи коллектора и службы (на установленном ПК)
+  .gitignore                 исключает dist\, build\, logs\, out\ и служебные файлы
   docs\                      документация
   presentation\              презентация (PDF)
 ```

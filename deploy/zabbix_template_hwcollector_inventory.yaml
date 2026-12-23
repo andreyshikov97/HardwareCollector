@@ -27,7 +27,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: дата BIOS'
           type: DEPENDENT
           key: hwmetrics.inv.board.bios_date
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -47,7 +47,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: версия BIOS'
           type: DEPENDENT
           key: hwmetrics.inv.board.bios_version
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -67,7 +67,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: чипсет'
           type: DEPENDENT
           key: hwmetrics.inv.board.chipset
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -87,7 +87,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: производитель материнской платы'
           type: DEPENDENT
           key: hwmetrics.inv.board.manufacturer
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -107,7 +107,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: артикул материнской платы'
           type: DEPENDENT
           key: hwmetrics.inv.board.part_number
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -137,7 +137,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: модель материнской платы'
           type: DEPENDENT
           key: hwmetrics.inv.board.product
-          history: 30d
+          history: 1d
           value_type: TEXT
           preprocessing:
             - type: JSONPATH
@@ -157,7 +157,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: серийный номер материнской платы'
           type: DEPENDENT
           key: hwmetrics.inv.board.serial
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -187,7 +187,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: ревизия материнской платы'
           type: DEPENDENT
           key: hwmetrics.inv.board.version
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -207,7 +207,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: время сбора'
           type: DEPENDENT
           key: hwmetrics.inv.collected_at
-          history: 30d
+          history: 1d
           trends: '0'
           units: unixtime
           preprocessing:
@@ -245,7 +245,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: длительность сбора'
           type: DEPENDENT
           key: hwmetrics.inv.collector.duration
-          history: 30d
+          history: 1d
           trends: '0'
           units: ms
           preprocessing:
@@ -266,7 +266,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хост коллектора'
           type: DEPENDENT
           key: hwmetrics.inv.collector.host
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -289,7 +289,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: версия коллектора'
           type: DEPENDENT
           key: hwmetrics.inv.collector.version
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -312,7 +312,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: всего комплектующих'
           type: DEPENDENT
           key: hwmetrics.inv.components_total
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -342,7 +342,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хеш конфигурации оборудования'
           type: DEPENDENT
           key: hwmetrics.inv.config_hash
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -371,7 +371,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: базовая частота CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.base_clock
-          history: 30d
+          history: 1d
           trends: '0'
           units: MHz
           preprocessing:
@@ -392,7 +392,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: ядра CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.cores
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -412,7 +412,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: производитель CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.manufacturer
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -432,7 +432,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: максимальная частота CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.max_clock
-          history: 30d
+          history: 1d
           trends: '0'
           units: MHz
           preprocessing:
@@ -453,7 +453,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: модель CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.name
-          history: 30d
+          history: 1d
           value_type: TEXT
           preprocessing:
             - type: JSONPATH
@@ -473,7 +473,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: артикул CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.part_number
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -503,7 +503,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: идентификатор CPU (CPUID)'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.processor_id
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -533,7 +533,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: серийный номер CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.serial
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -563,7 +563,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: сокет CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.socket
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -583,7 +583,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: потоки CPU'
           type: DEPENDENT
           key: hwmetrics.inv.cpu.threads
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -603,7 +603,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: накопителей'
           type: DEPENDENT
           key: hwmetrics.inv.disks
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -633,7 +633,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: GPU'
           type: DEPENDENT
           key: hwmetrics.inv.gpus
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -663,7 +663,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хеш CPU'
           type: DEPENDENT
           key: hwmetrics.inv.hash.cpu
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -692,7 +692,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хеш GPU'
           type: DEPENDENT
           key: hwmetrics.inv.hash.gpu
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -721,7 +721,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хеш модулей памяти'
           type: DEPENDENT
           key: hwmetrics.inv.hash.memory
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -750,7 +750,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хеш материнской платы'
           type: DEPENDENT
           key: hwmetrics.inv.hash.motherboard
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -779,7 +779,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хеш накопителей'
           type: DEPENDENT
           key: hwmetrics.inv.hash.storage
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -808,7 +808,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: хеш системы'
           type: DEPENDENT
           key: hwmetrics.inv.hash.system
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -837,7 +837,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: свободно слотов RAM'
           type: DEPENDENT
           key: hwmetrics.inv.memory.slots_free
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -857,7 +857,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: всего слотов RAM'
           type: DEPENDENT
           key: hwmetrics.inv.memory.slots_total
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -877,7 +877,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: занято слотов RAM'
           type: DEPENDENT
           key: hwmetrics.inv.memory.slots_used
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -897,7 +897,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: частота RAM'
           type: DEPENDENT
           key: hwmetrics.inv.memory.speed
-          history: 30d
+          history: 1d
           trends: '0'
           units: MHz
           preprocessing:
@@ -918,7 +918,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: объём RAM'
           type: DEPENDENT
           key: hwmetrics.inv.memory.total
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -938,7 +938,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: тип RAM'
           type: DEPENDENT
           key: hwmetrics.inv.memory.type
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -958,7 +958,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: напряжение RAM'
           type: DEPENDENT
           key: hwmetrics.inv.memory.voltage
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -978,7 +978,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: модулей памяти'
           type: DEPENDENT
           key: hwmetrics.inv.memory_modules
-          history: 30d
+          history: 1d
           trends: '0'
           preprocessing:
             - type: JSONPATH
@@ -1008,7 +1008,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: имя узла'
           type: DEPENDENT
           key: hwmetrics.inv.system.hostname
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -1028,7 +1028,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: производитель компьютера'
           type: DEPENDENT
           key: hwmetrics.inv.system.manufacturer
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -1048,7 +1048,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: модель компьютера'
           type: DEPENDENT
           key: hwmetrics.inv.system.model
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -1068,7 +1068,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: имя ОС'
           type: DEPENDENT
           key: hwmetrics.inv.system.os
-          history: 30d
+          history: 1d
           value_type: TEXT
           preprocessing:
             - type: JSONPATH
@@ -1088,7 +1088,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: версия ОС'
           type: DEPENDENT
           key: hwmetrics.inv.system.os_version
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -1108,7 +1108,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: серийный номер системы'
           type: DEPENDENT
           key: hwmetrics.inv.system.serial
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -1138,7 +1138,7 @@ zabbix_export:
           name: 'HwCollector Инвентарь: UUID системы'
           type: DEPENDENT
           key: hwmetrics.inv.system.uuid
-          history: 30d
+          history: 1d
           value_type: CHAR
           preprocessing:
             - type: JSONPATH
@@ -1185,7 +1185,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: шина'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.bus_type[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1207,7 +1207,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: объём'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.capacity[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: FLOAT
               trends: '0'
               units: GB
@@ -1231,7 +1231,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: прошивка'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.firmware[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1263,7 +1263,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: статус ресурса'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.health_status[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1285,7 +1285,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: интерфейс'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.interface[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1307,7 +1307,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: производитель'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.manufacturer[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1329,7 +1329,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: тип носителя'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.media_type[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1351,7 +1351,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: модель'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.model[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1373,7 +1373,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: артикул (P/N)'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.part_number[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1405,7 +1405,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: наработка, ч'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.power_on_hours[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               trends: '0'
               units: h
               preprocessing:
@@ -1429,7 +1429,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: серийный номер'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.serial[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1461,7 +1461,7 @@ zabbix_export:
               name: 'Диск [{#DISK_MODEL}]: статус SMART'
               type: DEPENDENT
               key: 'hwmetrics.inv.disk.smart_status[{#DISK_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1514,7 +1514,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: версия драйвера'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.driver[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1536,7 +1536,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: дата драйвера'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.driver_date[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1558,7 +1558,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: версия драйвера Windows'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.driver_windows[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1580,7 +1580,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: модель'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.name[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: TEXT
               preprocessing:
                 - type: JSONPATH
@@ -1602,7 +1602,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: производитель платы'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.partner[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1624,7 +1624,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: PnP Device ID'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.pnp_device_id[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1646,7 +1646,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: артикул (P/N)'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.pn[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1678,7 +1678,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: источник P/N'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.pn_source[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1700,7 +1700,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: серийный номер'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.serial[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1732,7 +1732,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: UUID'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.uuid[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1764,7 +1764,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: версия VBIOS'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.vbios[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1786,7 +1786,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: производитель чипа'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.vendor[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1808,7 +1808,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: объём VRAM'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.vram_total[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: FLOAT
               trends: '0'
               units: MB
@@ -1832,7 +1832,7 @@ zabbix_export:
               name: 'GPU [{#GPU_NAME}]: тип VRAM'
               type: DEPENDENT
               key: 'hwmetrics.inv.gpu.vram_type[{#GPU_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1881,7 +1881,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: банк'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.bank[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1903,7 +1903,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: рабочая частота'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.configured_speed[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               trends: '0'
               units: MHz
               preprocessing:
@@ -1926,7 +1926,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: форм-фактор'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.form_factor[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1948,7 +1948,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: производитель'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.manufacturer[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -1970,7 +1970,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: артикул'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.part_number[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -2002,7 +2002,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: серийный номер'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.serial[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -2034,7 +2034,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: объём'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.size[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: FLOAT
               trends: '0'
               units: GB
@@ -2058,7 +2058,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: частота SPD'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.speed[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               trends: '0'
               units: MHz
               preprocessing:
@@ -2081,7 +2081,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: тип'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.type[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: CHAR
               preprocessing:
                 - type: JSONPATH
@@ -2103,7 +2103,7 @@ zabbix_export:
               name: 'RAM [{#RAM_SLOT}]: напряжение'
               type: DEPENDENT
               key: 'hwmetrics.inv.ram.voltage[{#RAM_ID}]'
-              history: 30d
+              history: 1d
               value_type: FLOAT
               trends: '0'
               units: V

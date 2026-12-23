@@ -58,22 +58,22 @@
 
 | Файл | Размер | SHA256 | Назначение |
 |---|---|---|---|
-| `HwCollector-Setup-1.0.3.exe` | 6 494 208 Б | `BBEC3608…B40343` | Единый установочный/удаляющий пакет. Внутри — `payload.zip` |
-| `hwcollector.exe` | 213 504 Б | `CBB894CA…F28F7C` | Коллектор: объединённый `src\HwCollector.ps1` + `src\lib\*.ps1`; режимы `State`, `Inventory`, `GetState`, `GetInventory` + legacy `Stdout`, `File`, `Send`, `GetCached` |
-| `hwcollector-service.exe` | 12 800 Б | `DDA33B26…A9D3379` | Служба Windows: два расписания, запуск `hwcollector.exe -Mode State|Inventory`, контроль свежести файлов, лог `logs\hwcollector-service.log` |
-| `install.exe` | 53 248 Б | `9BABD922…C9744DC` | Установка/обновление: payload, `tools\`, драйвер PawnIO, служба `HwCollector`, UserParameter, агент, самопроверка |
-| `uninstall.exe` | 30 720 Б | `D49491B1…0C151DD` | Удаление службы, legacy-задачи, коллектора и UserParameter, опционально каталога данных |
+| `HwCollector-Setup-1.0.3.exe` | 6 494 720 Б | `5C7DD066…164B49AD` | Единый установочный/удаляющий пакет. Внутри — `payload.zip` |
+| `hwcollector.exe` | 213 504 Б | `2F3D2AA0…70ADD060` | Коллектор: объединённый `src\HwCollector.ps1` + `src\lib\*.ps1`; режимы `State`, `Inventory`, `GetState`, `GetInventory` + legacy `Stdout`, `File`, `Send`, `GetCached` |
+| `hwcollector-service.exe` | 12 800 Б | `424BDFC0…5D6EFEAB` | Служба Windows: два расписания, запуск `hwcollector.exe -Mode State|Inventory`, контроль свежести файлов, лог `logs\hwcollector-service.log` |
+| `install.exe` | 54 784 Б | `77A38507…BA43A17B` | Установка/обновление: payload, `tools\`, драйвер PawnIO, служба `HwCollector`, UserParameter, агент, самопроверка |
+| `uninstall.exe` | 30 720 Б | `CA4EA6D5…1C6D895D` | Удаление службы, legacy-задачи, коллектора и UserParameter, опционально каталога данных |
 | `tools\smartctl\smartctl.exe` | 1 165 312 Б | `B5DB94E5…95EA27D` | smartmontools 7.5 (r5714), без подписи; в payload и `dist\` |
 | `tools\pawnio\PawnIO_setup.exe` | 3 410 960 Б | `1F519A22…FBA3032` | PawnIO 2.2.0, подпись Authenticode Valid (`CN=namazso.eu`); в payload и `dist\` |
 
-Полные хеши: setup — `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`;
-`hwcollector.exe` — `CBB894CA923E0298F9C596E11085C271C538AEC1F3DD20951A2CC7CEB4F28F7C`;
-`hwcollector-service.exe` — `DDA33B2621A6C0AF61EB7DF65DCC11604E86BDABF68A7D2FAB9744CF1A9D3379`;
-`install.exe` — `9BABD9227813D7D214CDCCCC196838C898D5503889B0C99BD23B618B8C9744DC`;
-`uninstall.exe` — `D49491B1ACFF8B32D7667C5A90D7DA251D4300AA72994FB65A3E466400C151DD`;
+Полные хеши: setup — `5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`;
+`hwcollector.exe` — `2F3D2AA0627EEFBAC4635226941F9302B35B7F6F14840AE29702488870ADD060`;
+`hwcollector-service.exe` — `424BDFC0B948F5A002D569A1DFC62624605E8EE7CF91DBE1F2D342A35D6EFEAB`;
+`install.exe` — `77A38507B7DBEDFBCF0297279C7457BD82281A32BD388DBD726D468EBA43A17B`;
+`uninstall.exe` — `CA4EA6D5AEF159261D8D6A4207494D011FF4AF0C56CC9BF90CEAE3DF1C6D895D`;
 `smartctl.exe` — `B5DB94E5082C042BE44994B7A4FA8F7B5C8E713B2AB1C9A560D8F7A7995EA27D`;
 `PawnIO_setup.exe` — `1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032`.
-`payload.zip` — 6 463 967 Б, SHA256 `AD226D56402A04537D13109BB70283C3CD5E7096A85BDDF07D8D49AA95D7C1E3`.
+`payload.zip` — 6 464 473 Б, SHA256 `755A2CF0A0C2B1ED5C337E8E7CF061840CC7061E769DA1026E5045C32CD363F9`.
 
 `payload.zip` содержит `hwcollector.exe`, `hwcollector-service.exe`, `install.exe`,
 `uninstall.exe`, `config\hwcollector.json`, `lib\*.dll` (runtime
@@ -121,11 +121,16 @@ HwCollector не удаляется.
 4. Копирует `config\`, `lib\` (LHM runtime), `tools\pawnio\PawnIO_setup.exe`
    (из `tools\pawnio\` или `tools\downloads\`) и `tools\smartctl\smartctl.exe`
    (из `tools\smartctl\`, `tools\downloads\` или установленного smartmontools) и
-   оба YAML-шаблона из `deploy\`.
+   оба YAML-шаблона из `deploy\`. Перед копированием SHA256 LHM runtime DLL,
+   smartctl.exe и PawnIO_setup.exe сверяются с `tools\checksums.sha256`;
+   несовпадение останавливает сборку.
 5. Упаковывает payload в `build\payload.zip` и компилирует `deploy\setup.ps1` с
    встроенным payload в `dist\HwCollector-Setup-1.0.3.exe`.
 6. При `-TestCollector` выполняет smoke-тест: `State`, `Inventory`, `GetState`,
    `GetInventory` и проверяет `schema=2` и `mode`.
+
+Каталоги `dist\`, `build\`, `logs\` и `out\` являются локальными и исключены
+через `.gitignore`; готовые exe/setup публикуются в GitHub Releases.
 
 ## Служба Windows `HwCollector`
 
@@ -285,7 +290,7 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
 ## Решения по шаблонам
 
 - **Два независимых шаблона.** State содержит только переменные метрики и модели
-  (опрос 15m), Inventory — идентификаторы и хеши (опрос 12h, history 30d, trends 0).
+  (опрос 15m), Inventory — идентификаторы и хеши (опрос 12h, history 1d, trends 0).
   Общие триггеры замены и пороговые триггеры не смешиваются с быстрыми метриками.
 - **Русские наименования.** Все отображаемые имена 125 items (77 State + 48
   Inventory), 11 LLD-правил, 40 общих триггеров, 77 прототипов items и 29
@@ -295,7 +300,7 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
 - **Раздельные master-items и префиксы.** `hwmetrics.state.get` обслуживает
   State-шаблон, `hwmetrics.inventory.get` — Inventory-шаблон; ключи Inventory
   начинаются с `hwmetrics.inv.*`, что исключает пересечения и позволяет вести
-  разную историю (7d/7d для State-метрик, 30d/0 для инвентаря).
+  разную историю (7d/7d для State-метрик, 1d/0 для инвентаря).
 - **JSONPath и защита от `null`.** Зависимые items извлекают значения через
   JSONPath с `DISCARD_VALUE` для отсутствующих путей. Для CHAR/TEXT выполняется
   `STR_REPLACE 'null' → ''`, для FLOAT/UNSIGNED — `STR_REPLACE 'null' → '0'`;
@@ -307,10 +312,10 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
   `modules_map`, `fan_map` с безопасными ID (`disk0`, `gpu0`, `controller0_dimma2`,
   `cpu_fan`). LLD получает макросы `{#DISK_ID}`, `{#GPU_ID}`, `{#RAM_ID}`,
   `{#FAN_ID}` и подставляет их в JSONPath и ключи items.
-- **История.** State: числовые метрики — history 7d/trends 7d, часть счётчиков
+- **История.** Inventory: все items и прототипы — history 1d/trends 0 (снижено с 30d, чтобы не хранить S/N, UUID, CPUID, P/N и прошивки дольше необходимого; `change()`-триггерам достаточно предыдущего значения при опросе 12h). State: числовые метрики — history 7d/trends 7d, часть счётчиков
   (ядра, слоты, объёмы) — 7d/0, текстовые и `platform.kind/confidence/chassis_type`
   — 1d/0, `platform.chassis_code` — 7d/0, master — 0/0. Inventory: все items —
-  history 30d/trends 0, master — 0/0. Строковые/идентификационные items
+  history 1d/trends 0, master — 0/0. Строковые/идентификационные items
   дополнительно имеют `DISCARD_UNCHANGED_HEARTBEAT` (1d в State и в Inventory).
 - **Макросы порогов и интервалов.** Вынесены в `{$HW.*}` на уровне шаблонов и
   переопределяются на хосте без правки шаблона:
@@ -325,23 +330,23 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
   остальные — WARNING.
 - **Триггер вентилятора CPU.** В 1.0.3 «HwCollector: вентилятор CPU не вращается»
   вычисляется как `last(...cpu_fan_present)=1 and last(...cpu_fan_rpm)<{$HW.FAN.MIN.RPM}`:
-  на платах и устройствах без сенсора CPU-вентилятора (например, RABST03, где
+  на платах и устройствах без сенсора CPU-вентилятора (например, stand-02, где
   вентиляторы названы `Fan 1..5` и относятся к `case`) ложных срабатываний нет.
 
 ## Производительность
 
 | Операция | Время/размер |
 |---|---|
-| Сбор State (`-Mode State`) | 11,2–18,3 с на стендах (RABST02 18,3 с; RABST03 11,2 с) |
-| Сбор Inventory (`-Mode Inventory`) | 11,3–16,1 с на стендах (RABST02 16,1 с; RABST03 11,3 с) |
+| Сбор State (`-Mode State`) | 11,2–18,3 с на стендах (stand-01 18,3 с; stand-02 11,2 с) |
+| Сбор Inventory (`-Mode Inventory`) | 11,3–16,1 с на стендах (stand-01 16,1 с; stand-02 11,3 с) |
 | `out\hw_state.json` | 10 308–13 000 Б на стендах (лимит значения Zabbix Text — 64 КБ) |
 | `out\hw_inventory.json` | 9 512–11 399 Б на стендах |
 | `GetState`/`GetInventory` из кэша | доли секунды (запуск exe + чтение файла) |
 | Период State | 15 мин по умолчанию (`Service.StateIntervalMinutes`, 1..1440) |
 | Период Inventory | 12 ч по умолчанию (`Service.InventoryIntervalHours`, 1..168) |
-| Размер setup exe | 6 494 208 Б (~6,5 МБ; payload 6 463 967 Б встроен) |
-| Состав стенда RABST02 | 314 items `hwmetrics.*`: 125 шаблонных + 189 LLD; 109 триггеров HwCollector |
-| Состав стенда RABST03 | 260 items `hwmetrics.*`: 125 шаблонных + 135 LLD; 79 триггеров HwCollector |
+| Размер setup exe | 6 494 720 Б (~6,5 МБ; payload 6 464 473 Б встроен) |
+| Состав стенда stand-01 | 314 items `hwmetrics.*`: 125 шаблонных + 189 LLD; 109 триггеров HwCollector |
+| Состав стенда stand-02 | 260 items `hwmetrics.*`: 125 шаблонных + 135 LLD; 79 триггеров HwCollector |
 
 Основное время уходит на LHM (инициализация и опрос сенсоров) и WMI/CIM. Если
 документ приблизится к 64 КБ, в первую очередь отключают `IncludeSmartAttributes`

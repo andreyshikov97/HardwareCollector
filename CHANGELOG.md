@@ -13,7 +13,12 @@
 
 ## [Unreleased]
 
-- Отдельного функционала следующего выпуска в репозитории пока нет; направления и ограничения описаны в [docs/06-roadmap.md](docs/06-roadmap.md).
+- **Безопасность репозитория и документации:** из скриптов, `config\hwcollector.json`, документации и исходников презентации удалены внутренние IP-адреса, имена стендов, hostid/itemid, логин/пароль и bearer-токены Zabbix; `tests\build_template.ps1` и отладочные импорт-скрипты берут адрес и учётные данные из параметров/переменных окружения `ZABBIX_URL`, `ZABBIX_USER`, `ZABBIX_PASSWORD`, `ZABBIX_TOKEN`. `config\hwcollector.json`: `Zabbix.Server` заменён на нейтральный `127.0.0.1` (внутренний адрес удалён).
+- **Гигиена git:** добавлен `.gitignore`; `dist\`, `build\`, `logs\` и `out\` больше не отслеживаются (локальные файлы сохранены), готовые exe/setup публикуются в GitHub Releases; устаревший `logs\hwcollect.log` удалён из индекса.
+- **История Inventory-шаблона:** все items и прототипы переведены с `history: 30d` на `history: 1d` (`trends: 0`) — S/N, UUID, CPUID, P/N, прошивки и хеши не хранятся 30 дней; `change()`-триггеры сохранены. Обновлены `deploy\*_inventory.yaml`, `*_inventory_7.0.yaml` и `tools\template_source.json`.
+- **In-place импорт шаблонов:** `tests\build_template.ps1 -InPlace` обновляет существующие шаблоны без удаления и автоматически удаляет дубли обычных триггеров и прототипов, оставляя объект с UUID из модели (включая старый триггер вентилятора CPU после Zabbix 8).
+- **Целостность сторонних бинарников:** добавлен `tools\checksums.sha256` (LHM runtime DLL, smartctl, PawnIO и скачанные дистрибутивы) и `tests\verify_checksums.ps1`; `tests\build_exe.ps1` проверяет SHA256 перед упаковкой, `deploy\install.ps1` — SHA256 и Authenticode-подпись PawnIO перед `-install -silent`, отказываясь запускать/раскладывать непроверенные файлы.
+- Направления и ограничения следующего выпуска описаны в [docs/06-roadmap.md](docs/06-roadmap.md) и [docs/07-development-plan.md](docs/07-development-plan.md).
 
 ## [1.0.3] — 2026-12-20
 
@@ -34,18 +39,18 @@
 
 - Версия продукта, шаблонов, службы и документации — `1.0.3` (`1.0.3.0` для ps2exe-exe).
 - **State-шаблон:** количество items увеличено с 72 до **77** (добавлены `platform.*` и `cooling.cpu_fan_present`); триггер «HwCollector: вентилятор CPU не вращается» получил выражение `last(...cpu_fan_present)=1 and last(...cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` (из-за смены выражения Zabbix создаёт триггер заново — старый нужно удалить на хостах).
-- **Поставка:** `dist\HwCollector-Setup-1.0.3.exe` 6 494 208 Б (SHA256 `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`), `payload.zip` 6 463 967 Б (SHA256 `AD226D56402A04537D13109BB70283C3CD5E7096A85BDDF07D8D49AA95D7C1E3`); `hwcollector.exe` 213 504 Б (`CBB894CA923E0298F9C596E11085C271C538AEC1F3DD20951A2CC7CEB4F28F7C`), `hwcollector-service.exe` 12 800 Б (`DDA33B2621A6C0AF61EB7DF65DCC11604E86BDABF68A7D2FAB9744CF1A9D3379`), `install.exe` 53 248 Б (`9BABD9227813D7D214CDCCCC196838C898D5503889B0C99BD23B618B8C9744DC`), `uninstall.exe` 30 720 Б (`D49491B1ACFF8B32D7667C5A90D7DA251D4300AA72994FB65A3E466400C151DD`). В `dist\` и payload добавлены `tools\pawnio\PawnIO_setup.exe` и `tools\smartctl\smartctl.exe`.
-- YAML-шаблоны пересобраны: `zabbix_template_hwcollector_state.yaml` 126 579 Б (SHA256 `1BFEEC1A105B1F3A5B8AE7D35A32DAFCF64E4B55CC6705D63E7C2538107C4F56`), `zabbix_template_hwcollector_inventory.yaml` 92 782 Б (SHA256 `AF1A939964C82389FA4A02B1AF6D48E9AA13355222D3273A631816D627FC64AC`); `tools\template_source.json` 1 088 287 Б (SHA256 `4712A00C091518314EB314922F24E779AA034AB437ED208420684F6693ED5DC9`).
+- **Поставка:** `dist\HwCollector-Setup-1.0.3.exe` 6 494 720 Б (SHA256 `5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`), `payload.zip` 6 464 473 Б (SHA256 `755A2CF0A0C2B1ED5C337E8E7CF061840CC7061E769DA1026E5045C32CD363F9`); `hwcollector.exe` 213 504 Б (`2F3D2AA0627EEFBAC4635226941F9302B35B7F6F14840AE29702488870ADD060`), `hwcollector-service.exe` 12 800 Б (`424BDFC0B948F5A002D569A1DFC62624605E8EE7CF91DBE1F2D342A35D6EFEAB`), `install.exe` 54 784 Б (`77A38507B7DBEDFBCF0297279C7457BD82281A32BD388DBD726D468EBA43A17B`), `uninstall.exe` 30 720 Б (`CA4EA6D5AEF159261D8D6A4207494D011FF4AF0C56CC9BF90CEAE3DF1C6D895D`). В `dist\` и payload добавлены `tools\pawnio\PawnIO_setup.exe` и `tools\smartctl\smartctl.exe`.
+- YAML-шаблоны пересобраны: `zabbix_template_hwcollector_state.yaml` 126 579 Б (SHA256 `1BFEEC1A105B1F3A5B8AE7D35A32DAFCF64E4B55CC6705D63E7C2538107C4F56`), `zabbix_template_hwcollector_inventory.yaml` 92 699 Б (SHA256 `9A86E44504ADA148E223F0B2CFF94F7207B073D40D7618196F6B0BB8DCF47BF3`); `tools\template_source.json` 1 088 204 Б (SHA256 `20F1704E11B22AEB5035ADB359AC9478FB0596FF1A1ECF05CB00D2CC2D63885A`).
 - `config\hwcollector.json`: `SmartCtlPath` = `tools\smartctl\smartctl.exe`, добавлен `SmartCtlOnlyIfNeeded=true`; установленный конфиг на стенде (1 284 Б) содержит абсолютный `SmartCtlPath`.
 - `install.ps1`/`setup.ps1`: новые флаги `-SkipPawnIO`, `-SkipSmartCtl`; `uninstall.ps1` — версия 1.0.3 (драйвер PawnIO, установленный в системе, не удаляется).
 
 ### Исправлено
 
-- **Ложный триггер «вентилятор CPU не вращается»** на платах и устройствах без сенсора CPU-вентилятора: `hwmetrics.cooling.cpu_fan_present` = 1 только при наличии правдоподобного сенсора типа `cpu`; если такого сенсора нет — 0 и триггер не срабатывает (`RABST03`: `cpu_fan_present=0`, 5 вентиляторов, работает один `fan_2` 1029 об/мин, PROBLEM = 0).
-- **`pump_present` на пустом разъёме помпы:** раньше любой сенсор `Pump` давал `true`; теперь — только при `rpm > 0` или AIO-устройстве при наличии сенсора помпы (`RABST02`: `pump_present=0`, `liquid_present=0`).
-- **Пустые `cooling`/`voltages` без драйвера PawnIO:** на `RABST03` до установки PawnIO сенсоры `Motherboard` отсутствовали; после установки драйвера появились вентиляторы, напряжения (CMOS 3.296 В, Vcore 1.066 В, 3V3 3.328 В) и температура CPU 42 °C.
+- **Ложный триггер «вентилятор CPU не вращается»** на платах и устройствах без сенсора CPU-вентилятора: `hwmetrics.cooling.cpu_fan_present` = 1 только при наличии правдоподобного сенсора типа `cpu`; если такого сенсора нет — 0 и триггер не срабатывает (`stand-02`: `cpu_fan_present=0`, 5 вентиляторов, работает один `fan_2` 1029 об/мин, PROBLEM = 0).
+- **`pump_present` на пустом разъёме помпы:** раньше любой сенсор `Pump` давал `true`; теперь — только при `rpm > 0` или AIO-устройстве при наличии сенсора помпы (`stand-01`: `pump_present=0`, `liquid_present=0`).
+- **Пустые `cooling`/`voltages` без драйвера PawnIO:** на `stand-02` до установки PawnIO сенсоры `Motherboard` отсутствовали; после установки драйвера появились вентиляторы, напряжения (CMOS 3.296 В, Vcore 1.066 В, 3V3 3.328 В) и температура CPU 42 °C.
 - **Смещения SMBIOS type 3:** корректно читаются тип корпуса, версия, asset tag и SKU; профиль платформы опирается на исправленный код корпуса.
-- **Определение чипсета:** исправлены и расширены эвристики (`RABST02` — `Intel Z690`, источник `pnp`; `RABST03` — `Intel H77`, источник `board_model` по `P8H77-M PRO`).
+- **Определение чипсета:** исправлены и расширены эвристики (`stand-01` — `Intel Z690`, источник `pnp`; `stand-02` — `Intel H77`, источник `board_model` по `P8H77-M PRO`).
 
 ### Миграция с 1.0.2
 
@@ -53,7 +58,7 @@
 2. Импортировать `tools\template_source.json` in-place через `configuration.import` (`updateExisting=true`) и экспортировать YAML; шаблон State получит 5 новых items (77 вместо 72), а триггер «вентилятор CPU не вращается» будет создан заново с новым `triggerid`.
 3. На хостах, где шаблон уже был привязан, удалить старый триггер «HwCollector: вентилятор CPU не вращается» с прежним выражением (без `cpu_fan_present`), оставив новый; проверить отсутствие дублей LLD-триггеров.
 4. Проверить в `Latest data`: `hwmetrics.collector.version = 1.0.3`, `hwmetrics.platform.kind/confidence/chassis_type/chassis_code`, `hwmetrics.cooling.cpu_fan_present`, `hwmetrics.board.chipset`, статус службы `PawnIO`.
-5. Контрольные числа приёмки 1.0.3: `RABST02` — 314 items `hwmetrics.*` (125 шаблонных + 189 обнаруженных: 107 State + 82 Inventory), 109 триггеров HwCollector (40 обычных + 69 LLD: 50 State + 19 Inventory), 0 unsupported/ошибок, 0 PROBLEM; `RABST03` — 260 items (125 + 135: 65 State + 70 Inventory), 79 триггеров (40 + 39: 23 State + 16 Inventory), 0 ошибок, 0 PROBLEM.
+5. Контрольные числа приёмки 1.0.3: `stand-01` — 314 items `hwmetrics.*` (125 шаблонных + 189 обнаруженных: 107 State + 82 Inventory), 109 триггеров HwCollector (40 обычных + 69 LLD: 50 State + 19 Inventory), 0 unsupported/ошибок, 0 PROBLEM; `stand-02` — 260 items (125 + 135: 65 State + 70 Inventory), 79 триггеров (40 + 39: 23 State + 16 Inventory), 0 ошибок, 0 PROBLEM.
 
 ## [1.0.2] — 2026-12-19
 

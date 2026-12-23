@@ -1,5 +1,0 @@
-﻿2026-12-16T11:47:26+03:00 [WARN] LHM stage failed: Не удалось загрузить файл или сборку "file:///C:\Users\andrey.shikov\Documents\Проект по умолчанию\HardwareCollector\tools\LibreHardwareMonitor\LibreHardwareMonitorLib.dll" либо одну из их зависимостей. Операция не поддерживается. (Исключение из HRESULT: 0x80131515)
-2026-12-16T11:47:36+03:00 [INFO] Collected hardware metrics: 23490 bytes, 10042 ms
-2026-12-16T11:49:46+03:00 [INFO] Collected hardware metrics: 27541 bytes, 14476 ms
-2026-12-16T11:50:57+03:00 [INFO] Collected hardware metrics: 27370 bytes, 14505 ms
-2026-12-16T11:52:16+03:00 [INFO] Collected hardware metrics: 27396 bytes, 15303 ms

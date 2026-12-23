@@ -27,9 +27,10 @@
 
 ## 1. Установка через единый setup exe
 
-Скопируйте на целевой ПК один файл — `dist\HwCollector-Setup-1.0.3.exe`
-(6 494 208 Б, SHA256 `BBEC3608756875C8F16645E8B05507DCFFCE9E01808720AD9393B9B183B40343`)
-— в ASCII-каталог (например, `C:\Dist`) и запустите его от имени администратора
+Скачайте `HwCollector-Setup-1.0.3.exe` из GitHub Releases (артефакты сборки
+не хранятся в git; локальная сборка создаёт файл в `dist\`) — 6 494 720 Б,
+SHA256 `5C7DD066D1FCD742976A8F44985CE8B4C2610A860699765B57EAF68A164B49AD`
+— скопируйте в ASCII-каталог (например, `C:\Dist`) и запустите от имени администратора
 (двойным щелчком с повышением прав или из консоли PowerShell, запущенной от
 администратора):
 
@@ -72,8 +73,8 @@ cd C:\Dist
 ### Как устроен setup exe
 
 `HwCollector-Setup-1.0.3.exe` — скомпилированный `deploy\setup.ps1` со встроенным
-`payload.zip` (6 463 967 Б, SHA256
-`AD226D56402A04537D13109BB70283C3CD5E7096A85BDDF07D8D49AA95D7C1E3`). При запуске он:
+`payload.zip` (6 464 473 Б, SHA256
+`755A2CF0A0C2B1ED5C337E8E7CF061840CC7061E769DA1026E5045C32CD363F9`). При запуске он:
 
 1. Проверяет наличие прав администратора.
 2. Распаковывает `%TEMP%\HwCollectorSetup\payload.zip` в
@@ -104,7 +105,10 @@ LibreHardwareMonitorLib и зависимости), `tools\pawnio\PawnIO_setup.e
    блокировке файл переименовывается в `*.old.<id>` на том же томе, копируется
    новый, а старый удаляется или помечается на удаление при перезагрузке
    (`MoveFileEx`).
-6. Раскладывает встроенные инструменты (1.0.3):
+6. Проверяет SHA256 встроенных `smartctl.exe` и `PawnIO_setup.exe` (закреплённые
+   значения), а для `PawnIO_setup.exe` дополнительно Authenticode-подпись
+   (`Valid`). Непрошедшие проверку инструменты не раскладываются и не
+   запускаются. Затем раскладывает встроенные инструменты (1.0.3):
    - если не указан `-SkipSmartCtl`: копирует `tools\smartctl\smartctl.exe` в
      `TargetRoot\tools\smartctl\smartctl.exe` (`Bundled smartctl.exe deployed
      (tools\smartctl\smartctl.exe).`); если файла нет в payload — предупреждение
@@ -150,7 +154,7 @@ LibreHardwareMonitorLib и зависимости), `tools\pawnio\PawnIO_setup.e
     обоих свежих файлов — `out\hw_state.json` и `out\hw_inventory.json` (mtime не
     старше времени запуска с запасом 2 с). На стендах служба пишет State за
     ~11–18 с, Inventory за ~11–16 с (плюс `StartupDelaySeconds`); полная установка
-    setup exe на RABST02 заняла ~52 с.
+    setup exe на stand-01 заняла ~52 с.
 11. Если не указан `-SkipAgent`: создаёт `zabbix_agent2.d\hwmetrics.conf`:
 
     ```ini
@@ -169,7 +173,7 @@ LibreHardwareMonitorLib и зависимости), `tools\pawnio\PawnIO_setup.e
     выводится предупреждение (установка продолжается).
 14. Удаляет оставшиеся `*.old.*` от предыдущих обновлений, если они уже не заняты.
 
-Ожидаемый финал интерактивной установки (пример для стенда RABST02; строки про
+Ожидаемый финал интерактивной установки (пример для стенда stand-01; строки про
 службу, legacy-задачу и драйвер PawnIO зависят от состояния ПК до установки):
 
 ```
@@ -367,7 +371,7 @@ UI: **Data collection → Templates → Import** — по очереди имп�
   `hwmetrics.cooling.cpu_fan_present` и `hwmetrics.cooling.cpu_fan_rpm`,
   `hwmetrics.cpu.load` (HwCollector: загрузка CPU),
   `hwmetrics.cpu.temperature` (HwCollector: температура CPU),
-  `hwmetrics.storage.disks_total` (на стенде RABST02 — 4),
+  `hwmetrics.storage.disks_total` (на стенде stand-01 — 4),
   `hwmetrics.collected_at` (unixtime);
 - Inventory: `hwmetrics.inv.collector.version` = `1.0.3`,
   `hwmetrics.inv.config_hash` (8-символьный хеш),
@@ -380,12 +384,12 @@ UI: **Data collection → Templates → Import** — по очереди имп�
 
 Контрольные числа приёмки 1.0.3 (после Check now обоих master-items):
 
-- **RABST02:** 314 items с ключами `hwmetrics.*` (125 шаблонных: 77 State + 48
+- **stand-01:** 314 items с ключами `hwmetrics.*` (125 шаблонных: 77 State + 48
   Inventory; 189 обнаруженных LLD: 107 State + 82 Inventory), 0 unsupported,
   0 ошибок items; 11 LLD-правил без ошибок; 109 триггеров HwCollector (40 обычных
   + 69 обнаруженных LLD: 50 State + 19 Inventory), всего на хосте 118 триггеров
   (ещё 9 — от посторонних шаблонов ORTP), PROBLEM HwCollector — 0.
-- **RABST03:** 260 items с ключами `hwmetrics.*` (125 шаблонных + 135 LLD:
+- **stand-02:** 260 items с ключами `hwmetrics.*` (125 шаблонных + 135 LLD:
   65 State + 70 Inventory), 0 unsupported, 0 ошибок items; 11 LLD-правил без
   ошибок; 79 триггеров HwCollector (40 обычных + 39 LLD: 23 State + 16 Inventory),
   PROBLEM — 0.
@@ -407,22 +411,23 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.p
 Скрипт:
 
 1. Генерирует объектные модели обоих шаблонов → `tools\template_source.json`
-   (1 088 287 Б, SHA256
-   `4712A00C091518314EB314922F24E779AA034AB437ED208420684F6693ED5DC9`).
+   (1 088 204 Б, SHA256
+   `20F1704E11B22AEB5035ADB359AC9478FB0596FF1A1ECF05CB00D2CC2D63885A`).
 2. Удаляет существующие шаблоны `HwCollector Hardware State` и
    `HwCollector Hardware Inventory` (предварительно отвязывая их от хостов).
 3. Импортирует оба шаблона через `configuration.import` (`format=json`).
 4. Экспортирует канонические YAML в
    `deploy\zabbix_template_hwcollector_state.yaml` (126 579 Б, SHA256
    `1BFEEC1A105B1F3A5B8AE7D35A32DAFCF64E4B55CC6705D63E7C2538107C4F56`) и
-   `deploy\zabbix_template_hwcollector_inventory.yaml` (92 782 Б, SHA256
-   `AF1A939964C82389FA4A02B1AF6D48E9AA13355222D3273A631816D627FC64AC`).
+   `deploy\zabbix_template_hwcollector_inventory.yaml` (92 699 Б, SHA256
+   `9A86E44504ADA148E223F0B2CFF94F7207B073D40D7618196F6B0BB8DCF47BF3`).
 
-Параметры подключения: `-Server`, `-User`, `-Password`, `-StateTemplateName`,
+Параметры подключения: `-Server`, `-User`, `-Password` (или переменные
+окружения `ZABBIX_URL`, `ZABBIX_USER`, `ZABBIX_PASSWORD`), `-StateTemplateName`,
 `-InventoryTemplateName`, `-SkipImport` (только генерация source и YAML без
-обращения к Zabbix). По умолчанию используются
-`http://192.168.0.166/api_jsonrpc.php`, `Admin`/`zabbix`. **Для production смените
-пароль и не храните его в скрипте.**
+обращения к Zabbix), `-InPlace` (in-place импорт без удаления шаблонов с
+автоматическим удалением дублей триггеров). Значения по умолчанию для адреса и
+учётных данных не заданы; пароль и внутренние адреса в репозитории не хранятся.
 
 Важно: полный запуск `build_template.ps1` пересоздаёт шаблоны с новыми
 `templateid`, снимает привязку с хостов, а обнаруженные LLD-items пересоздадутся
@@ -463,7 +468,7 @@ UserParameter, шаблоны на диске и встроенные инстр
 - раскладывает `tools\pawnio\PawnIO_setup.exe` и `tools\smartctl\smartctl.exe`,
   устанавливает/запускает драйвер PawnIO, если служба `PawnIO` ещё не `Running`;
 - дописывает в `config\hwcollector.json` абсолютный `SmartCtlPath` и сохраняет
-  пользовательские значения (на стенде RABST02 конфиг 1 284 Б, SHA256
+  пользовательские значения (на стенде stand-01 конфиг 1 284 Б, SHA256
   `EB14340D932E64D9CF7F4E71FF7565438F841B2A1C8B017365DF7C97B42504AB`);
 - перезаписывает оба YAML-шаблона и `hwmetrics.conf` (шапка
   `# Managed by HwCollector 1.0.3 deploy\install.ps1`), перезапускает
@@ -490,7 +495,7 @@ UserParameter, шаблоны на диске и встроенные инстр
    `hwmetrics.state.get` и `hwmetrics.inventory.get`) и убедиться: 0 unsupported
    items и ошибок LLD, `hwmetrics.collector.version = 1.0.3`, заполнены
    `platform.*`, `cooling.cpu_fan_present`, `board.chipset`; триггеров HwCollector
-   на RABST02 — 109 (50 State LLD + 19 Inventory LLD + 40 обычных), на RABST03 —
+   на stand-01 — 109 (50 State LLD + 19 Inventory LLD + 40 обычных), на stand-02 —
    79 (23 State LLD + 16 Inventory LLD + 40 обычных), 0 PROBLEM.
 
 ### Обновление с 1.0.1
@@ -575,9 +580,9 @@ UserParameter, шаблоны на диске и встроенные инстр
 Рекомендуемые параметры `zabbix_agent2.conf`:
 
 ```ini
-Server=192.168.0.166
-ServerActive=192.168.0.166
-Hostname=RABST02
+Server=zabbix.example.local
+ServerActive=zabbix.example.local
+Hostname=stand-01
 Timeout=30
 ```
 
@@ -603,6 +608,7 @@ Timeout=30
 | `PawnIO installer exited with code N; LHM SuperIO sensors ... may stay empty` / `PawnIO installer returned 0, but the PawnIO service is still missing` | Установщик PawnIO не смог зарегистрировать драйвер (политика, антивирус, права) | Установить драйвер вручную из `tools\pawnio\PawnIO_setup.exe`, проверить службу `PawnIO` и журнал установки |
 | `PawnIO service exists but could not be started` | Служба PawnIO есть, но не запускается | Проверить `Get-Service PawnIO`, запустить `Start-Service PawnIO` вручную, перезагрузить ПК |
 | `Bundled PawnIO_setup.exe is missing in the payload` | Повреждён/неполный payload или нестандартная сборка | Пересобрать `dist\` (`tests\build_exe.ps1`) и переустановить пакет |
+| `Bundled PawnIO_setup.exe failed integrity check` / `Bundled smartctl.exe SHA256 mismatch` | Подменён/повреждён бинарник в payload | Не использовать такой пакет; пересобрать из проверенных исходников и сверить `tools\checksums.sha256` |
 | `Bundled smartctl.exe is missing in the payload; native SMART providers will be used` | `smartctl.exe` отсутствует в payload (или сборка с `-SkipSmartCtl`) | Сбор работает на нативных источниках (ATA WMI, LHM NVMe); для полного SMART пересобрать пакет с `tools\smartctl\smartctl.exe` и установить без `-SkipSmartCtl` |
 | В логе коллектора `smartctl skipped: native SMART coverage ... covers ... disk(s).` | `SmartCtlOnlyIfNeeded=true`, нативные источники покрывают все диски | Штатное поведение (DEBUG-запись), действий не требуется |
 | `Service 'HwCollector' did not stop` / `could not be removed` | Служба зависла или удаляется | Дождаться завершения `sc.exe delete`/перезагрузки, повторить установку |

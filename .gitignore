@@ -1,0 +1,13 @@
+# Build artifacts and local outputs (never commit)
+/dist/
+/build/
+/out/
+/logs/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local IDE/user files
+.vs/
+*.user

@@ -33,6 +33,39 @@ $defaultDist = Join-Path $root 'dist'
 $version = '1.0.3.0'
 $shortVersion = '1.0.3'
 
+# Third-party binaries must match tools\checksums.sha256 before they are
+# bundled. The manifest covers the downloaded distributions, PawnIO setup,
+# smartctl.exe and the LibreHardwareMonitor runtime DLLs.
+$checksumFile = Join-Path $root 'tools\checksums.sha256'
+if (-not (Test-Path -LiteralPath $checksumFile -PathType Leaf)) {
+    throw "Checksum manifest not found: $checksumFile"
+}
+$script:ExpectedSha256 = @{}
+foreach ($line in Get-Content -LiteralPath $checksumFile -Encoding ASCII) {
+    if ($line -match '^\s*([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$') {
+        $script:ExpectedSha256[$Matches[2].Trim().Replace('\', '/')] = $Matches[1].ToUpperInvariant()
+    }
+}
+
+function Assert-ExpectedSha256 {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$ManifestPath
+    )
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "File for checksum verification not found: $Path"
+    }
+    $expected = $script:ExpectedSha256[$ManifestPath]
+    if (-not $expected) {
+        throw "No checksum manifest entry for '$ManifestPath' ($Path)."
+    }
+    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+    if ($actual -ne $expected) {
+        throw ("SHA256 mismatch for {0}: expected {1}, got {2} ({3})" -f $ManifestPath, $expected, $actual, $Path)
+    }
+    Write-Host ("SHA256 OK: {0}" -f $ManifestPath)
+}
+
 if (-not (Get-Module -ListAvailable ps2exe)) {
     throw 'The ps2exe module is required. Install-Module ps2exe -Scope CurrentUser.'
 }
@@ -170,7 +203,12 @@ $lhmSource = Join-Path $root 'tools\lhm-runtime'
 if (-not (Test-Path -LiteralPath (Join-Path $lhmSource 'LibreHardwareMonitorLib.dll'))) {
     throw "LibreHardwareMonitor runtime not found at $lhmSource"
 }
-Copy-Item -Path (Join-Path $lhmSource '*.dll') -Destination $libTarget -Force
+$lhmDlls = @(Get-ChildItem -LiteralPath $lhmSource -Filter '*.dll' -File | Sort-Object Name)
+if ($lhmDlls.Count -eq 0) { throw "No DLLs found in LibreHardwareMonitor runtime: $lhmSource" }
+foreach ($dll in $lhmDlls) {
+    Assert-ExpectedSha256 -Path $dll.FullName -ManifestPath ('tools/lhm-runtime/' + $dll.Name)
+    Copy-Item -LiteralPath $dll.FullName -Destination (Join-Path $libTarget $dll.Name) -Force
+}
 
 # Bundled helper tools (1.0.3):
 #   tools\smartctl\smartctl.exe   - smartmontools 7.5 full ATA/NVMe SMART;
@@ -194,6 +232,7 @@ foreach ($candidate in @(
     if (Test-Path -LiteralPath $candidate -PathType Leaf) { $smartctlSource = (Get-Item -LiteralPath $candidate).FullName; break }
 }
 if ($smartctlSource) {
+    Assert-ExpectedSha256 -Path $smartctlSource -ManifestPath 'tools/smartctl/smartctl.exe'
     Copy-Item -LiteralPath $smartctlSource -Destination (Join-Path $smartctlTarget 'smartctl.exe') -Force
     Write-Host ("Bundled smartctl.exe: {0}" -f $smartctlSource)
 } else {
@@ -208,6 +247,7 @@ foreach ($candidate in @(
     if (Test-Path -LiteralPath $candidate -PathType Leaf) { $pawnioSource = (Get-Item -LiteralPath $candidate).FullName; break }
 }
 if ($pawnioSource) {
+    Assert-ExpectedSha256 -Path $pawnioSource -ManifestPath 'tools/pawnio/PawnIO_setup.exe'
     Copy-Item -LiteralPath $pawnioSource -Destination (Join-Path $pawnioTarget 'PawnIO_setup.exe') -Force
     Write-Host ("Bundled PawnIO_setup.exe: {0}" -f $pawnioSource)
 } else {

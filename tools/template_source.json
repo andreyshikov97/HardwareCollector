@@ -5579,7 +5579,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.collected_at",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5642,7 +5642,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.collector.duration",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5677,7 +5677,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.collector.host",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5717,7 +5717,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.collector.version",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5757,7 +5757,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.system.hostname",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5791,7 +5791,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.system.manufacturer",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5825,7 +5825,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.system.model",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5859,7 +5859,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.system.serial",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5909,7 +5909,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.system.uuid",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5959,7 +5959,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.system.os",
                                                                   "value_type":  "TEXT",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -5993,7 +5993,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.system.os_version",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6027,7 +6027,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.manufacturer",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6061,7 +6061,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.product",
                                                                   "value_type":  "TEXT",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6095,7 +6095,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.part_number",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6145,7 +6145,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.serial",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6195,7 +6195,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.version",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6229,7 +6229,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.chipset",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6263,7 +6263,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.bios_version",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6297,7 +6297,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.board.bios_date",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6331,7 +6331,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.name",
                                                                   "value_type":  "TEXT",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6365,7 +6365,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.manufacturer",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6399,7 +6399,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.part_number",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6449,7 +6449,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.serial",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6499,7 +6499,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.processor_id",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6549,7 +6549,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.socket",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6583,7 +6583,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.cores",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6617,7 +6617,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.threads",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6651,7 +6651,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.base_clock",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6686,7 +6686,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.cpu.max_clock",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6721,7 +6721,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory.total",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6756,7 +6756,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory.type",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6790,7 +6790,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory.speed",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6825,7 +6825,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory.voltage",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6860,7 +6860,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory.slots_total",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6894,7 +6894,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory.slots_used",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6928,7 +6928,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory.slots_free",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -6962,7 +6962,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.config_hash",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7011,7 +7011,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.hash.system",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7060,7 +7060,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.hash.motherboard",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7109,7 +7109,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.hash.cpu",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7158,7 +7158,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.hash.memory",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7207,7 +7207,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.hash.gpu",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7256,7 +7256,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.hash.storage",
                                                                   "value_type":  "CHAR",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7305,7 +7305,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.components_total",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7355,7 +7355,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.memory_modules",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7405,7 +7405,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.gpus",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7455,7 +7455,7 @@
                                                                   "type":  "DEPENDENT",
                                                                   "key":  "hwmetrics.inv.disks",
                                                                   "value_type":  "UNSIGNED",
-                                                                  "history":  "30d",
+                                                                  "history":  "1d",
                                                                   "trends":  "0",
                                                                   "preprocessing":  [
                                                                                         {
@@ -7559,7 +7559,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.manufacturer[{#RAM_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7597,7 +7597,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.part_number[{#RAM_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7651,7 +7651,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.serial[{#RAM_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7705,7 +7705,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.size[{#RAM_ID}]",
                                                                                                         "value_type":  "FLOAT",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7744,7 +7744,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.speed[{#RAM_ID}]",
                                                                                                         "value_type":  "UNSIGNED",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7783,7 +7783,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.configured_speed[{#RAM_ID}]",
                                                                                                         "value_type":  "UNSIGNED",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7822,7 +7822,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.type[{#RAM_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7860,7 +7860,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.form_factor[{#RAM_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7898,7 +7898,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.voltage[{#RAM_ID}]",
                                                                                                         "value_type":  "FLOAT",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -7937,7 +7937,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.ram.bank[{#RAM_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8025,7 +8025,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.name[{#GPU_ID}]",
                                                                                                         "value_type":  "TEXT",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8063,7 +8063,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.vendor[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8101,7 +8101,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.partner[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8139,7 +8139,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.pn[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8193,7 +8193,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.pn_source[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8231,7 +8231,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.serial[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8285,7 +8285,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.uuid[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8339,7 +8339,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.pnp_device_id[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8377,7 +8377,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.vram_total[{#GPU_ID}]",
                                                                                                         "value_type":  "FLOAT",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8416,7 +8416,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.vram_type[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8454,7 +8454,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.driver[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8492,7 +8492,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.driver_windows[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8530,7 +8530,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.driver_date[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8568,7 +8568,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.gpu.vbios[{#GPU_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8664,7 +8664,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.model[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8702,7 +8702,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.manufacturer[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8740,7 +8740,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.part_number[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8794,7 +8794,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.serial[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8848,7 +8848,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.firmware[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8902,7 +8902,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.capacity[{#DISK_ID}]",
                                                                                                         "value_type":  "FLOAT",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8941,7 +8941,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.media_type[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -8979,7 +8979,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.bus_type[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -9017,7 +9017,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.interface[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -9055,7 +9055,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.health_status[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -9093,7 +9093,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.smart_status[{#DISK_ID}]",
                                                                                                         "value_type":  "CHAR",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
@@ -9131,7 +9131,7 @@
                                                                                                         "type":  "DEPENDENT",
                                                                                                         "key":  "hwmetrics.inv.disk.power_on_hours[{#DISK_ID}]",
                                                                                                         "value_type":  "UNSIGNED",
-                                                                                                        "history":  "30d",
+                                                                                                        "history":  "1d",
                                                                                                         "trends":  "0",
                                                                                                         "preprocessing":  [
                                                                                                                               {
