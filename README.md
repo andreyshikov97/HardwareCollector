@@ -202,10 +202,6 @@ tools\      LibreHardwareMonitor runtime, template_source.json, pawnio\, smartct
             downloads\ (дистрибутивы-источники PawnIO и smartmontools 7.5),
             checksums.sha256 (SHA256-манифест сторонних бинарников)
 config\     конфигурация по умолчанию
-dist\       локальная сборка (не в git): HwCollector-Setup-1.0.3.exe и payload;
-            готовые артефакты публикуются в GitHub Releases
-build\      локальная сборка (не в git): merged-скрипт и payload.zip
-logs\       локальные логи (не в git)
 ```
 
 ## Требования
