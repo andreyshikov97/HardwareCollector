@@ -165,7 +165,7 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 | [04-zabbix-template.md](04-zabbix-template.md) | Оба шаблона, master/dependent items, preprocessing, макросы, триггеры, LLD, обновление |
 | [05-operations.md](05-operations.md) | Эксплуатация, диагностика, типовые проблемы, API-проверки |
 | [06-roadmap.md](06-roadmap.md) | Масштабирование, развёртывание, ограничения, подписание exe и AV/EDR, план развития |
-| [07-development-plan.md](07-development-plan.md) | Согласованный план развития после 1.0.3: 1.1 — C#/.NET и поставка, 1.2 — новые датчики, 2.0 — CMDBuild/OTel |
+| [07-development-plan.md](07-development-plan.md) | Согласованный план развития после 1.0.3: 1.1 — C#/.NET и поставка, 1.2 — новые датчики |
 | [CHANGELOG.md](../CHANGELOG.md) | История версий 1.0.3, 1.0.2, 1.0.1, 1.0.0 (для GitHub Releases) |
 
 ## Версии
