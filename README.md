@@ -13,7 +13,7 @@
   и модели узлов; `out\hw_inventory.json` — S/N, P/N, артикулы, прошивки и
   8-символьные SHA-256-хеши конфигурации. В обоих документах есть профиль
   платформы `platform` (класс, достоверность, тип корпуса SMBIOS).
-- **Два шаблона Zabbix 8.0**:
+- **Два шаблона Zabbix 7.0 / 7.4 / 8.0** (один источник, шесть YAML в поставке):
   - `HwCollector Hardware State` — 77 item (master + 76), 20 триггеров,
     8 LLD-правил, 41 прототип items, 21 прототип триггеров, 22 макроса;
   - `HwCollector Hardware Inventory` — 48 item (master + 47), 20 триггеров,
@@ -47,42 +47,75 @@
 
 ## Быстрый старт
 
-1. Скачать `HwCollector-Setup-1.0.3.exe` со страницы **GitHub Releases**
-   (артефакты сборки не хранятся в git; локальная сборка создаёт их в `dist\`),
-   скопировать в ASCII-путь (например, `C:\Dist`) и запустить от имени администратора:
+1. Скачать пакет 1.1.0 со страницы **GitHub Releases** (артефакты сборки не
+   хранятся в git; локальная сборка создаёт их в `dist\`) и скопировать его в
+   ASCII-путь (например, `C:\Dist`):
+
+   | Пакет | Когда использовать |
+   |---|---|
+   | `HwCollector-1.1.0-x64.msi` | SCCM, Intune, GPO — централизованная доставка |
+   | `HwCollector-1.1.0-x64.intunewin` | Intune Win32 app (внутри тот же MSI) |
+   | `HwCollector-Setup-1.1.0.exe` | ручная установка и удаление без MSI |
+
+   Ручная установка от имени администратора:
 
    ```powershell
    cd C:\Dist
-   .\HwCollector-Setup-1.0.3.exe
+   .\HwCollector-Setup-1.1.0.exe
    ```
 
-   Для автоматического развёртывания без диалогов:
+   Тихая установка и централизованное развёртывание:
 
    ```powershell
-   .\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+   # setup exe — параметры совместимы с 1.0.3
+   .\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+
+   # MSI (WiX 5.0.2): установка и удаление; major upgrade — тем же /i с новым MSI
+   msiexec /i "HwCollector-1.1.0-x64.msi" /qn
+   msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn REMOVEDATA=1
    ```
 
-2. Импортировать в Zabbix 8.0 **оба** шаблона (они устанавливаются в
+   Правило обнаружения для Intune/SCCM: `HKLM\SOFTWARE\HwCollector\Install`,
+   значение `Version` (String) = `1.1.0`; коды возврата `0`, `3010`, `1641` —
+   успех. ProductCode 1.1.0 — `{EA1A75FC-F6E7-315E-AC71-A341352B8C32}`
+   (выводится из версии; UpgradeCode `{2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}`
+   постоянный). Подробности — раздел 9
+   [docs/02-installation.md](docs/02-installation.md).
+
+2. Импортировать в Zabbix **оба** шаблона (файлы входят в поставку и лежат в
    `C:\ProgramData\HWCollector\`; исходники — в `deploy\`):
    - `zabbix_template_hwcollector_state.yaml` → `HwCollector Hardware State`;
    - `zabbix_template_hwcollector_inventory.yaml` → `HwCollector Hardware Inventory`.
+
+   Для Zabbix 7.4 и 7.0 используйте копии `*_7.4.yaml` и `*_7.0.yaml` — тот же
+   экспорт с `version: '7.4'` / `'7.0'` в заголовке (импорт проверен на стендах
+   7.4 и 8.0).
 3. Привязать оба шаблона к хосту (или группе хостов) с интерфейсом Zabbix agent,
    указывающим на этот ПК.
 4. Проверить `Latest data` по ключам `hwmetrics.state.get`,
    `hwmetrics.inventory.get` и зависимым items `hwmetrics.*` / `hwmetrics.inv.*`.
 
-Установщик создаёт службу `HwCollector` (автозапуск, `LocalSystem`, перезапуск
-при сбое), раскладывает `tools\pawnio\PawnIO_setup.exe` и
-`tools\smartctl\smartctl.exe`, устанавливает и запускает драйвер PawnIO, если
-служба `PawnIO` ещё не Running, прописывает оба UserParameter, перезапускает
-Zabbix Agent 2, выполняет самопроверку обоих ключей и дожидается первых файлов
-`out\hw_state.json` и `out\hw_inventory.json`. При обновлении с 1.0.1 старые
-задача `HWCollector`, шаблон `zabbix_template_hwcollector.yaml` и кэш
-`out\hw_metrics.json` удаляются; старый шаблон `HwCollector Hardware Metrics`
-нужно отвязать/удалить в Zabbix вручную. При обновлении с 1.0.2 шаблоны
-обновляются in-place импортом `tools\template_source.json` (`tests\build_template.ps1 -InPlace`),
-который автоматически удаляет дубли триггеров и прототипов; вручную старый
-триггер «вентилятор CPU не вращается» удалять нужно только при импорте без скрипта.
+Установщик (его вызывают все три пакета) создаёт службу `HwCollector`
+(автозапуск, `LocalSystem`, перезапуск при сбое), раскладывает
+`tools\pawnio\PawnIO_setup.exe` и `tools\smartctl\smartctl.exe`, устанавливает и
+запускает драйвер PawnIO, если служба `PawnIO` ещё не Running, прописывает оба
+UserParameter, перезапускает Zabbix Agent 2, выполняет самопроверку обоих ключей
+и дожидается первых файлов `out\hw_state.json` и `out\hw_inventory.json`.
+
+Обновление и миграция:
+
+- **с 1.0.3:** запустить пакет 1.1.0 (MSI — `msiexec /i`, либо setup exe) —
+  служба останавливается, файлы обновляются, `config\hwcollector.json`
+  сохраняется; `hwmetrics.conf` удаляется только если ссылается на коллектор
+  этого каталога;
+- **шаблоны:** in-place импортом `tools\template_source.json`
+  (`tests\build_template.ps1 -InPlace`), который автоматически удаляет дубли
+  триггеров и прототипов;
+- **с 1.0.2 и ранее:** старый триггер «вентилятор CPU не вращается» (без
+  `cpu_fan_present`) удаляется скриптом `-InPlace`; с 1.0.1 дополнительно
+  отвязать/удалить шаблон `HwCollector Hardware Metrics` — legacy-задача,
+  старый шаблон на диске, каталог `src` и кэш `out\hw_metrics.json` удаляются
+  установщиком автоматически.
 
 ## Интервалы и макросы
 
@@ -115,12 +148,33 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 - [Шаблоны, макросы и триггеры](docs/04-zabbix-template.md)
 - [Эксплуатация и диагностика](docs/05-operations.md)
 - [Масштабирование, ограничения и план развития](docs/06-roadmap.md)
-- [Согласованный план развития после 1.0.3](docs/07-development-plan.md)
+- [Согласованный план развития после 1.0.3](docs/07-development-plan.md) — 1.1 закрыта, план 1.2
 - [История версий (CHANGELOG)](CHANGELOG.md) — для GitHub Releases и сравнения тегов
-- [Презентация проекта](presentation/HwCollector-1.0.3.pdf) — слайды о работе
+- [Презентация проекта](presentation/HwCollector-1.1.0.pdf) — слайды о работе
   утилиты, матрице платформ, двух контурах сбора, метриках, шаблонах и мониторинге в Zabbix.
 
 ## Версии
+
+### 1.1.0 (2026-12-24)
+
+- **C#/.NET 10 LTS:** коллектор, CLI, служба Windows и установщик переписаны на
+  .NET 10 (single-file, self-contained) — `hwcollector.exe`,
+  `hwcollector-service.exe`, `hwcollector-setup.exe`. PowerShell 5.1 на целевом
+  ПК не требуется. Внешний контракт 1.0.3 сохранён (`schema=2`, ключи
+  `hwmetrics.*` / `hwmetrics.inv.*`, режимы, `config\hwcollector.json`, служба
+  `HwCollector`, `C:\ProgramData\HWCollector`); эквивалентность подтверждена
+  golden-гейтом (`tests\compare_golden.py`: 9 артефактов, 0 расхождений).
+- **Корпоративная доставка:** `HwCollector-Setup-1.1.0.exe`, MSI
+  `HwCollector-1.1.0-x64.msi` (WiX 5.0.2) и Intune Win32
+  `HwCollector-1.1.0-x64.intunewin`. ProductCode выводится из версии
+  (`tests\msi_common.ps1`), UpgradeCode постоянный — major upgrade 1.1.0 → 1.1.1
+  проверен на изолированном каталоге: один продукт, `config\hwcollector.json` и
+  `out\` сохранены.
+- **Шаблоны Zabbix 7.0 / 7.4 / 8.0** из одного источника (6 YAML в `deploy\` и
+  `dist\`); импорт проверен на стендах 7.4 и 8.0, для 7.0 — генерация и
+  статическая проверка. История Inventory — `1d`/`0`, in-place импорт
+  автоматически удаляет дубли триггеров и прототипов.
+- **Презентация:** `presentation\HwCollector-1.1.0.pdf`.
 
 ### 1.0.3 (20.12.2026)
 
@@ -205,7 +259,7 @@ tests\      build_exe.ps1, build_template.ps1, verify_checksums.ps1, инстр�
             golden JSON (capture_golden.ps1, compare_golden.py, anonymize_golden.py,
             test_golden_tools.py), fixtures\golden\sample\ и отладочные скрипты
 docs\       документация
-presentation\ презентация HwCollector-1.0.3.pdf и материалы
+presentation\ презентация HwCollector-1.1.0.pdf и материалы
 tools\      LibreHardwareMonitor runtime, template_source.json, pawnio\, smartctl\,
             downloads\ (дистрибутивы-источники PawnIO и smartmontools 7.5),
             checksums.sha256 (SHA256-манифест сторонних бинарников)

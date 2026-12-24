@@ -4,6 +4,7 @@
 
 | Версия | Дата | Кратко |
 |---|---|---|
+| 1.1.0 | 2026-12-24 | C#/.NET 10, MSI/Intune, major upgrade, шаблоны 7.0/7.4/8.0, golden-гейт |
 | 1.0.3 | 2026-12-20 | Матрица платформ, профиль `platform`, PawnIO и smartmontools 7.5 в поставке, исправления охлаждения и чипсетов |
 | 1.0.2 | 2026-12-19 | Служба Windows, два JSON (`hw_state.json`, `hw_inventory.json`), два шаблона Zabbix 8.0 |
 | 1.0.1 | 2026-12 | Один JSON (`hw_metrics.json`, `schema=1`), один шаблон, планировщик задач |
@@ -12,6 +13,8 @@
 Документация: [docs/README.md](docs/README.md) · Планы и ограничения: [docs/06-roadmap.md](docs/06-roadmap.md)
 
 ## [Unreleased]
+
+## [1.1.0] — 2026-12-24
 
 - **Перевод коллектора и CLI на C#/.NET 10 (LTS, SDK 10.0.405):** новый слой `HwCollector.Core` (JSON-хелперы, проекции `schema=2`, `ProfileProjector`) и `HwCollector.Cli` (`hwcollector.exe`) повторяют семантику PowerShell 5.1 (регистронезависимые сравнения и regex, инвариантное округление, фильтрация заглушек). Контракт 1.0.3 сохранён: `schema=2`, ключи `hwmetrics.*` / `hwmetrics.inv.*`, режимы `State`/`Inventory`/`GetState`/`GetInventory` и legacy `Stdout`/`File`/`Send`/`GetCached`, `config\hwcollector.json`, каталог `C:\ProgramData\HWCollector`. Эквивалентность подтверждена golden-компаратором (`tests\compare_golden.py`): `collector.version` `1.0.3` → `1.1.0` принимается как ожидаемое отличие.
 - **Служба Windows на .NET 10:** `hwcollector-service.exe` (`src\dotnet\HwCollector.Service`) сохраняет имя службы `HwCollector`, отображаемое имя, описание, расписания 15 мин / 12 ч, политику перезапуска `restart/60000` × 3 (`reset= 86400`) и журнал `logs\hwcollector-service.log`.
@@ -30,6 +33,7 @@
 - **Начало rewrite 1.1 на .NET 10:** выбран .NET 10 LTS (SDK `10.0.405`, runtime `10.0.16`); добавлен первый слой `HwCollector.Core` — JSON-хелперы и проекции `schema=2` State/Inventory (`ProfileProjector`, перенос `src\lib\Profiles.ps1`), проверяемый golden-компаратором через `tests\test_dotnet_projection.ps1` и `tests\dotnet\ProjectionCheck` (9 артефактов, 6 362 значения, 0 расхождений). Зафиксирован урезанный LHM runtime для .NET 10 (`tools\lhm-runtime-net10`, 7 DLL из `LibreHardwareMonitor.NET.10.zip`) и проверен пробным приложением (12 hardware, 248 сенсоров); хеши добавлены в `tools\checksums.sha256` (40 файлов). Обезличивание golden-фикстур пересчитывает `inventory.*_hash`/`config_hash` из маскированных полей, чтобы не хранить реальные отпечатки.
 - **Golden JSON — gate эквивалентности 1.0.3 → 1.1:** добавлены `tests\capture_golden.ps1` (снятие State, Inventory, геттеров, legacy-режимов и cache-miss fallback в локальный игнорируемый `golden\`), `tests\compare_golden.py` (нормализация изменчивых полей, проверка структуры/типов/вложенности, `schema=2`, разделения State/Inventory, `summary.issues`/`platform`/LLD-карт, allowlist ожидаемых отличий с защитой инвариантов от маскировки) и `tests\anonymize_golden.py` (детерминированное обезличивание S/N, UUID, P/N, прошивок, лицензий, имён хостов и путей). Добавлены обезличенная фикстура `tests\fixtures\golden\sample\`, пустой `tests\golden_expected_differences.json` и самопроверка `tests\test_golden_tools.py` (9 тестов); сверка 1.0.3 проверена на двух разнесённых по времени выгрузках. Порядок работы — [docs/08-golden-gate.md](docs/08-golden-gate.md).
 - Направления и ограничения следующего выпуска описаны в [docs/06-roadmap.md](docs/06-roadmap.md) и [docs/07-development-plan.md](docs/07-development-plan.md).
+- **Документация и презентация 1.1.0:** обновлены `README.md`, `docs\01`–`07`, `docs\README.md` (раздел 9 «Корпоративная доставка» в `02-installation.md`, раздел про C#/.NET 10 в `01-architecture.md`, шаблоны 7.0/7.4/8.0 в `04-zabbix-template.md`); презентация пересобрана — `presentation\HwCollector-1.1.0.pdf` (860 442 Б, SHA256 `01EDECE0F32E84EF3CCC2125A19F0FC1696C5EE67B836DA45CC4CD7ABADB7E37`).
 
 ## [1.0.3] — 2026-12-20
 

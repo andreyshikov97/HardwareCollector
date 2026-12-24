@@ -1,4 +1,4 @@
-# HwCollector 1.0.3 — аппаратные метрики Windows для Zabbix
+# HwCollector 1.1.0 — аппаратные метрики Windows для Zabbix
 
 **Автор:** Andrey Shikov
 
@@ -51,7 +51,7 @@
   HP ProDesk/EliteDesk mini 6–10 поколений (Intel). `platform.kind` ∈
   `thin_client` / `laptop` / `mini_pc` / `server` / `desktop` / `unknown`,
   `confidence` ∈ `high` / `medium` / `low`.
-- **Шаблоны Zabbix 8.0:**
+- **Шаблоны Zabbix 7.0 / 7.4 / 8.0** (один источник, шесть YAML в поставке):
   - `HwCollector Hardware State`: 77 item (master `hwmetrics.state.get` + 76
     dependent), 20 триггеров, 8 LLD-правил, 41 прототип items, 21 прототип
     триггеров, 22 макроса `{$HW.*}`;
@@ -76,7 +76,8 @@
 | Zabbix | 8.0, `zabbix.example.local` | 8.0, `zabbix.example.local` |
 | Агент | Zabbix Agent 2, пассивные проверки, TCP 10050 | Zabbix Agent 2, пассивные проверки, TCP 10050 |
 
-Результат приёмочного прогона версии 1.0.3:
+Результат приёмочного прогона версии 1.0.3 (в 1.1.0 структура и значения
+воспроизведены golden-гейтом; отличается только `collector.version` = `1.1.0`):
 
 - **stand-01:** 314 items `hwmetrics.*` (125 шаблонных: 77 State +
   48 Inventory; 189 обнаруженных LLD: 107 State + 82 Inventory), 0 unsupported,
@@ -91,7 +92,7 @@
   11 399 Б; stand-02 — 10 308 Б и 9 512 Б. Длительность сбора: stand-01 —
   State 18,3 с, Inventory 16,1 с; stand-02 — 11,2 с и 11,3 с. Отдача из кэша
   через `GetState`/`GetInventory` — доли секунды (запуск exe).
-- Ключевые значения stand-01: `collector.version=1.0.3`,
+- Ключевые значения stand-01: `collector.version=1.0.3` (в 1.1.0 — `1.1.0`),
   `platform.kind=desktop`, `confidence=high`, `chassis_type=Desktop`,
   `chassis_code=3`, `board.chipset=Intel Z690`, `cooling.cpu_fan_present=1`,
   `cooling.cpu_fan_rpm=934`, `cooling.fans_total=7`, `cooling.fans_running=1`,
@@ -99,7 +100,7 @@
   `voltage.cmos=3.16`, `voltage.vcore=1.2`, `voltage.dimm=1.288`,
   `voltage.12v=12.168`, `voltage.5v=4.99`, `voltage.3v3=3.344`,
   `inv.config_hash=998f4f70e843be64`, `inv.components_total=10`.
-- Ключевые значения stand-02: `collector.version=1.0.3`,
+- Ключевые значения stand-02: `collector.version=1.0.3` (в 1.1.0 — `1.1.0`),
   `platform.kind=desktop`, `confidence=high`, `chassis_type=Desktop`,
   `chassis_code=3`, `board.chipset=Intel H77`,
   `cooling.cpu_fan_present=0`, `cooling.cpu_fan_rpm=0` (null → 0),
@@ -111,22 +112,41 @@
 
 ## Быстрый старт
 
-Скачать `HwCollector-Setup-1.0.3.exe` из **GitHub Releases** (артефакты сборки
-не хранятся в git; локальная сборка создаёт их в `dist\`), скопировать в
-ASCII-путь (например, `C:\Dist`) и запустить от имени администратора:
+Скачать пакет 1.1.0 из **GitHub Releases** (артефакты сборки не хранятся в git;
+локальная сборка создаёт их в `dist\`) и скопировать в ASCII-путь (например,
+`C:\Dist`):
+
+| Пакет | Когда использовать |
+|---|---|
+| `HwCollector-1.1.0-x64.msi` | SCCM, Intune, GPO — централизованная доставка |
+| `HwCollector-1.1.0-x64.intunewin` | Intune Win32 app (внутри тот же MSI) |
+| `HwCollector-Setup-1.1.0.exe` | ручная установка и удаление без MSI |
+
+Ручная установка от имени администратора:
 
 ```powershell
 cd C:\Dist
-.\HwCollector-Setup-1.0.3.exe
+.\HwCollector-Setup-1.1.0.exe
 ```
 
-Для автоматической установки на парк без диалогов:
+Тихая установка и централизованное развёртывание:
 
 ```powershell
-.\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+# setup exe — параметры совместимы с 1.0.3
+.\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+
+# MSI (WiX 5.0.2): установка и удаление; major upgrade — тем же /i с новым MSI
+msiexec /i "HwCollector-1.1.0-x64.msi" /qn
+msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn REMOVEDATA=1
 ```
 
-Установщик распаковывает встроенный payload, раскладывает файлы в
+Правило обнаружения для Intune/SCCM: `HKLM\SOFTWARE\HwCollector\Install`,
+значение `Version` (String) = `1.1.0`; коды возврата `0`, `3010`, `1641` —
+успех. ProductCode 1.1.0 — `{EA1A75FC-F6E7-315E-AC71-A341352B8C32}` (выводится
+из версии), UpgradeCode `{2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный.
+Подробности — раздел 9 [02-installation.md](02-installation.md).
+
+Все три пакета вызывают один `hwcollector-setup.exe`: он раскладывает файлы в
 `C:\ProgramData\HWCollector` (включая `tools\pawnio\PawnIO_setup.exe` и
 `tools\smartctl\smartctl.exe`), при необходимости устанавливает и запускает
 драйвер PawnIO, регистрирует и запускает службу Windows `HwCollector`
@@ -138,11 +158,12 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 
 В Zabbix:
 
-1. Импортировать оба шаблона (Zabbix 8.0):
-   `zabbix_template_hwcollector_state.yaml` → `HwCollector Hardware State` и
-   `zabbix_template_hwcollector_inventory.yaml` → `HwCollector Hardware Inventory`.
-   Файлы входят в установочный пакет и устанавливаются в
-   `C:\ProgramData\HWCollector\`.
+1. Импортировать оба шаблона: `zabbix_template_hwcollector_state.yaml` →
+   `HwCollector Hardware State` и `zabbix_template_hwcollector_inventory.yaml` →
+   `HwCollector Hardware Inventory`. Файлы входят в установочный пакет и
+   устанавливаются в `C:\ProgramData\HWCollector\`. Для Zabbix 7.4 и 7.0
+   используйте копии `*_7.4.yaml` и `*_7.0.yaml` (импорт проверен на стендах
+   7.4 и 8.0).
 2. Привязать оба шаблона к хосту или группе хостов, у которых интерфейс Zabbix
    agent указывает на этот компьютер.
 3. Для интервалов, отличных от 15 минут / 12 часов, согласовать параметры
@@ -153,14 +174,20 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 4. Проверить `Latest data` по master-ключам `hwmetrics.state.get`,
    `hwmetrics.inventory.get` и зависимым items `hwmetrics.*` / `hwmetrics.inv.*`.
 
-При обновлении с 1.0.2: установить setup 1.0.3 поверх, затем выполнить in-place
-импорт `tools\template_source.json` (`updateExisting=true`) — State получит
-5 новых items (77 вместо 72); изменённый триггер «вентилятор CPU не вращается»
-создаётся заново, поэтому на хостах нужно удалить его старую версию (без
-`cpu_fan_present`). При обновлении с 1.0.1 дополнительно: старый шаблон
-`HwCollector Hardware Metrics` отвязать от хостов и удалить; legacy-задача
-`HWCollector`, старый шаблон в `C:\ProgramData\HWCollector`, каталог `src` и кэш
-`out\hw_metrics.json` удаляются установщиком автоматически.
+Обновление и миграция:
+
+- **с 1.0.3:** запустить пакет 1.1.0 (MSI — `msiexec /i`, либо setup exe) —
+  служба останавливается, файлы обновляются, `config\hwcollector.json`
+  сохраняется; `hwmetrics.conf` удаляется только если ссылается на коллектор
+  этого каталога;
+- **шаблоны:** обновлять in-place импортом `tools\template_source.json`
+  (`tests\build_template.ps1 -InPlace`), который автоматически удаляет дубли
+  триггеров и прототипов;
+- **с 1.0.2 и ранее:** старый триггер «вентилятор CPU не вращается» (без
+  `cpu_fan_present`) удаляется скриптом `-InPlace`; при обновлении с 1.0.1
+  дополнительно отвязать/удалить шаблон `HwCollector Hardware Metrics` —
+  legacy-задача, старый шаблон на диске, каталог `src` и кэш
+  `out\hw_metrics.json` удаляются установщиком автоматически.
 
 ## Документация
 
@@ -172,9 +199,9 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 | [04-zabbix-template.md](04-zabbix-template.md) | Оба шаблона, master/dependent items, preprocessing, макросы, триггеры, LLD, обновление |
 | [05-operations.md](05-operations.md) | Эксплуатация, диагностика, типовые проблемы, API-проверки |
 | [06-roadmap.md](06-roadmap.md) | Масштабирование, развёртывание, ограничения, подписание exe и AV/EDR, план развития |
-| [07-development-plan.md](07-development-plan.md) | Согласованный план развития после 1.0.3: 1.1 — C#/.NET и поставка, 1.2 — новые датчики |
+| [07-development-plan.md](07-development-plan.md) | Согласованный план развития: 1.1 (C#/.NET и поставка) закрыта, 1.2 — новые датчики |
 | [08-golden-gate.md](08-golden-gate.md) | Golden JSON: снятие эталонов, автопроверка эквивалентности 1.0.3 → 1.1, обезличенные фикстуры |
-| [CHANGELOG.md](../CHANGELOG.md) | История версий 1.0.3, 1.0.2, 1.0.1, 1.0.0 (для GitHub Releases) |
+| [CHANGELOG.md](../CHANGELOG.md) | История версий 1.1.0, 1.0.3, 1.0.2, 1.0.1, 1.0.0 (для GitHub Releases) |
 
 ## Версии
 
@@ -268,17 +295,18 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 ```
 HardwareCollector\
   dist\                      локальная сборка (не в git); готовый дистрибутив публикуется в GitHub Releases
-    HwCollector-Setup-1.0.3.exe  единый установочный/удаляющий пакет (6 182 912 Б)
-    hwcollector.exe          скомпилированный коллектор (State/Inventory/GetState/GetInventory + legacy)
+    HwCollector-Setup-1.1.0.exe      единый установочный/удаляющий пакет (108 814 378 Б)
+    HwCollector-1.1.0-x64.msi        MSI для SCCM/Intune/GPO (107 212 800 Б, WiX 5.0.2)
+    HwCollector-1.1.0-x64.intunewin  Intune Win32 app — обёртка MSI (101 997 319 Б)
+    hwcollector.exe          коллектор .NET 10 (State/Inventory/GetState/GetInventory + legacy)
     hwcollector-service.exe  служба Windows, два независимых расписания
-    install.exe              установщик без setup-обёртки
-    uninstall.exe            деинсталлятор
-    config\hwcollector.json  конфигурация по умолчанию (1 011 Б)
+    hwcollector-setup.exe    установщик (вызывается setup/MSI)
+    config\hwcollector.json  конфигурация по умолчанию
     lib\*.dll                LibreHardwareMonitor и зависимости
     tools\pawnio\PawnIO_setup.exe   подписанный установщик драйвера PawnIO 2.2.0
     tools\smartctl\smartctl.exe     smartctl 7.5 (smartmontools)
-    zabbix_template_hwcollector_state.yaml      шаблон State (Zabbix 8.0, 126 579 Б)
-    zabbix_template_hwcollector_inventory.yaml  шаблон Inventory (Zabbix 8.0, 92 699 Б)
+    zabbix_template_hwcollector_state.yaml      шаблон State (8.0) + копии *_7.4 / *_7.0
+    zabbix_template_hwcollector_inventory.yaml  шаблон Inventory (8.0) + копии *_7.4 / *_7.0
   src\HwCollector.ps1        главный сценарий коллектора (компилируется в hwcollector.exe)
   src\service\HwCollectorService.cs  служба Windows (компилируется в hwcollector-service.exe)
   src\lib\Common.ps1         конфигурация, логи, JSON, процессы
@@ -313,9 +341,10 @@ HardwareCollector\
 
 ## Требования и масштабирование
 
-- Windows 10/11 или Windows Server (x64) с Windows PowerShell 5.1.
+- Windows 10/11 или Windows Server (x64). С 1.1.0 PowerShell на целевом ПК не
+  нужен: exe — single-file, self-contained .NET 10.
 - Права администратора для установки (или запуск от `SYSTEM` через GPO/SCCM/Intune).
-- Zabbix 8.0 и Zabbix Agent 2 на целевом хосте.
+- Zabbix 7.0 / 7.4 / 8.0 и Zabbix Agent 2 на целевом хосте.
 - Свободный TCP 10050 для пассивных проверок либо Zabbix proxy в сегменте.
 - Драйвер PawnIO (ставится установщиком из поставки) — без него LHM 0.9.6 не
   отдаёт сенсоры `Motherboard`/`SuperIO` (вентиляторы, CMOS, часть напряжений,
@@ -335,7 +364,10 @@ HardwareCollector\
 
 ## Совместимость
 
-- Шаблоны рассчитаны на Zabbix 8.0; для 7.4 потребуется адаптация формата.
+- Шаблоны собираются из одного источника для Zabbix 8.0, 7.4 и 7.0 (копии
+  `*_7.4.yaml` / `*_7.0.yaml` отличаются только строкой версии в заголовке).
+  Импорт проверен на стендах 7.4 и 8.0; живого стенда 7.0 нет — для него только
+  генерация и статическая проверка.
 - Матрица платформ: Intel Core i с 1-го поколения (LGA1156) и новее — полностью;
   LGA775 — частично (инвентарь, нативный SMART, чипсет; сенсоры SuperIO зависят
   от конкретной платы); ноутбуки HP, тонкие клиенты HP t520/t540, неттопы HP
@@ -357,6 +389,6 @@ HardwareCollector\
   но в сборе опционален: при полном покрытии дисков нативными источниками
   (ATA WMI SMART + LHM NVMe) не запускается; `Get-StorageReliabilityCounter`
   остаётся резервом.
-- exe не подписаны (кроме стороннего `PawnIO_setup.exe`); предложения по
-  подписанию Authenticode и совместимости с AV/EDR — в
+- exe, MSI и setup не подписаны (кроме стороннего `PawnIO_setup.exe`); подпись
+  Authenticode — обязательное требование релиза, предложения по AV/EDR — в
   [06-roadmap.md](06-roadmap.md).

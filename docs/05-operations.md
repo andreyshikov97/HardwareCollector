@@ -75,11 +75,11 @@ Get-Item C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe,
 ```
 
 - `StateIntervalMinutes` — 1..1440 (по умолчанию 15), `InventoryIntervalHours` — 1..168 (по умолчанию 12), `StartupDelaySeconds` — 0..300 (по умолчанию 3).
-- `SmartCtlPath` — путь к `smartctl.exe`; в `dist\config\hwcollector.json` он относительный (`tools\smartctl\smartctl.exe`), установщик `install.ps1` выравнивает его на абсолютный `<TargetRoot>\tools\smartctl\smartctl.exe`, если файл разложен. `SmartCtlOnlyIfNeeded = true` (по умолчанию) — `smartctl` запускается только когда нативные источники (`ata-wmi` + `lhm-nvme`) не покрывают все диски; иначе в `logs\hwcollect.log` пишется `DEBUG: smartctl skipped: native SMART coverage (N ATA + M LHM) covers K disk(s).` При `SmartCtlOnlyIfNeeded = false` `smartctl` опрашивается всегда (если файл доступен).
+- `SmartCtlPath` — путь к `smartctl.exe`; в `dist\config\hwcollector.json` он относительный (`tools\smartctl\smartctl.exe`), установщик (`install.ps1` в 1.0.3, `hwcollector-setup.exe` в 1.1.0) выравнивает его на абсолютный `<TargetRoot>\tools\smartctl\smartctl.exe`, если файл разложен. `SmartCtlOnlyIfNeeded = true` (по умолчанию) — `smartctl` запускается только когда нативные источники (`ata-wmi` + `lhm-nvme`) не покрывают все диски; иначе в `logs\hwcollect.log` пишется `DEBUG: smartctl skipped: native SMART coverage (N ATA + M LHM) covers K disk(s).` При `SmartCtlOnlyIfNeeded = false` `smartctl` опрашивается всегда (если файл доступен).
 - Драйвер `PawnIO` устанавливается/запускается установщиком (`PawnIO_setup.exe -install -silent`), служба `PawnIO` должна быть `Running`: `Get-Service PawnIO`; если остановлена — `Start-Service PawnIO`, если отсутствует — `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`. Флаги `-SkipPawnIO` / `-SkipSmartCtl` отключают соответствующую часть при установке.
 - После правки конфигурации перезапустить службу: `Restart-Service HwCollector`. При отсутствии или устаревании файлов служба выполняет немедленный первый сбор, не дожидаясь границы интервала.
 - При смене интервалов **согласовать макросы шаблонов**: `{$HW.STATE.INTERVAL}` = `Service.StateIntervalMinutes` (в минутах), `{$HW.INVENTORY.INTERVAL}` = `Service.InventoryIntervalHours` (в часах), `{$HW.STATE.NODATA.PERIOD}` / `{$HW.STATE.DATA.AGE.MAX}` и `{$HW.INVENTORY.NODATA.PERIOD}` / `{$HW.INVENTORY.DATA.AGE.MAX}` — с запасом (45m / 1800 и 26h / 129600 при 15 мин / 12 ч). Несогласованные значения дают ложные срабатывания «снимок устарел» или лишние опросы неизменённого кэша.
-- Проще всего менять интервалы повторным запуском установщика: `.\HwCollector-Setup-1.0.3.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12` — он выровняет секцию `Service` и перезапустит службу. **Если параметры не переданы, установщик выставит значения по умолчанию 15 мин / 12 ч / 3 с.**
+- Проще всего менять интервалы повторным запуском установщика: `.\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12` (для 1.0.3 — `.\HwCollector-Setup-1.0.3.exe` с теми же параметрами; в MSI — свойства `STATEINTERVALMINUTES`/`INVENTORYINTERVALHOURS`) — он выровняет секцию `Service` и перезапустит службу. **Если параметры не переданы, установщик выставит значения по умолчанию 15 мин / 12 ч / 3 с.**
 
 ## 3. Ручные запуски коллектора
 
@@ -144,7 +144,7 @@ UserParameter=hwmetrics.inventory.get,"C:\ProgramData\HWCollector\hwcollector.ex
 # реальную свежесть смотрите по hwmetrics.collected_at и hwmetrics.inv.collected_at.
 ```
 
-После `task.create` (type 6) на стенде stand-01: **314 items `hwmetrics.*`** (125 шаблонных + 189 LLD), 0 ошибок/unsupported HwCollector, `hwmetrics.collector.version = 1.0.3`, `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`; триггеры HwCollector — 109 (40 обычных + 69 LLD: 50 State + 19 Inventory), всего на хосте 118, `problem.get` по stand-01/stand-02 пуст. На стенде stand-02 — 260 items (125 + 135 LLD), 79 триггеров HwCollector (40 + 39), 0 ошибок.
+После `task.create` (type 6) на стенде stand-01: **314 items `hwmetrics.*`** (125 шаблонных + 189 LLD), 0 ошибок/unsupported HwCollector, `hwmetrics.collector.version = 1.0.3` (в 1.1.0 — `1.1.0`, остальные значения совпадают), `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`; триггеры HwCollector — 109 (40 обычных + 69 LLD: 50 State + 19 Inventory), всего на хосте 118, `problem.get` по stand-01/stand-02 пуст. На стенде stand-02 — 260 items (125 + 135 LLD), 79 триггеров HwCollector (40 + 39), 0 ошибок.
 
 Посторонние ошибки на stand-01 (не HwCollector): items `hwmon_fan_rpms` / `hwmon_mb_temp` / `hwmon_volts_avcc3` и триггер `<triggerid>` «Проблема с кулером CPU» из шаблона ORTP (ошибка `item is not supported`), item `net.if.MACAddress`, LLD-правила `net.if.MACAddress.discavery*` и `smart.disk.discovery` — к HwCollector не относятся; все 11 LLD-правил HwCollector и все 125 шаблонных + LLD items HwCollector — без ошибок. На stand-02 посторонних ошибок и правил нет.
 
@@ -187,7 +187,7 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 | `hwmetrics.board.chipset = Unknown` (source `none`) | Код чипсета не распознан ни в PnP-именах, ни в модели платы | Проверить `Win32_PnPEntity` (LPC/eSPI/ISA bridge/FCH/PCH) и `motherboard.product`; при необходимости дополнить списки в `Get-HwChipset` (`src\lib\Providers.ps1`) |
 | В логе `smartctl skipped: native SMART coverage ...` | `SmartCtlOnlyIfNeeded = true`, нативные ATA WMI + LHM NVMe покрывают все диски | Штатное DEBUG-сообщение, действий не требуется |
 | `ERROR: ... being used by another process` при обновлении | Файл занят процессом вне `TargetRoot` или антивирусом | Установщик делает rename-aside и отложенное удаление; перезапустить setup или ПК, проверить антивирус |
-| В `out\` остался `hw_metrics.json` | Установка не завершилась | Повторить установку 1.0.3; legacy-файлы удаляются установщиком |
+| В `out\` остался `hw_metrics.json` | Установка не завершилась | Повторить установку (1.1.0 или 1.0.3); legacy-файлы удаляются установщиком |
 | Антивирус блокирует exe | Эвристика к ps2exe-упакованным exe | Подписать exe (Authenticode), добавить в исключения после пилотного теста |
 
 ## 8. Логи, ротация и очистка
@@ -201,18 +201,22 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 
 ```powershell
 # Служба, legacy-задача, UserParameter; данные и встроенные tools сохраняются
-.\HwCollector-Setup-1.0.3.exe -Uninstall -Quiet -NoPause
+.\HwCollector-Setup-1.1.0.exe -Uninstall -Quiet -NoPause
+msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn
 
 # Полное удаление, включая C:\ProgramData\HWCollector (в т. ч. tools\pawnio и tools\smartctl)
-.\HwCollector-Setup-1.0.3.exe -Uninstall -RemoveData -Quiet -NoPause
+.\HwCollector-Setup-1.1.0.exe -Uninstall -RemoveData -Quiet -NoPause
+msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn REMOVEDATA=1
 ```
+
+Для 1.0.3 — те же команды с `HwCollector-Setup-1.0.3.exe` (без MSI-строк).
 
 Не удаляется автоматически: драйвер PawnIO, установленный в систему (служба `PawnIO` остаётся — при необходимости удалите его отдельно); шаблоны Zabbix, их привязка к хосту, элементы данных и история; правило firewall `Zabbix Agent 2 (TCP 10050)`; сам setup exe. Шаблоны и историю удаляйте в Zabbix вручную (или через API `template.delete` после отвязки хостов).
 
 ## 10. Регламент после изменений
 
-1. Правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.3.exe`). Для rewrite 1.1 и любых изменений структуры JSON/сенсоров дополнительно выполнить golden-сверку old-vs-new по [08-golden-gate.md](08-golden-gate.md).
-   Для ветки 1.1 (C#/.NET 10): `tests\build_dotnet.ps1` → `tests\build_msi.ps1` → `tests\build_intune.ps1`.
+1. Правки в `src\dotnet\` (ветка 1.1, C#/.NET 10): `tests\build_dotnet.ps1` → `tests\build_msi.ps1` → `tests\build_intune.ps1`; при любых изменениях структуры JSON/сенсоров дополнительно golden-сверка old-vs-new по [08-golden-gate.md](08-golden-gate.md).
+   Для ветки 1.0.3 (PowerShell 5.1): правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.3.exe`).
 2. Правки в `tests\build_template.ps1` → генерация `tools\template_source.json` (`-SkipImport`) → in-place импорт через API с автоочисткой дублей (`-InPlace`) → экспорт YAML в `deploy\` и синхронизация копий `*_7.0.yaml` → пересборка дистрибутива (`tests\build_exe.ps1`).
 3. После установки на стенд: проверка службы `HwCollector` и `PawnIO`, обоих JSON, обоих UserParameter, `Latest data`, `trigger.get` (0 дублей, 0 ошибок), `problem.get` пуст.
 4. Обновить [CHANGELOG.md](../CHANGELOG.md) и документацию при изменении поведения или состава метрик.
