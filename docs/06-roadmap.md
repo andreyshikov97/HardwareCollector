@@ -9,9 +9,9 @@
   1.0.3 сохранён (`schema=2`, ключи `hwmetrics.*` / `hwmetrics.inv.*`, имена
   параметров установки, служба `HwCollector`, `C:\ProgramData\HWCollector`);
   эквивалентность подтверждена golden-гейтом ([08-golden-gate.md](08-golden-gate.md)).
-- Доставка: `HwCollector-Setup-1.1.0.exe` (108 814 378 Б),
+- Доставка: `HwCollector-Setup-1.1.0.exe` (108 810 794 Б),
   MSI `HwCollector-1.1.0-x64.msi` (107 212 800 Б, WiX 5.0.2) и Intune
-  `.intunewin` (101 997 319 Б). Установщик понимает глаголы
+  `.intunewin` (101 997 287 Б). Установщик понимает глаголы
   `install`/`prepare`/`deploy`/`configure`/`uninstall`/`uninstall-finish` и
   параметры 1.0.3; MSI хранит параметры установки в
   `HKLM\SOFTWARE\HwCollector\Install`, чтобы удаление и major upgrade работали

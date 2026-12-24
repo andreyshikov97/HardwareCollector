@@ -14,12 +14,12 @@
 Версия 1.1.0 переведена на C#/.NET 10 LTS (single-file `.exe`:
 `hwcollector.exe`, `hwcollector-service.exe`, `hwcollector-setup.exe`) при
 сохранении внешнего контракта 1.0.3. Поставка — три равнозначных пакета:
-единый `HwCollector-Setup-1.1.0.exe` (108 814 378 Б, SHA256
-`B1674B1FCCBB165BC27B258644E3658D0145A6A8F12FFB715D57CF2FC6CEBB76`), MSI
+единый `HwCollector-Setup-1.1.0.exe` (108 810 794 Б, SHA256
+`290A36010CD16D81B0C2AD43929B86160E5C38561DACC23390E2E02C4CD5658F`), MSI
 `HwCollector-1.1.0-x64.msi` (107 212 800 Б, SHA256
-`168D82AF45D43DF1DDD8D7C40146D4068FB612FA5BC74EAF368AA4D0CA992FD7`, WiX
-5.0.2) и Intune Win32 `HwCollector-1.1.0-x64.intunewin` (101 997 319 Б, SHA256
-`CFF742A0A579082A3257BD1AB9BC7838E4CD59125F1DF206BACD81AABBB3D538`).
+`BD826D776707EF5BC5C336AE5E39BFAB94631032F5D3EB00C750E4DE4E2D87E6`, WiX
+5.0.2) и Intune Win32 `HwCollector-1.1.0-x64.intunewin` (101 997 287 Б, SHA256
+`EC043D35B31F3D4F4101D450E9F70295DD56206524E753F8B67D94B13021C20B`).
 Исходные скрипты на целевом ПК не требуются, планировщик задач Windows не
 используется; в состав поставки входят подписанный установщик драйвера PawnIO
 2.2.0 и `smartctl.exe` (smartmontools 7.5).
@@ -295,9 +295,9 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 ```
 HardwareCollector\
   dist\                      локальная сборка (не в git); готовый дистрибутив публикуется в GitHub Releases
-    HwCollector-Setup-1.1.0.exe      единый установочный/удаляющий пакет (108 814 378 Б)
+    HwCollector-Setup-1.1.0.exe      единый установочный/удаляющий пакет (108 810 794 Б)
     HwCollector-1.1.0-x64.msi        MSI для SCCM/Intune/GPO (107 212 800 Б, WiX 5.0.2)
-    HwCollector-1.1.0-x64.intunewin  Intune Win32 app — обёртка MSI (101 997 319 Б)
+    HwCollector-1.1.0-x64.intunewin  Intune Win32 app — обёртка MSI (101 997 287 Б)
     hwcollector.exe          коллектор .NET 10 (State/Inventory/GetState/GetInventory + legacy)
     hwcollector-service.exe  служба Windows, два независимых расписания
     hwcollector-setup.exe    установщик (вызывается setup/MSI)

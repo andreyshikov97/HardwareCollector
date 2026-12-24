@@ -37,9 +37,9 @@
   состояния и контроль устаревания/отсутствия данных.
 - **Поставка 1.1.0 (.NET 10):** single-file `.exe` на C#/.NET 10 LTS —
   `hwcollector.exe`, `hwcollector-service.exe`, `hwcollector-setup.exe`;
-  единый установочный пакет `HwCollector-Setup-1.1.0.exe` (108 814 378 Б),
+  единый установочный пакет `HwCollector-Setup-1.1.0.exe` (108 810 794 Б),
   MSI-пакет `HwCollector-1.1.0-x64.msi` (107 212 800 Б, WiX 5.0.2) и
-  Intune Win32-пакет `HwCollector-1.1.0-x64.intunewin` (101 997 319 Б).
+  Intune Win32-пакет `HwCollector-1.1.0-x64.intunewin` (101 997 287 Б).
   Внешний контракт 1.0.3 сохранён: `schema=2`, ключи `hwmetrics.*` /
   `hwmetrics.inv.*`, имена параметров установки, служба `HwCollector`,
   каталог `C:\ProgramData\HWCollector`; эквивалентность подтверждена

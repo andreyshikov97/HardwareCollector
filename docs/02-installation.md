@@ -676,7 +676,7 @@ Timeout=30
 
 Сборка: сначала `tests\build_dotnet.ps1` (готовит `dist\`), затем
 `tests\build_msi.ps1`. Результат — `dist\HwCollector-1.1.0-x64.msi` (107 212 800 Б,
-SHA256 `168D82AF45D43DF1DDD8D7C40146D4068FB612FA5BC74EAF368AA4D0CA992FD7`).
+SHA256 `BD826D776707EF5BC5C336AE5E39BFAB94631032F5D3EB00C750E4DE4E2D87E6`).
 UpgradeCode `{2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный, ProductCode
 выводится из версии (`tests\msi_common.ps1`; для 1.1.0 —
 `{EA1A75FC-F6E7-315E-AC71-A341352B8C32}`), иначе `MajorUpgrade` считает новую
@@ -716,8 +716,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_intune.ps1
 ```
 
 Скрипт проверяет SHA256 `IntuneWinAppUtil.exe` по `tools\checksums.sha256` и
-заворачивает MSI в `dist\HwCollector-1.1.0-x64.intunewin` (101 997 319 Б, SHA256
-`CFF742A0A579082A3257BD1AB9BC7838E4CD59125F1DF206BACD81AABBB3D538`).
+заворачивает MSI в `dist\HwCollector-1.1.0-x64.intunewin` (101 997 287 Б, SHA256
+`EC043D35B31F3D4F4101D450E9F70295DD56206524E753F8B67D94B13021C20B`).
 `IntuneWinAppUtil.exe` падает на пути с кириллицей, поэтому каталог-источник и его
 копия размещаются в ASCII-пути `%ProgramData%\hwcollector-intune-work`.
 

@@ -74,12 +74,12 @@
 
 | Файл | Размер | SHA256 | Назначение |
 |---|---|---|---|
-| `HwCollector-Setup-1.1.0.exe` | 108 814 378 Б | `B1674B1F…8CEBB76` | Единый установочный/удаляющий пакет |
-| `HwCollector-1.1.0-x64.msi` | 107 212 800 Б | `168D82AF…992FD7` | MSI для GPO/SCCM/Intune (WiX 5.0.2) |
-| `HwCollector-1.1.0-x64.intunewin` | 101 997 319 Б | `CFF742A0…BB3D538` | Intune Win32 app (обёртка MSI) |
-| `hwcollector.exe` | ~39,3 МБ | `810A92AA…228B34C` | Коллектор и CLI (.NET 10 single-file) |
-| `hwcollector-service.exe` | ~37,9 МБ | `79B7FC0B…` | Служба Windows (.NET 10 single-file) |
-| `hwcollector-setup.exe` | ~37,8 МБ | `6533D9AA…` | Установщик (вызывается setup/MSI) |
+| `HwCollector-Setup-1.1.0.exe` | 108 810 794 Б | `290A3601…CD5658F` | Единый установочный/удаляющий пакет |
+| `HwCollector-1.1.0-x64.msi` | 107 212 800 Б | `BD826D77…E2D87E6` | MSI для GPO/SCCM/Intune (WiX 5.0.2) |
+| `HwCollector-1.1.0-x64.intunewin` | 101 997 287 Б | `EC043D35…021C20B` | Intune Win32 app (обёртка MSI) |
+| `hwcollector.exe` | ~39,3 МБ | `C9DC44BB…6C2D218` | Коллектор и CLI (.NET 10 single-file) |
+| `hwcollector-service.exe` | ~37,9 МБ | `37114541…3BB3717` | Служба Windows (.NET 10 single-file) |
+| `hwcollector-setup.exe` | ~37,8 МБ | `168229B3…DC3E84D` | Установщик (вызывается setup/MSI) |
 
 MSI: `UpgradeCode {2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный,
 `ProductCode` детерминированно выводится из версии (`1.1.0` →
