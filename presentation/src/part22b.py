@@ -6,7 +6,7 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 
 def s35(d):
     s, top = d.content("03 · Профили", "Профили State: 1m, 5m, 15m — и Inventory 12h",
-                       "В 1.0.3 интервалы независимы: StateIntervalMinutes и InventoryIntervalHours; "
+                       "В 1.1.0 интервалы независимы: StateIntervalMinutes и InventoryIntervalHours; "
                        "макросы State и Inventory должны совпадать с параметрами службы.")
     profiles = [
         ("Детальный", "1", "1m", "5m", "180", "Критические серверы, стенды, небольшие парки", C["blue"]),
@@ -59,7 +59,7 @@ def s35(d):
         add_text(s, x + 0.14, 5.32, 2.65, 0.22, title, size=9.8, color=C["navy"], bold=True)
         add_text(s, x + 0.14, 5.60, 2.66, 1.18, text, size=7.7, color=C["slate"], line_spacing=1.02)
     d.notes(s, "Для разных задач есть три профиля State-интервала. Детальный — одна минута, для критичных серверов и стендов. "
-               "Стандартный для парка — пять минут. Экономный — пятнадцать минут, это значение по умолчанию в 1.0.3. "
+               "Стандартный для парка — пять минут. Экономный — пятнадцать минут, это значение по умолчанию в 1.1.0. "
                "Inventory во всех профилях пишется раз в двенадцать часов и живёт отдельно. Для каждого профиля согласованы "
                "параметры: StateIntervalMinutes и InventoryIntervalHours в службе, макросы STATE.INTERVAL, INVENTORY.INTERVAL, "
                "NODATA.PERIOD и DATA.AGE.MAX в шаблоне. Если при обновлении не передать интервалы, установщик вернёт "

@@ -8,7 +8,7 @@ def s23(d):
     s, top = d.content('02 · Метрики', 'SMART: четыре источника и приоритет выбора',
                        'Коллектор сам выбирает доступный источник и фиксирует фактический в smart.source — сборка не зависит от установленного smartctl.')
     sources = [
-        ('1', 'smartctl', 'SMARTCTL', 'Входит в поставку с 1.0.3, запускается только при неполном покрытии нативными источниками. source=smartctl', C['violet']),
+        ('1', 'smartctl', 'SMARTCTL', 'Входит в поставку, запускается только при неполном покрытии нативными источниками. source=smartctl', C['violet']),
         ('2', 'ATA WMI', 'SATA', 'Нативный MSStorageDriver_ATAPISmartData: атрибуты SATA-дисков без сторонних утилит. source=ata-wmi', C['teal']),
         ('3', 'LHM NVMe', 'NVMe', 'LibreHardwareMonitor: percentage_used, available_spare, media_errors, температура, часы, запись и чтение. source=lhm-nvme', C['blue']),
         ('4', 'Reliability', 'РЕЗЕРВ', 'Get-StorageReliabilityCounter: Wear, PowerOnHours, температура. Часто неполон для NVMe. source=reliability', C['amber']),
@@ -42,7 +42,7 @@ def s23(d):
     add_text(s, 0.82, 6.25, 11.7, 0.42,
              'На стенде smartctl 7.5 в поставке, но не запускался: 3 SATA HDD читаются через ata-wmi, 1 NVMe — через lhm-nvme. Поле smart.source показывает фактический источник.',
              size=8.5, color=C['blue_dark'], line_spacing=1.0)
-    d.notes(s, 'Источников SMART четыре. Первый — smartctl 7.5: входит в поставку с 1.0.3 и запускается только при неполном нативном покрытии (SmartCtlOnlyIfNeeded=true). '
+    d.notes(s, 'Источников SMART четыре. Первый — smartctl 7.5: входит в поставку и запускается только при неполном нативном покрытии (SmartCtlOnlyIfNeeded=true). '
                'Второй — нативный ATA SMART через WMI, он работает для SATA. Третий — LHM для NVMe: даёт процент износа, доступный резерв, ошибки носителя. '
                'Четвёртый — резервный Get-StorageReliabilityCounter. В снимке у каждого диска есть поле smart.source, по которому видно, какой источник сработал. '
                'На стендах smartctl не запускался, поэтому HDD читаются через ata-wmi, а NVMe — через lhm-nvme. Отдельно обратите внимание на атрибут 188: '

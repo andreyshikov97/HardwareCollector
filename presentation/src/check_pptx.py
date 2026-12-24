@@ -3,7 +3,7 @@ import os
 from pptx import Presentation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PPTX = os.path.join(HERE, 'HwCollector-1.0.3.pptx')
+PPTX = os.path.join(HERE, 'HwCollector-1.1.0.pptx')
 EMU = 914400
 p = Presentation(PPTX)
 sw, sh = p.slide_width / EMU, p.slide_height / EMU

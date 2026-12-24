@@ -11,7 +11,7 @@ def s13(d):
     add_accent_card(s, 0.62, 1.78, 6.05, 2.30, accent=C["blue"], bar="top")
     add_text(s, 0.80, 1.92, 5.6, 0.26, "Как устроена служба", size=11.5, color=C["navy"], bold=True)
     add_bullets(s, 0.80, 2.24, 5.66, 1.72, [
-        "`ServiceBase` на C#, `csc.exe`, .NET Framework 4.x — без внешних зависимостей",
+        "`ServiceBase` на C#/.NET 10 LTS, single-file self-contained — PowerShell на целевом ПК не нужен",
         "Два независимых таймера: State каждые `StateIntervalMinutes`, Inventory каждые `InventoryIntervalHours`",
         "`StartupDelaySeconds` перед первым запуском; немедленный сбор, если файла нет или он устарел",
         "Глобальный мьютекс `Global\\HwCollectorCollect` (fallback `Local\\`) — сборы не накладываются",
@@ -51,8 +51,8 @@ def s13(d):
         add_accent_card(s, x, 6.22, 2.93, 0.80, accent=col, bar="top", fill="F8FAFC", line=C["border"])
         add_text(s, x + 0.14, 6.30, 2.65, 0.20, title, size=8.8, color=C["navy"], bold=True)
         add_text(s, x + 0.14, 6.50, 2.66, 0.46, text, size=7.0, color=C["muted"], line_spacing=0.96)
-    d.notes(s, "В версии 1.0.3 планировщик задач заменён службой. Служба написана на C# через ServiceBase, компилируется "
-               "csc.exe и работает от LocalSystem. У неё два независимых таймера — состояние и инвентарь — с задержкой "
+    d.notes(s, "В версии 1.1 служба переписана на C#/.NET 10 как single-file exe и по-прежнему заменяет планировщик задач. "
+               "Она работает от LocalSystem. У неё два независимых таймера — состояние и инвентарь — с задержкой "
                "старта и немедленным первым сбором, если файла нет. Мьютекс не даёт двум сборкам идти одновременно. "
                "Политика отказа перезапускает службу трижды через минуту. Всё пишется в журнал службы с ротацией. "
                "На слайде — реальный фрагмент журнала стенда: оба документа записаны, коды выхода нулевые.")
@@ -63,7 +63,7 @@ def s14(d):
                        "Обновление с версии с планировщиком выполняется тем же setup exe и не требует ручных шагов "
                        "на рабочей станции.")
     rows = [
-        ["Артефакт 1.0.1", "Действие установщика 1.0.3"],
+        ["Артефакт 1.0.1", "Действие установщика 1.1.0"],
         ["Задача планировщика `HWCollector`", "`Unregister-ScheduledTask` до регистрации службы"],
         ["UserParameter `hwmetrics.get`", "Удаляется из `hwmetrics.conf`, пишутся `hwmetrics.state.get` и `hwmetrics.inventory.get`"],
         ["`out\\hw_metrics.json`", "Удаляется; создаются `hw_state.json` и `hw_inventory.json`"],
@@ -100,7 +100,7 @@ def s14(d):
 
     add_card(s, 0.62, 5.44, 8.30, 1.34, fill=C["lightblue"], line="BFDBFE", radius=0.08)
     add_text(s, 0.82, 5.54, 7.9, 0.22, "КОМАНДА ОБНОВЛЕНИЯ", size=7.6, color=C["blue"], bold=True)
-    add_text(s, 0.82, 5.78, 7.9, 0.28, "HwCollector-Setup-1.0.3.exe -Quiet -NoPause",
+    add_text(s, 0.82, 5.78, 7.9, 0.28, "HwCollector-Setup-1.1.0.exe -Quiet -NoPause",
              size=11.5, color=C["blue_dark"], bold=True, font=MONO)
     add_text(s, 0.82, 6.14, 7.9, 0.56,
              "Без `-StateIntervalMinutes` и `-InventoryIntervalHours` интервалы вернутся к 15 мин / 12 ч — "

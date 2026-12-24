@@ -11,10 +11,10 @@ def s42(d):
     add_accent_card(s, 0.62, 1.78, 5.12, 3.28, accent=C["teal"], bar="top")
     add_text(s, 0.80, 1.90, 4.3, 0.24, "Ежедневный чек-лист", size=11.2, color=C["navy"], bold=True)
     checks = [
-        ("Метаданные exe", "`hwcollector.exe` и `hwcollector-service.exe` → FileVersion 1.0.3.0"),
+        ("Метаданные exe", "`hwcollector.exe` и `hwcollector-service.exe` → FileVersion 1.1.0.0"),
         ("Служба", r"`Get-Service HwCollector` → Running/Automatic; лог `logs\hwcollector-service.log`"),
         ("Снимки", r"`out\hw_state.json` ~13,0 КБ и `out\hw_inventory.json` ~11,4 КБ свежие; нет `src`, `*.ps1` и `hw_metrics.json`"),
-        ("Строка здоровья", "`schema=2`, `version=1.0.3`, `summary.health_status=ok`, `collector.errors=[]`, `issues=[]`"),
+        ("Строка здоровья", "`schema=2`, `version=1.1.0`, `summary.health_status=ok`, `collector.errors=[]`, `issues=[]`"),
         ("Агент", "`zabbix_agent2 -c zabbix_agent2.conf -t hwmetrics.state.get` и `-t hwmetrics.inventory.get` → JSON с `\"schema\":2` и своим mode"),
     ]
     for i, (title, text) in enumerate(checks):

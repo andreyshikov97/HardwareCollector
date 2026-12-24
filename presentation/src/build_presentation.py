@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Assemble the HwCollector 1.0.3 presentation from part modules."""
+"""Assemble the HwCollector 1.1.0 presentation from part modules."""
 import glob
 import importlib
 import os
@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 
 from deck_lib import Deck  # noqa: E402
 
-OUT = os.path.join(HERE, "HwCollector-1.0.3.pptx")
+OUT = os.path.join(HERE, "HwCollector-1.1.0.pptx")
 
 
 def collect_slides():

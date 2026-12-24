@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate charts for the HwCollector 1.0.3 presentation."""
+"""Generate charts for the HwCollector 1.1.0 presentation."""
 import os
 import matplotlib
 matplotlib.use("Agg")

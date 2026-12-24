@@ -588,7 +588,7 @@ class Deck:
 
     def footer(self, slide, dark=False):
         col = "94A3B8" if not dark else "64748B"
-        add_text(slide, MARGIN, 7.18, 6.0, 0.2, "HwCollector 1.0.3  ·  Andrey Shikov", size=8,
+        add_text(slide, MARGIN, 7.18, 6.0, 0.2, "HwCollector 1.1.0  ·  Andrey Shikov", size=8,
                  color=col)
         add_text(slide, 10.7, 7.18, 2.01, 0.2, f"{self.page:02d} / {self.total_pages}", size=8,
                  color=col, align=PP_ALIGN.RIGHT)
@@ -599,7 +599,7 @@ class Deck:
         wchip = max(1.0, 0.092 * len(section) + 0.34)
         add_chip(s, MARGIN, 0.30, wchip, 0.27, section.upper(), fill=C["lightblue"],
                  color=C["blue"], size=8)
-        add_text(s, 9.3, 0.33, 3.41, 0.22, "HwCollector 1.0.3  ·  Zabbix 8.0", size=8,
+        add_text(s, 9.3, 0.33, 3.41, 0.22, "HwCollector 1.1.0  ·  Zabbix 7.0 / 7.4 / 8.0", size=8,
                  color=C["faint"], align=PP_ALIGN.RIGHT)
         add_text(s, MARGIN - 0.02, 0.62, CONTENT_W + 0.04, 0.6, title, size=title_size,
                  color=C["navy"], bold=True, line_spacing=0.95)

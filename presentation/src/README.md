@@ -22,6 +22,6 @@ python -X utf8 .\render_preview.py      # превью страниц в preview
 python -X utf8 .\check_pptx.py          # проверка футеров, заметок и выхода текста за слайд
 ```
 
-Версия `1.0.3` зашита в `build_presentation.py`, `export_pdf.py`,
+Версия `1.1.0` зашита в `build_presentation.py`, `export_pdf.py`,
 `render_preview.py`, `check_pptx.py` и модулях `part*.py`; при выпуске новой
 версии обновите её вместе с содержимым слайдов и пересоберите PDF.

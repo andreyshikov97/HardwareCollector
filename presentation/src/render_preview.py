@@ -5,7 +5,7 @@ import sys
 import fitz
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(os.path.dirname(HERE), "HwCollector-1.0.3.pdf")
+SRC = os.path.join(os.path.dirname(HERE), "HwCollector-1.1.0.pdf")
 OUT = os.path.join(HERE, "preview")
 os.makedirs(OUT, exist_ok=True)
 

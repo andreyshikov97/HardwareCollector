@@ -5,14 +5,14 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 
 
 def s10(d):
-    s, top = d.content("01 · Поставка", "Поставка 1.0.3: только скомпилированные exe",
-                       "На целевом ПК нет PowerShell-скриптов: исходники нужны только для сборки.")
+    s, top = d.content("01 · Поставка", "Поставка 1.1: C#/.NET 10 и корпоративные пакеты",
+                       "Single-file exe на .NET 10: MSI (WiX 5), Intune Win32 и единый setup; PowerShell на целевом ПК не нужен.")
     labels = [
-        ("Исходники: src\\ и deploy\\ *.ps1", "2563EB"),
-        ("ps2exe 1.0.17 · csc.exe\n-x64 · -noConfigFile", "1D4ED8"),
-        ("hwcollector.exe · hwcollector-service.exe\ninstall.exe · uninstall.exe", "0D9488"),
-        ("build\\payload.zip", "0EA5E9"),
-        ("HwCollector-Setup-1.0.3.exe", "0B1F3A"),
+        ("Исходники C#/.NET 10\nHwCollector.Core · Cli · Service", "2563EB"),
+        ("dotnet publish\nsingle-file · self-contained", "1D4ED8"),
+        ("hwcollector.exe · hwcollector-service.exe\nhwcollector-setup.exe", "0D9488"),
+        ("MSI (WiX 5) · .intunewin\nsetup bundle", "0EA5E9"),
+        ("HwCollector-Setup-1.1.0.exe", "0B1F3A"),
     ]
     w = 2.55
     step = (12.09 - w) / 4.0
@@ -20,29 +20,29 @@ def s10(d):
         chevron(s, 0.62 + i * step, 1.78, w, 0.72, t, fill=col, size=8.6)
     rows = [
         ["Файл в dist\\", "Размер", "Назначение"],
-        ["HwCollector-Setup-1.0.3.exe", "6,18 МБ", "единый пакет: установка и удаление"],
-        ["hwcollector.exe", "210 432 Б", "коллектор: State, Inventory, геттеры"],
-        ["hwcollector-service.exe", "12 800 Б", "служба-планировщик, ServiceBase"],
-        ["install.exe", "54 784 Б", "установка, обновление, миграция"],
-        ["uninstall.exe", "30 720 Б", "удаление"],
-        ["zabbix_template_hwcollector_state.yaml", "126 579 Б", "шаблон State (Zabbix 8.0)"],
-        ["zabbix_template_hwcollector_inventory.yaml", "92 699 Б", "шаблон Inventory (Zabbix 8.0)"],
+        ["HwCollector-Setup-1.1.0.exe", "108,8 МБ", "единый пакет: установка и удаление"],
+        ["HwCollector-1.1.0-x64.msi", "107,2 МБ", "MSI для GPO/SCCM/Intune (WiX 5)"],
+        ["HwCollector-1.1.0-x64.intunewin", "102,0 МБ", "Intune Win32 app (обёртка MSI)"],
+        ["hwcollector.exe", "39,3 МБ", "коллектор: State, Inventory, геттеры"],
+        ["hwcollector-service.exe", "37,9 МБ", "служба Windows на .NET 10"],
+        ["hwcollector-setup.exe", "37,8 МБ", "установщик: install/deploy/configure"],
+        ["zabbix_template_*.yaml", "6 файлов", "шаблоны 8.0 / 7.4 / 7.0"],
     ]
     add_table(s, 0.62, 2.74, 6.55, [2.62, 0.90, 3.03], rows, font_size=8.3, header_size=8.6,
               row_h=0.355, header_h=0.30, colors={(r, 0): "0F172A" for r in range(1, 8)},
               fills={(1, 0): "EAF2FF", (1, 1): "EAF2FF", (1, 2): "EAF2FF"})
     add_card(s, 0.62, 5.86, 6.55, 0.84, fill="F8FAFC", line=C["border"], radius=0.08)
     add_text(s, 0.80, 5.94, 6.1, 0.68,
-             "`tests\\build_exe.ps1 -TestCollector` собирает оба exe, службу, payload и setup, сверяет YAML с `deploy` "
-             "и прогоняет smoke-тест обоих режимов.", size=8.2, color=C["slate"], line_spacing=1.02)
+             "`tests\\build_dotnet.ps1` собирает exe, службу, setup и `payload.zip`; `build_msi.ps1` — MSI, "
+             "`build_intune.ps1` — `.intunewin`. Сборка проверяет SHA256 сторонних бинарников.", size=8.2, color=C["slate"], line_spacing=1.02)
 
     add_card(s, 7.42, 2.74, 5.29, 1.62, fill=C["white"], line=C["border"], radius=0.08)
     add_text(s, 7.60, 2.84, 4.9, 0.26, "Метаданные всех exe", size=11.5, color=C["navy"], bold=True)
-    chips = ["FileVersion 1.0.3.0", "ProductName HwCollector", "CompanyName Andrey Shikov", "LegalCopyright Andrey Shikov"]
+    chips = ["FileVersion 1.1.0.0", "ProductName HwCollector", "CompanyName Andrey Shikov", "LegalCopyright Andrey Shikov"]
     pos = [(7.60, 3.22), (10.02, 3.22), (7.60, 3.66), (10.02, 3.66)]
     for (x, y), t in zip(pos, chips):
         add_chip(s, x, y, 2.28, 0.34, t, fill=C["light"], color=C["navy"], size=8.2)
-    add_text(s, 7.60, 4.06, 4.9, 0.22, "ps2exe 1.0.17 · служба — csc.exe .NET 4.x · внутри setup — payload.zip",
+    add_text(s, 7.60, 4.06, 4.9, 0.22, "C#/.NET 10 LTS (SDK 10.0.405) · self-contained single-file · Windows x64",
              size=7.6, color=C["faint"])
     add_code(s, 7.42, 4.56, 5.29, 2.14, [
         "hwcollector.exe",
@@ -52,19 +52,19 @@ def s10(d):
         "out\\hw_state.json         (создаёт служба)",
         "out\\hw_inventory.json     (создаёт служба)",
         "logs\\hwcollector-service.log",
-        ("0 файлов .ps1 · каталог src удаляется установщиком", "86EFAC"),
+        ("0 файлов .ps1 · .NET 10 встроен в exe", "86EFAC"),
     ], size=8.5, title="C:\\ProgramData\\HWCollector после установки", padding=0.13)
-    d.notes(s, "В поставке 1.0.3 только exe. Скрипт сборки компилирует коллектор и службу, установщик и деинсталлятор, "
-               "упаковывает payload и собирает setup размером около 6,2 мегабайта. У всех exe одинаковые метаданные с "
-               "версией 1.0.3.0. На целевом ПК после установки остаются exe, конфиг, DLL, два документа, лог, оба YAML и "
-               "встроенные tools\\pawnio\\PawnIO_setup.exe с tools\\smartctl\\smartctl.exe — ни одного ps1 и никакого "
-               "каталога src. Сборка сверяет YAML с каталогом deploy и прогоняет smoke-тест.")
+    d.notes(s, "В поставке 1.1 — single-file exe на C#/.NET 10 LTS, self-contained. Коллектор, служба и установщик "
+               "публикуются как отдельные exe; дополнительно собираются MSI на WiX 5, Intune Win32 пакет и единый setup "
+               "bundle. У всех exe одинаковые метаданные с версией 1.1.0.0. На целевом ПК после установки остаются exe, "
+               "конфиг, DLL, два документа, логи и шесть YAML-шаблонов — ни одного ps1 и PowerShell 5.1 не требуется. "
+               "Сборка проверяет SHA256 сторонних бинарников перед упаковкой.")
 
 
 def s11(d):
     s, top = d.content("01 · Поставка", "Установка одним exe: что происходит",
-                       "HwCollector-Setup-1.0.3.exe — самодостаточный пакет: внутри payload.zip, снаружи один файл "
-                       "для распространения.")
+                       "HwCollector-Setup-1.1.0.exe — самодостаточный пакет: внутри payload.zip, снаружи один файл "
+                       "для распространения; тот же hwcollector-setup.exe вызывают MSI-пакет и Intune.")
     stages = [
         ("Проверка прав и payload", "Требуются права администратора; payload.zip распаковывается в %TEMP%\\HwCollectorSetup\\pkg."),
         ("Миграция с 1.0.1", "Удаляется задача планировщика HWCollector, legacy `hwmetrics.conf`, старый YAML и `out\\hw_metrics.json`."),
@@ -134,7 +134,7 @@ def s12(d):
     ], size=8.9, space_after=3.5, line_spacing=0.96, bullet_color=C["amber"])
     rows = [
         ["Сценарий", "Параметры", "Результат"],
-        ["Обновление 1.0.2 → 1.0.3", "-Quiet -NoPause", "exit 0 · ~52 с · оба документа · schema 2 · errors 0 · без перезагрузки"],
+        ["Major upgrade MSI 1.1.0 → 1.1.1", "msiexec /i … /qn", "один продукт · `config` и `out\\` сохранены · старый `UninstallFinishCA` пропущен"],
         ["Повторная установка", "-Quiet -NoPause", "exit 0 · служба Running · одинаковые файлы пропускаются"],
         ["Установка с интервалами", "-StateIntervalMinutes 5 -InventoryIntervalHours 6", "exit 0 · `Service.*`: 5 мин / 6 ч"],
         ["Удаление, данные сохранены", "-Uninstall", "служба и UserParameter удалены · каталог на месте · агент перезапущен"],
@@ -145,5 +145,5 @@ def s12(d):
     d.notes(s, "Обновление идемпотентно: установщик останавливает службу, сравнивает файлы по SHA256, а заблокированные "
                "заменяет через rename-aside. Конфигурация сохраняется. Если не передать интервалы, они вернутся к "
                "пятнадцати минутам и двенадцати часам. Удаление убирает службу и оба ключа, а с RemoveData — и каталог. "
-               "Внизу — сценарии установщика; для 1.0.3 на stand-01 документировано обновление с 1.0.2 примерно за 52 секунды "
-               "без перезагрузки.")
+               "Внизу — сценарии установщика; для 1.1 в таблице — настоящий major upgrade MSI с 1.1.0 на 1.1.1, "
+               "выполненный на изолированном каталоге.")

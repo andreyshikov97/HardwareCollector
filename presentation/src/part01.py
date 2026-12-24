@@ -18,7 +18,7 @@ def s01(d):
     ring.fill.background(); ring.line.color.rgb = rgb("38BDF8"); ring.line.width = Pt(1.25)
     ring.shadow.inherit = False; set_line_alpha(ring, 45)
 
-    add_chip(s, 0.7, 0.62, 3.35, 0.33, "ВЕРСИЯ 1.0.3  ·  ZABBIX 8.0", fill="142B4D", color="7DD3FC", size=9)
+    add_chip(s, 0.7, 0.62, 4.55, 0.33, "ВЕРСИЯ 1.1  ·  .NET 10  ·  ZABBIX 7.0/7.4/8.0", fill="142B4D", color="7DD3FC", size=9)
     add_text(s, 0.66, 1.25, 7.6, 1.05, "HwCollector", size=58, color="FFFFFF", bold=True, line_spacing=0.9)
     add_text(s, 0.70, 2.30, 7.4, 1.15, "Мониторинг оборудования\nWindows-парка в Zabbix", size=27,
              color="E2E8F0", line_spacing=1.02)
@@ -37,7 +37,7 @@ def s01(d):
     add_text(s, 9.15, 1.40, 3.4, 0.22, "hw_state.json  ·  schema 2", size=8.5, color="7DD3FC", font=MONO)
     code = [
         ("{", "94A3B8"),
-        ('  "collector": { "version": "1.0.3",', "E2E8F0"),
+        ('  "collector": { "version": "1.1.0",', "E2E8F0"),
         ('                 "mode": "State" },', "E2E8F0"),
         ('  "cpu": { "load_pct": 9.6,', "E2E8F0"),
         ('           "temperature_c": 40 },', "E2E8F0"),
@@ -56,8 +56,8 @@ def s01(d):
     add_text(s, 8.48, 5.13, 4.06, 0.2, "15 мин состояние  ·  12 ч инвентарь", size=8.5, color="7DD3FC")
     add_text(s, 8.48, 5.40, 4.06, 0.34, "Служба Windows  ·  без планировщика задач", size=8.5, color="94A3B8")
     d.footer(s, dark=True)
-    d.notes(s, "Здравствуйте! Сегодня представляю HwCollector версии 1.0.3 — Windows-службу для Zabbix, которая собирает "
-               "инвентаризацию оборудования, сенсоры, SMART и остаточный ресурс дисков. В версии 1.0.3 сбор разделён на два "
+    d.notes(s, "Здравствуйте! Сегодня представляю HwCollector версии 1.1.0 — Windows-службу для Zabbix, которая собирает "
+               "инвентаризацию оборудования, сенсоры, SMART и остаточный ресурс дисков. В версии 1.1 сбор разделён на два "
                "независимых документа: состояние с метриками раз в пятнадцать минут и инвентарь с серийными номерами, "
                "артикулами и прошивками раз в двенадцать часов. Утилита работает как служба Windows, планировщик задач больше "
                "не нужен. В презентации разберём архитектуру, оба документа, оба шаблона Zabbix и эксплуатацию парка.")
