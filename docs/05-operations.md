@@ -204,7 +204,7 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 
 ## 10. Регламент после изменений
 
-1. Правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.3.exe`).
+1. Правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.3.exe`). Для rewrite 1.1 и любых изменений структуры JSON/сенсоров дополнительно выполнить golden-сверку old-vs-new по [08-golden-gate.md](08-golden-gate.md).
 2. Правки в `tests\build_template.ps1` → генерация `tools\template_source.json` (`-SkipImport`) → in-place импорт через API с автоочисткой дублей (`-InPlace`) → экспорт YAML в `deploy\` и синхронизация копий `*_7.0.yaml` → пересборка дистрибутива (`tests\build_exe.ps1`).
 3. После установки на стенд: проверка службы `HwCollector` и `PawnIO`, обоих JSON, обоих UserParameter, `Latest data`, `trigger.get` (0 дублей, 0 ошибок), `problem.get` пуст.
 4. Обновить [CHANGELOG.md](../CHANGELOG.md) и документацию при изменении поведения или состава метрик.

@@ -1,0 +1,1 @@
+{"schema":2,"collector":{"name":"HwCollector","version":"1.0.3","mode":"Inventory","host":"host-c6a1b81a","fqdn":"host-c6a1b81a","duration_ms":null,"errors":[{"stage":"cache","message":"No Inventory JSON document found at '<path>'."}]},"collected_at":"2026-12-24T12:25:25+03:00","collected_at_unix":0,"error":"No Inventory JSON document found at '<path>'."}

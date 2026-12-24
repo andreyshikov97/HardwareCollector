@@ -192,10 +192,12 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 ## Состав
 
 ```
-.gitignore  исключает локальные артефакты: dist\, build\, logs\, out\
+.gitignore  исключает локальные артефакты: dist\, build\, logs\, out\, golden\
 src\        исходные PowerShell-модули коллектора и HwCollectorService.cs
 deploy\     исходные install/uninstall/setup и канонические YAML обоих шаблонов
-tests\      build_exe.ps1, build_template.ps1, verify_checksums.ps1 и отладочные скрипты
+tests\      build_exe.ps1, build_template.ps1, verify_checksums.ps1, инструменты
+            golden JSON (capture_golden.ps1, compare_golden.py, anonymize_golden.py,
+            test_golden_tools.py), fixtures\golden\sample\ и отладочные скрипты
 docs\       документация
 presentation\ презентация HwCollector-1.0.3.pdf и материалы
 tools\      LibreHardwareMonitor runtime, template_source.json, pawnio\, smartctl\,

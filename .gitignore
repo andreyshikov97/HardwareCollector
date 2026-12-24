@@ -3,6 +3,7 @@
 /build/
 /out/
 /logs/
+/golden/
 
 # Python
 __pycache__/

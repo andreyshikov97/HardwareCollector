@@ -167,6 +167,7 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 | [05-operations.md](05-operations.md) | Эксплуатация, диагностика, типовые проблемы, API-проверки |
 | [06-roadmap.md](06-roadmap.md) | Масштабирование, развёртывание, ограничения, подписание exe и AV/EDR, план развития |
 | [07-development-plan.md](07-development-plan.md) | Согласованный план развития после 1.0.3: 1.1 — C#/.NET и поставка, 1.2 — новые датчики |
+| [08-golden-gate.md](08-golden-gate.md) | Golden JSON: снятие эталонов, автопроверка эквивалентности 1.0.3 → 1.1, обезличенные фикстуры |
 | [CHANGELOG.md](../CHANGELOG.md) | История версий 1.0.3, 1.0.2, 1.0.1, 1.0.0 (для GitHub Releases) |
 
 ## Версии
@@ -274,6 +275,11 @@ HardwareCollector\
   deploy\zabbix_template_hwcollector_inventory.yaml  канонический шаблон Inventory
   tests\build_exe.ps1        сборка exe, службы, payload.zip и setup exe (со staging tools\)
   tests\build_template.ps1   генерация, импорт и экспорт обоих шаблонов
+  tests\capture_golden.ps1   снятие локального golden-эталона 1.0.3 (все режимы)
+  tests\compare_golden.py    сверка old-vs-new golden JSON и аудит контракта
+  tests\anonymize_golden.py  обезличивание эталона для публичных фикстур
+  tests\test_golden_tools.py самопроверка инструментов golden JSON
+  tests\fixtures\golden\sample\ обезличенный пример эталона (9 артефактов)
   tools\template_source.json актуальная объектная модель шаблонов (1 088 204 Б)
   tools\pawnio\PawnIO_setup.exe      копия PawnIO 2.2.0 для сборки payload
   tools\smartctl\smartctl.exe        smartctl 7.5 для сборки payload
@@ -281,7 +287,7 @@ HardwareCollector\
   tools\checksums.sha256     SHA256-манифест сторонних бинарников и дистрибутивов
   tests\verify_checksums.ps1 проверка SHA256 по манифесту
   config\hwcollector.json    рабочая конфигурация
-  .gitignore                 исключает dist\, build\, logs\, out\ и служебные файлы
+  .gitignore                 исключает dist\, build\, logs\, out\, golden\ и служебные файлы
   docs\                      документация
   presentation\              презентация (PDF)
 ```

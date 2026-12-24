@@ -1,0 +1,15 @@
+{
+  "label": "sample",
+  "anonymized": true,
+  "files": {
+    "state.json": 13020,
+    "inventory.json": 11483,
+    "get_state.json": 13020,
+    "get_inventory.json": 11483,
+    "stdout.json": 27496,
+    "file.json": 27481,
+    "get_cached.json": 27481,
+    "get_state_missing.json": 345,
+    "get_inventory_missing.json": 357
+  }
+}
