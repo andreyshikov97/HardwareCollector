@@ -1,4 +1,25 @@
-# Масштабирование, ограничения и план развития (1.0.3)
+# Масштабирование, ограничения и план развития (1.0.3 и 1.1.0)
+
+## 0. Состояние 1.1.0
+
+- Коллектор, CLI, служба Windows и установщик переведены на C#/.NET 10 LTS
+  (single-file `.exe`, self-contained): `hwcollector.exe` 39 284 633 Б,
+  `hwcollector-service.exe` 37 917 091 Б, `hwcollector-setup.exe` 37 753 889 Б.
+  Windows PowerShell 5.1 на целевом ПК больше не требуется. Внешний контракт
+  1.0.3 сохранён (`schema=2`, ключи `hwmetrics.*` / `hwmetrics.inv.*`, имена
+  параметров установки, служба `HwCollector`, `C:\ProgramData\HWCollector`);
+  эквивалентность подтверждена golden-гейтом ([08-golden-gate.md](08-golden-gate.md)).
+- Доставка: `HwCollector-Setup-1.1.0.exe` (108 814 378 Б),
+  MSI `HwCollector-1.1.0-x64.msi` (107 212 800 Б, WiX 5.0.2) и Intune
+  `.intunewin` (101 997 319 Б). Установщик понимает глаголы
+  `install`/`prepare`/`deploy`/`configure`/`uninstall`/`uninstall-finish` и
+  параметры 1.0.3; MSI хранит параметры установки в
+  `HKLM\SOFTWARE\HwCollector\Install`, чтобы удаление и major upgrade работали
+  при нестандартных имени службы и каталоге. Подробности — раздел 9 в
+  [02-installation.md](02-installation.md).
+- Шаблоны Zabbix 7.0 / 7.4 / 8.0 из одного источника: 6 YAML в `deploy\` и
+  `dist\` (`state`/`inventory` × 8.0, `_7.4`, `_7.0`); импорт проверяется на
+  стендах 7.4 и 8.0, для 7.0 — только генерация и статическая проверка.
 
 ## 1. Текущее состояние (v1.0.3)
 

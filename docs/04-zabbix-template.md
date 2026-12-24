@@ -1,4 +1,4 @@
-# Шаблоны Zabbix 8.0 (1.0.3)
+# Шаблоны Zabbix 7.0 / 7.4 / 8.0 (1.1.0)
 
 ## 1. Состав поставки
 
@@ -8,7 +8,12 @@
 | `HwCollector Hardware Inventory` | `78863074df1e4c0bb5bc3f521b907fd0` | 48 | 20 | 3 | 36 | 8 | 3 |
 
 - Группа шаблонов — `Templates/Hardware`.
-- Файлы: `deploy\zabbix_template_hwcollector_state.yaml`, `deploy\zabbix_template_hwcollector_inventory.yaml` (они же в `dist\` и в `C:\ProgramData\HWCollector\`).
+- Файлы (6 YAML в `deploy\`, `dist\` и `C:\ProgramData\HWCollector\`):
+  `zabbix_template_hwcollector_state.yaml` и
+  `zabbix_template_hwcollector_inventory.yaml` (Zabbix 8.0), их копии
+  `*_7.4.yaml` и `*_7.0.yaml` — тот же экспорт с `version: '7.4'` / `'7.0'`
+  в заголовке; канонический источник — 8.0, копии синхронизируются заменой
+  строки версии.
 - Источник объектной модели — `tools\template_source.json` (генерируется `tests\build_template.ps1`).
 - Все отображаемые наименования items, LLD-правил, триггеров, описания и opdata — на русском; технические ключи `hwmetrics.*`, `hwmetrics.inv.*`, JSONPath и имена макросов `{$HW.*}` — латинские.
 

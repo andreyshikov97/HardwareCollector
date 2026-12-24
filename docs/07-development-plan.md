@@ -154,3 +154,15 @@
   10/11; .NET 8 — maintenance. Собран первый этап rewrite: `HwCollector.Core`
   с проекциями State/Inventory, проверенный golden-компаратором; LHM 0.9.6 из
   ассета `LibreHardwareMonitor.NET.10.zip` открывает сенсоры на .NET 10.
+- 24.12.2026 — rewrite завершён и прошёл golden-gate: портированы коллектор и
+  CLI (`HwCollector.Cli`), служба (`HwCollector.Service`) и установщик
+  (`HwCollector.Installer`: `install`/`prepare`/`deploy`/`configure`/
+  `uninstall`/`uninstall-finish`); собран единый пакет
+  `HwCollector-Setup-1.1.0.exe`, проверен запуск из каталога с кириллицей.
+- 24.12.2026 — корпоративная доставка: MSI на WiX 5.0.2 (`Package.wxs`,
+  `tests\build_msi.ps1`) и Intune Win32 (`tests\build_intune.ps1`,
+  `IntuneWinAppUtil.exe` 1.8.7, хеш закреплён в `tools\checksums.sha256`).
+  ProductCode выводится из версии (`tests\msi_common.ps1`), UpgradeCode
+  неизменен. На изолированных каталогах проверены установка, удаление,
+  `REMOVEDATA=1` и major upgrade 1.1.0 → 1.1.1 (один продукт, данные и
+  конфигурация сохранены); живая установка 1.0.3 не затрагивается.

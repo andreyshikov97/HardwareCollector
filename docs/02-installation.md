@@ -1,4 +1,4 @@
-# Установка и настройка (1.0.3)
+# Установка и настройка (1.0.3 и 1.1.0)
 
 ## Предварительные требования
 
@@ -626,3 +626,92 @@ Timeout=30
 
 Массовое развёртывание (GPO, SCCM, Intune), Zabbix proxies, подписание exe и
 совместимость с AV/EDR описаны в [06-roadmap.md](06-roadmap.md).
+
+## 9. Корпоративная доставка 1.1: MSI, Intune и SCCM
+
+Версия 1.1.0 переведена на C#/.NET 10 (single-file `.exe`) при сохранении
+параметров и поведения установщика 1.0.3. Помимо единого
+`HwCollector-Setup-1.1.0.exe` доступны MSI-пакет и Intune Win32-пакет; все три
+варианта вызывают один и тот же `hwcollector-setup.exe` и создают ту же службу
+`HwCollector`, UserParameter и правило брандмауэра.
+
+### 9.1. MSI (WiX 5.0.2)
+
+Сборка: сначала `tests\build_dotnet.ps1` (готовит `dist\`), затем
+`tests\build_msi.ps1`. Результат — `dist\HwCollector-1.1.0-x64.msi` (107 212 800 Б,
+SHA256 `168D82AF45D43DF1DDD8D7C40146D4068FB612FA5BC74EAF368AA4D0CA992FD7`).
+UpgradeCode `{2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный, ProductCode
+выводится из версии (`tests\msi_common.ps1`; для 1.1.0 —
+`{EA1A75FC-F6E7-315E-AC71-A341352B8C32}`), иначе `MajorUpgrade` считает новую
+версию переустановкой того же продукта.
+
+```powershell
+# Тихая установка (по умолчанию C:\ProgramData\HWCollector, служба HwCollector)
+msiexec /i HwCollector-1.1.0-x64.msi /qn
+
+# Установка с параметрами, совместимыми с 1.0.3
+msiexec /i HwCollector-1.1.0-x64.msi /qn TARGETROOT="C:\ProgramData\HWCollector" `
+    SERVICENAME=HwCollector STATEINTERVALMINUTES=15 INVENTORYINTERVALHOURS=12 `
+    STARTUPDELAYSECONDS=3 SKIPAGENT=0 SKIPPAWNIO=0 SKIPSMARTCTL=0
+
+# Обновление поверх предыдущей версии — тем же /i с новым MSI
+# Удаление: данные и config\hwcollector.json сохраняются
+msiexec /x HwCollector-1.1.0-x64.msi /qn
+msiexec /x {EA1A75FC-F6E7-315E-AC71-A341352B8C32} /qn REMOVEDATA=1
+```
+
+Глаголы установщика (`prepare`, `deploy`, `configure`, `uninstall`,
+`uninstall-finish`) вызываются пятью отложенными custom actions;
+`hwcollector-setup.exe` встроен как MSI `Binary`, поэтому доступен и после
+`RemoveFiles`. `config\hwcollector.json`, `out\` и `logs\` не принадлежат MSI:
+пользовательская конфигурация и собранные данные переживают upgrade и uninstall
+(кроме `REMOVEDATA=1`). Значения `TargetRoot`, имя службы, legacy-задача и
+координаты агента сохраняются в `HKLM\SOFTWARE\HwCollector\Install` (включая
+`Version`) и читаются через `AppSearch`, поэтому удаление и обновление работают и
+при нестандартных параметрах установки. Общий `hwmetrics.conf` удаляется только
+если ссылается на коллектор именно этого каталога — установка 1.0.3 рядом не
+затрагивается.
+
+### 9.2. Intune Win32 (.intunewin)
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_intune.ps1
+```
+
+Скрипт проверяет SHA256 `IntuneWinAppUtil.exe` по `tools\checksums.sha256` и
+заворачивает MSI в `dist\HwCollector-1.1.0-x64.intunewin` (101 997 319 Б, SHA256
+`CFF742A0A579082A3257BD1AB9BC7838E4CD59125F1DF206BACD81AABBB3D538`).
+`IntuneWinAppUtil.exe` падает на пути с кириллицей, поэтому каталог-источник и его
+копия размещаются в ASCII-пути `%ProgramData%\hwcollector-intune-work`.
+
+| Поле Intune | Значение |
+|---|---|
+| Install command | `msiexec /i "HwCollector-1.1.0-x64.msi" /qn` |
+| Uninstall command | `msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn` |
+| Install behavior | System |
+| Detection rule | Registry `HKLM\SOFTWARE\HwCollector\Install`, `Version` (String) = `1.1.0` |
+| Return codes | 0, 3010, 1641 — success |
+
+`ProductCode`, `ProductVersion` и `MsiExecutionContext = System` попадают в
+`Detection.xml` пакета. Для setup bundle (`-Package dist\HwCollector-Setup-1.1.0.exe`)
+команда установки — `HwCollector-Setup-1.1.0.exe -Quiet -NoPause`, правило
+обнаружения то же.
+
+### 9.3. SCCM
+
+MSI импортируется как Windows Installer deployment type без дополнительной
+обёртки: установка — `msiexec /i "HwCollector-1.1.0-x64.msi" /qn`, удаление — по
+ProductCode или самому MSI, метод обнаружения — значение
+`HKLM\SOFTWARE\HwCollector\Install\Version = 1.1.0`. Setup bundle используется
+как Script Installer deployment type с той же командой и тем же правилом
+обнаружения.
+
+### 9.4. Проверенные сценарии 1.1.0
+
+На изолированном каталоге (`TARGETROOT=C:\ProgramData\hwcollector-msi-*`,
+отдельное имя службы, `SKIPAGENT=1 SKIPPAWNIO=1 SKIPSERVICESTART=1`) проверены:
+установка, удаление с сохранением данных, удаление с `REMOVEDATA=1`, обновление
+1.1.0 → 1.1.1 (остаётся один продукт, `config\hwcollector.json` и `out\`
+сохраняются, `UninstallFinishCA` старого продукта пропускается по
+`UPGRADINGPRODUCTCODE`, запись `Version` в реестре обновляется). Живая установка
+1.0.3 при этом не затрагивается.

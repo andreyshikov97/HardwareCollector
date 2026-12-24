@@ -1,4 +1,4 @@
-# HwCollector 1.0.3
+# HwCollector 1.1.0
 
 Универсальная Windows-утилита для Zabbix: мониторинг состояния оборудования
 (температуры, напряжения, загрузка, вентиляторы, модели узлов, SMART) и
@@ -35,9 +35,15 @@
 - **Триггеры замены комплектующих** по изменению хешей и идентификаторов
   (`change()<>0`), общие триггеры замены RAM/GPU/дисков, пороговые триггеры
   состояния и контроль устаревания/отсутствия данных.
-- **Поставка 1.0.3** — скомпилированные `.exe`: `hwcollector.exe`,
-  `hwcollector-service.exe`, `install.exe`, `uninstall.exe` и единый установочный
-  пакет `HwCollector-Setup-1.0.3.exe` (6 182 912 Б).
+- **Поставка 1.1.0 (.NET 10):** single-file `.exe` на C#/.NET 10 LTS —
+  `hwcollector.exe`, `hwcollector-service.exe`, `hwcollector-setup.exe`;
+  единый установочный пакет `HwCollector-Setup-1.1.0.exe` (108 814 378 Б),
+  MSI-пакет `HwCollector-1.1.0-x64.msi` (107 212 800 Б, WiX 5.0.2) и
+  Intune Win32-пакет `HwCollector-1.1.0-x64.intunewin` (101 997 319 Б).
+  Внешний контракт 1.0.3 сохранён: `schema=2`, ключи `hwmetrics.*` /
+  `hwmetrics.inv.*`, имена параметров установки, служба `HwCollector`,
+  каталог `C:\ProgramData\HWCollector`; эквивалентность подтверждена
+  golden-компаратором.
 
 ## Быстрый старт
 
