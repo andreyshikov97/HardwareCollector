@@ -1,18 +1,20 @@
 #requires -Version 5.1
 <#
-    Builds the HwCollector 1.1 (.NET 10) distribution payload.
+    Builds the HwCollector 1.1 (.NET 10) distribution.
 
     Output (dist\ by default):
-      hwcollector.exe           - self-contained collector (single-file .NET 10)
-      hwcollector-service.exe   - self-contained Windows service host (single-file .NET 10)
-      config\hwcollector.json   - default configuration
-      lib\*.dll                 - LibreHardwareMonitor runtime for .NET 10
+      hwcollector.exe             - self-contained collector (single-file .NET 10)
+      hwcollector-service.exe     - self-contained Windows service host (single-file .NET 10)
+      hwcollector-setup.exe       - installer/uninstaller helper (single-file .NET 10)
+      HwCollector-Setup-1.1.0.exe - setup bundle with payload.zip embedded
+      config\hwcollector.json     - default configuration
+      lib\*.dll                   - LibreHardwareMonitor runtime for .NET 10
       tools\smartctl\smartctl.exe
       tools\pawnio\PawnIO_setup.exe
-      zabbix_template_hwcollector_*.yaml
+      zabbix_template_hwcollector_*.yaml (8.0, 7.0 and 7.4)
 
-    The layout matches the 1.0.3 dist\ payload so the golden capture scripts and the
-    existing installer contract keep working.
+    build\payload.zip holds the payload used by the setup bundle (everything in
+    dist\ except the setup helper and the bundle itself).
 
     Usage:
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_dotnet.ps1
@@ -37,6 +39,7 @@ $buildDir = Join-Path $root 'build'
 $defaultDist = [IO.Path]::GetFullPath((Join-Path $root 'dist'))
 $publishDir = Join-Path $buildDir 'publish'
 $shortVersion = '1.1.0'
+$setupBundleName = 'HwCollector-Setup-' + $shortVersion + '.exe'
 
 if ([string]::IsNullOrWhiteSpace($DotnetPath)) {
     $candidate = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'
@@ -100,7 +103,8 @@ if (Test-Path -LiteralPath $publishDir) {
 function Invoke-DotnetPublish {
     param(
         [Parameter(Mandatory = $true)][string]$Project,
-        [Parameter(Mandatory = $true)][string]$Output
+        [Parameter(Mandatory = $true)][string]$Output,
+        [string[]]$ExtraProperties = @()
     )
     if (Test-Path -LiteralPath $Output) {
         Remove-Item -LiteralPath $Output -Recurse -Force -ErrorAction SilentlyContinue
@@ -118,6 +122,7 @@ function Invoke-DotnetPublish {
             '-p:DebugSymbols=false'
         )
     }
+    foreach ($property in $ExtraProperties) { $arguments += $property }
     $arguments += @('-o', $Output)
     Write-Host ("Publishing {0} -> {1}" -f (Split-Path -Leaf $Project), $Output)
     & $DotnetPath @arguments
@@ -127,12 +132,18 @@ function Invoke-DotnetPublish {
 }
 
 # ---------------------------------------------------------------------------
-# 1. Publish the collector and the service host.
+# 1. Publish the collector, the service host and the setup helper.
 # ---------------------------------------------------------------------------
+$cliProject = Join-Path $root 'src\dotnet\HwCollector.Cli\HwCollector.Cli.csproj'
+$svcProject = Join-Path $root 'src\dotnet\HwCollector.Service\HwCollector.Service.csproj'
+$setupProject = Join-Path $root 'src\dotnet\HwCollector.Installer\HwCollector.Installer.csproj'
+
 $cliPublish = Join-Path $publishDir 'cli'
-Invoke-DotnetPublish -Project (Join-Path $root 'src\dotnet\HwCollector.Cli\HwCollector.Cli.csproj') -Output $cliPublish
+Invoke-DotnetPublish -Project $cliProject -Output $cliPublish
 $svcPublish = Join-Path $publishDir 'service'
-Invoke-DotnetPublish -Project (Join-Path $root 'src\dotnet\HwCollector.Service\HwCollector.Service.csproj') -Output $svcPublish
+Invoke-DotnetPublish -Project $svcProject -Output $svcPublish
+$setupPublish = Join-Path $publishDir 'setup'
+Invoke-DotnetPublish -Project $setupProject -Output $setupPublish
 
 if (-not (Test-Path -LiteralPath (Join-Path $cliPublish 'hwcollector.exe') -PathType Leaf)) {
     throw "Published collector not found: $cliPublish\hwcollector.exe"
@@ -140,21 +151,23 @@ if (-not (Test-Path -LiteralPath (Join-Path $cliPublish 'hwcollector.exe') -Path
 if (-not (Test-Path -LiteralPath (Join-Path $svcPublish 'hwcollector-service.exe') -PathType Leaf)) {
     throw "Published service host not found: $svcPublish\hwcollector-service.exe"
 }
+if (-not (Test-Path -LiteralPath (Join-Path $setupPublish 'hwcollector-setup.exe') -PathType Leaf)) {
+    throw "Published setup helper not found: $setupPublish\hwcollector-setup.exe"
+}
 
 if ($FrameworkDependent) {
-    # Framework-dependent build: the exe needs its sibling .dll/.json files.
-    foreach ($file in @(Get-ChildItem -LiteralPath $cliPublish -File)) {
-        Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $OutputDir $file.Name) -Force
-    }
-    foreach ($file in @(Get-ChildItem -LiteralPath $svcPublish -File)) {
-        Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $OutputDir $file.Name) -Force
+    # Framework-dependent build: the executables need their sibling .dll/.json files.
+    foreach ($source in @($cliPublish, $svcPublish, $setupPublish)) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $source -File)) {
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $OutputDir $file.Name) -Force
+        }
     }
 } else {
-    # Self-contained single-file build: only the two executables at the root.
+    # Self-contained single-file build: only the executables at the root.
     Copy-Item -LiteralPath (Join-Path $cliPublish 'hwcollector.exe') -Destination (Join-Path $OutputDir 'hwcollector.exe') -Force
     Copy-Item -LiteralPath (Join-Path $svcPublish 'hwcollector-service.exe') -Destination (Join-Path $OutputDir 'hwcollector-service.exe') -Force
+    Copy-Item -LiteralPath (Join-Path $setupPublish 'hwcollector-setup.exe') -Destination (Join-Path $OutputDir 'hwcollector-setup.exe') -Force
 }
-$collectorExe = Join-Path $OutputDir 'hwcollector.exe'
 
 # ---------------------------------------------------------------------------
 # 2. Stage config, LHM runtime and helper tools.
@@ -212,7 +225,40 @@ foreach ($name in $templateNames) {
 }
 
 # ---------------------------------------------------------------------------
-# 3. Optional smoke test of the published collector.
+# 3. Setup bundle: payload.zip embedded into a single self-contained exe.
+# ---------------------------------------------------------------------------
+$payloadZip = Join-Path $buildDir 'payload.zip'
+if (-not $FrameworkDependent) {
+    if (Test-Path -LiteralPath $payloadZip) { Remove-Item -LiteralPath $payloadZip -Force }
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $excludedTopLevel = @('hwcollector-setup.exe', $setupBundleName)
+    $zip = [IO.Compression.ZipFile]::Open($payloadZip, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $entries = 0
+        foreach ($file in @(Get-ChildItem -LiteralPath $OutputDir -Recurse -File | Sort-Object FullName)) {
+            $relative = $file.FullName.Substring($OutputDir.Length + 1).Replace('\', '/')
+            if ($excludedTopLevel -contains $relative) { continue }
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip, $file.FullName, $relative, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            $entries++
+        }
+    } finally {
+        $zip.Dispose()
+    }
+    Write-Host ("payload.zip: {0} files, {1:N0} bytes" -f $entries, (Get-Item -LiteralPath $payloadZip).Length)
+
+    $bundlePublish = Join-Path $publishDir 'setup-bundle'
+    Invoke-DotnetPublish -Project $setupProject -Output $bundlePublish -ExtraProperties @("-p:PayloadZip=$payloadZip")
+    $bundleExe = Join-Path $bundlePublish 'hwcollector-setup.exe'
+    if (-not (Test-Path -LiteralPath $bundleExe -PathType Leaf)) {
+        throw "Setup bundle not found: $bundleExe"
+    }
+    Copy-Item -LiteralPath $bundleExe -Destination (Join-Path $OutputDir $setupBundleName) -Force
+}
+
+# ---------------------------------------------------------------------------
+# 4. Optional smoke test of the published collector.
 # ---------------------------------------------------------------------------
 if ($TestCollector) {
     Write-Host 'Running .NET collector smoke test (State + Inventory + getters)...'
@@ -222,6 +268,7 @@ if ($TestCollector) {
     try {
         foreach ($file in @(Get-ChildItem -LiteralPath $OutputDir -File)) {
             if ($file.Name -like 'zabbix_template_*') { continue }
+            if ($file.Name -eq 'hwcollector-setup.exe' -or $file.Name -eq $setupBundleName) { continue }
             Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $smokeRoot $file.Name) -Force
         }
         Copy-Item -Path (Join-Path $OutputDir 'lib\*.dll') -Destination (Join-Path $smokeRoot 'lib') -Force
