@@ -73,11 +73,6 @@ public sealed class LhmSnapshot
             ["sensors"] = sensors,
         };
     }
-
-    public static LhmSnapshot CreateDisabled(string? error = "Disabled by configuration.")
-    {
-        return new LhmSnapshot { Error = error };
-    }
 }
 
 public static class LhmProvider

@@ -123,17 +123,4 @@ public static class FileDeployer
         }
     }
 
-    public static void TryDelete(string path, SetupLog log, string message)
-    {
-        try
-        {
-            if (!File.Exists(path)) { return; }
-            File.Delete(path);
-            log.Step(message);
-        }
-        catch (Exception ex)
-        {
-            log.Warn("File could not be removed: " + path + " (" + ex.Message + ")");
-        }
-    }
 }

@@ -24,15 +24,6 @@ public static class HwJson
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static JsonNode? Parse(string json)
-    {
-        return JsonNode.Parse(json, documentOptions: new JsonDocumentOptions
-        {
-            AllowTrailingCommas = false,
-            CommentHandling = JsonCommentHandling.Disallow,
-        });
-    }
-
     public static JsonObject ParseObject(string json)
     {
         return JsonNode.Parse(json) as JsonObject
@@ -89,30 +80,8 @@ public static class HwJson
         return node.ToString();
     }
 
-    public static bool IsTruthy(JsonNode? node)
-    {
-        if (node is null) { return false; }
-        if (node is JsonValue value)
-        {
-            if (value.TryGetValue<bool>(out var flag)) { return flag; }
-            if (value.TryGetValue<string>(out var text)) { return !string.IsNullOrEmpty(text); }
-            if (value.TryGetValue<JsonElement>(out var element))
-            {
-                return element.ValueKind switch
-                {
-                    JsonValueKind.Null or JsonValueKind.False => false,
-                    JsonValueKind.True => true,
-                    JsonValueKind.String => !string.IsNullOrEmpty(element.GetString()),
-                    JsonValueKind.Number => element.GetDouble() != 0,
-                    _ => true,
-                };
-            }
-        }
-        return true;
-    }
-
     /// <summary>Returns the numeric value of a JSON node, or null if it is not numeric.</summary>
-    public static double? AsDouble(JsonNode? node)
+    private static double? AsDouble(JsonNode? node)
     {
         if (node is not JsonValue value) { return null; }
         if (value.TryGetValue<double>(out var number)) { return number; }
@@ -135,14 +104,4 @@ public static class HwJson
         return (int)Math.Truncate(number.Value);
     }
 
-    /// <summary>Creates a JSON array from projected items, preserving array shape.</summary>
-    public static JsonArray ToArray(IEnumerable<JsonNode?> items)
-    {
-        var array = new JsonArray();
-        foreach (var item in items)
-        {
-            array.Add(item?.DeepClone());
-        }
-        return array;
-    }
 }

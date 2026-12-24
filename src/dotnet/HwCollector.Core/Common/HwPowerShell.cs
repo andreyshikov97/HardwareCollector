@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using HwCollector.Core.Json;
 
 namespace HwCollector.Core.Common;
 
@@ -38,7 +39,6 @@ public static class HwPowerShell
     public static JsonNode? N(int? value) => value is null ? null : JsonValue.Create(value.Value);
     public static JsonNode? N(long? value) => value is null ? null : JsonValue.Create(value.Value);
     public static JsonNode? N(ulong? value) => value is null ? null : JsonValue.Create(value.Value);
-    public static JsonNode? B(bool? value) => value is null ? null : JsonValue.Create(value.Value);
 
     public static bool IsAdministrator()
     {
@@ -151,34 +151,6 @@ public static class HwPowerShell
         var number = ToDouble(value);
         if (number is null) { return fallback; }
         return (int)Math.Round(number.Value, MidpointRounding.ToEven);
-    }
-
-    public static long? ToLong(object? value, long? fallback = null)
-    {
-        if (value is null || value is DBNull) { return fallback; }
-        if (value is long l) { return l; }
-        if (value is int i) { return i; }
-        if (value is uint ui) { return ui; }
-        if (value is ulong ul) { return ul > long.MaxValue ? long.MaxValue : (long)ul; }
-        if (value is ushort us) { return us; }
-        if (value is byte b) { return b; }
-        var number = ToDouble(value);
-        if (number is null) { return fallback; }
-        return (long)Math.Round(number.Value, MidpointRounding.ToEven);
-    }
-
-    public static ulong? ToULong(object? value, ulong? fallback = null)
-    {
-        if (value is null || value is DBNull) { return fallback; }
-        if (value is ulong ul) { return ul; }
-        if (value is long l) { return l < 0 ? 0 : (ulong)l; }
-        if (value is uint ui) { return ui; }
-        if (value is int i) { return i < 0 ? 0 : (ulong)i; }
-        if (value is ushort us) { return us; }
-        if (value is byte b) { return b; }
-        var number = ToDouble(value);
-        if (number is null) { return fallback; }
-        return (ulong)Math.Round(number.Value, MidpointRounding.ToEven);
     }
 
     public static bool Truthy(object? value)
@@ -380,16 +352,6 @@ public static class HwPowerShell
         return Environment.GetEnvironmentVariable("COMPUTERNAME");
     }
 
-    public static IEnumerable<string> NormalizeStrings(JsonNode? node)
-    {
-        if (node is not JsonArray array) { yield break; }
-        foreach (var item in array)
-        {
-            var text = JsonString(item);
-            if (text is not null) { yield return text; }
-        }
-    }
-
     public static string? JsonString(JsonNode? node)
     {
         if (node is not JsonValue value) { return null; }
@@ -416,11 +378,7 @@ public static class HwPowerShell
         return null;
     }
 
-    public static JsonNode? JsonField(JsonNode? node, string name)
-    {
-        if (node is not JsonObject obj) { return null; }
-        return obj.TryGetPropertyValue(name, out var value) ? value : null;
-    }
+    public static JsonNode? JsonField(JsonNode? node, string name) => HwJson.Field(node, name);
 }
 
 public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);

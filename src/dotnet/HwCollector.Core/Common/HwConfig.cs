@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HwCollector.Core.Json;
 
 namespace HwCollector.Core.Common;
 
@@ -45,42 +46,10 @@ public sealed class HwConfig
 
     public static HwConfig Load(string? path, string scriptRoot)
     {
-        var defaults = new JsonObject
-        {
-            ["OutputPath"] = @"out\hw_metrics.json",
-            ["StateOutputPath"] = @"out\hw_state.json",
-            ["InventoryOutputPath"] = @"out\hw_inventory.json",
-            ["SmartDetailsPath"] = @"out\smart",
-            ["LogPath"] = @"logs\hwcollect.log",
-            ["LogLevel"] = "INFO",
-            ["LhmLibraryPath"] = @"tools\LibreHardwareMonitor\LibreHardwareMonitorLib.dll",
-            ["SmartCtlPath"] = @"tools\smartctl\smartctl.exe",
-            ["SmartCtlOnlyIfNeeded"] = true,
-            ["NvidiaSmiPath"] = "nvidia-smi.exe",
-            ["EnableLhm"] = true,
-            ["EnableSmartCtl"] = true,
-            ["EnableNativeSmart"] = true,
-            ["EnableNvidiaSmi"] = true,
-            ["CollectVolumes"] = true,
-            ["IncludeSmartAttributes"] = true,
-            ["MaxFanRpm"] = 6000,
-            ["SmartCtlTimeoutSec"] = 30,
-            ["CollectorMaxAgeSec"] = 300,
-            ["CollectOnCacheMiss"] = false,
-            ["Service"] = new JsonObject
-            {
-                ["StateIntervalMinutes"] = 15,
-                ["InventoryIntervalHours"] = 12,
-                ["StartupDelaySeconds"] = 3,
-            },
-            ["Zabbix"] = new JsonObject
-            {
-                ["Server"] = "127.0.0.1",
-                ["Host"] = "",
-                ["Key"] = "hwmetrics.json",
-                ["SenderPath"] = @"C:\Program Files\Zabbix Agent 2\zabbix_sender.exe",
-            },
-        };
+        // Seeded from the HwConfig defaults so the JSON defaults and the model
+        // initializers cannot drift apart.
+        var defaults = JsonSerializer.SerializeToNode(new HwConfig(), HwJson.PrettyOptions) as JsonObject
+            ?? throw new InvalidOperationException("HwConfig defaults could not be serialized.");
 
         if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
         {

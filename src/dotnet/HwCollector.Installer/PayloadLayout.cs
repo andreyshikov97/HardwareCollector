@@ -65,12 +65,6 @@ public static class PayloadLayout
                Directory.Exists(Path.Combine(directory, "lib"));
     }
 
-    public static bool HasEmbeddedPayload()
-    {
-        using var stream = typeof(PayloadLayout).Assembly.GetManifestResourceStream(EmbeddedPayloadResource);
-        return stream is not null;
-    }
-
     private static string? ExtractEmbeddedPayload(SetupLog log)
     {
         using var stream = typeof(PayloadLayout).Assembly.GetManifestResourceStream(EmbeddedPayloadResource);
