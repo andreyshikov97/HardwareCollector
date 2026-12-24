@@ -58,28 +58,30 @@
 
 | Файл | Размер | SHA256 | Назначение |
 |---|---|---|---|
-| `HwCollector-Setup-1.0.3.exe` | 6 494 720 Б | `AF18E320…0E3611B6` | Единый установочный/удаляющий пакет. Внутри — `payload.zip` |
-| `hwcollector.exe` | 210 432 Б | `5E5BA5D4…8AB571CF` | Коллектор: объединённый `src\HwCollector.ps1` + `src\lib\*.ps1`; режимы `State`, `Inventory`, `GetState`, `GetInventory` + legacy `Stdout`, `File`, `Send`, `GetCached` |
-| `hwcollector-service.exe` | 12 800 Б | `B50152B0…DC53450A` | Служба Windows: два расписания, запуск `hwcollector.exe -Mode State|Inventory`, контроль свежести файлов, лог `logs\hwcollector-service.log` |
-| `install.exe` | 54 784 Б | `B17B70E8…E8F389A1` | Установка/обновление: payload, `tools\`, драйвер PawnIO, служба `HwCollector`, UserParameter, агент, самопроверка |
-| `uninstall.exe` | 30 720 Б | `060D7D1A…EAAA2BCF` | Удаление службы, legacy-задачи, коллектора и UserParameter, опционально каталога данных |
+| `HwCollector-Setup-1.0.3.exe` | 6 182 912 Б | `6803A764…F7EB93DA` | Единый установочный/удаляющий пакет. Внутри — `payload.zip` |
+| `hwcollector.exe` | 210 432 Б | `0525E95C…1DBC8B28` | Коллектор: объединённый `src\HwCollector.ps1` + `src\lib\*.ps1`; режимы `State`, `Inventory`, `GetState`, `GetInventory` + legacy `Stdout`, `File`, `Send`, `GetCached` |
+| `hwcollector-service.exe` | 12 800 Б | `7DC383B0…2F685DE9` | Служба Windows: два расписания, запуск `hwcollector.exe -Mode State|Inventory`, контроль свежести файлов, лог `logs\hwcollector-service.log` |
+| `install.exe` | 54 784 Б | `6A2269F1…A69C008C` | Установка/обновление: payload, `tools\`, драйвер PawnIO, служба `HwCollector`, UserParameter, агент, самопроверка |
+| `uninstall.exe` | 30 720 Б | `6DF1A6E9…A7DE68B3` | Удаление службы, legacy-задачи, коллектора и UserParameter, опционально каталога данных |
 | `tools\smartctl\smartctl.exe` | 1 165 312 Б | `B5DB94E5…95EA27D` | smartmontools 7.5 (r5714), без подписи; в payload и `dist\` |
 | `tools\pawnio\PawnIO_setup.exe` | 3 410 960 Б | `1F519A22…FBA3032` | PawnIO 2.2.0, подпись Authenticode Valid (`CN=namazso.eu`); в payload и `dist\` |
 
-Полные хеши: setup — `AF18E3205CAB306A1DB2F9CA0BEBD7369198FC1579505B957BF898AA0E3611B6`;
-`hwcollector.exe` — `5E5BA5D47673DC977D4B0771ECA026DC18E2DC4FBC8A788A35F98B3D8AB571CF`;
-`hwcollector-service.exe` — `B50152B0C6378136500EC49DB38921731B70D4B0506FF61C27F5AF8CDC53450A`;
-`install.exe` — `B17B70E85805171A40A9624E03BDC391EC603950BAC9AB1B0D77C84EE8F389A1`;
-`uninstall.exe` — `060D7D1A0551E11106D47716351F55B228EA16D344C3A7ECC225A04BEAAA2BCF`;
+Полные хеши: setup — `6803A7645A6F628E6775C8BCA18BB6A856FA7722D63676B78F8091CDF7EB93DA`;
+`hwcollector.exe` — `0525E95C713A88AB44892E1D3E90E6C23F5149E2150143D3E1A269D11DBC8B28`;
+`hwcollector-service.exe` — `7DC383B0C3E29D2B01232058F59EDDE56AB8D752219811E78F7E6FDA2F685DE9`;
+`install.exe` — `6A2269F164205A41FA1A6BABD1A78243A2582CCBEFE2E3DC68980AF5A69C008C`;
+`uninstall.exe` — `6DF1A6E9232DB77B18BCBE6C274A1EC6716E99A1845D239460724FE2A7DE68B3`;
 `smartctl.exe` — `B5DB94E5082C042BE44994B7A4FA8F7B5C8E713B2AB1C9A560D8F7A7995EA27D`;
 `PawnIO_setup.exe` — `1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032`.
-`payload.zip` — 6 464 419 Б, SHA256 `C64B61F50D4936CF0D29F0ED8CB46EF969F457EEF027BD9291023B38E12D3EAF`.
+`payload.zip` — 6 152 760 Б, SHA256 `F7BC865A2CC042BCD35A6F27A9D9DDB633978DDC1F43F753AFA037B4E420872C`.
 
 `payload.zip` содержит `hwcollector.exe`, `hwcollector-service.exe`, `install.exe`,
 `uninstall.exe`, `config\hwcollector.json`, `lib\*.dll` (runtime
 LibreHardwareMonitorLib и зависимости), `tools\pawnio\PawnIO_setup.exe`,
 `tools\smartctl\smartctl.exe` и оба YAML-шаблона. `install.exe`/`uninstall.exe`
 в `TargetRoot` не копируются — они нужны только в payload/`dist\`.
+Из runtime LHM исключены неиспользуемые `System.Text.Json.dll` и
+`System.Text.Encodings.Web.dll` (замечания ASPM); ни одна DLL LHM на них не ссылается.
 
 Метаданные ps2exe-exe: версия файла `1.0.3.0`, Company/Copyright `Andrey Shikov`,
 Product `HwCollector`. В скомпилированном exe `$PSScriptRoot`, `$PSCommandPath` и
@@ -344,7 +346,7 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
 | `GetState`/`GetInventory` из кэша | доли секунды (запуск exe + чтение файла) |
 | Период State | 15 мин по умолчанию (`Service.StateIntervalMinutes`, 1..1440) |
 | Период Inventory | 12 ч по умолчанию (`Service.InventoryIntervalHours`, 1..168) |
-| Размер setup exe | 6 494 720 Б (~6,5 МБ; payload 6 464 419 Б встроен) |
+| Размер setup exe | 6 182 912 Б (~6,2 МБ; payload 6 152 760 Б встроен) |
 | Состав стенда stand-01 | 314 items `hwmetrics.*`: 125 шаблонных + 189 LLD; 109 триггеров HwCollector |
 | Состав стенда stand-02 | 260 items `hwmetrics.*`: 125 шаблонных + 135 LLD; 79 триггеров HwCollector |
 

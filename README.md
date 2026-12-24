@@ -37,7 +37,7 @@
   состояния и контроль устаревания/отсутствия данных.
 - **Поставка 1.0.3** — скомпилированные `.exe`: `hwcollector.exe`,
   `hwcollector-service.exe`, `install.exe`, `uninstall.exe` и единый установочный
-  пакет `HwCollector-Setup-1.0.3.exe` (6 494 720 Б).
+  пакет `HwCollector-Setup-1.0.3.exe` (6 182 912 Б).
 
 ## Быстрый старт
 
@@ -138,8 +138,8 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
   `cpu`; DDR3 при 1.2–1.45 В → `DDR3L`; расширенная карта типов памяти; исправлены
   смещения SMBIOS type 3; `Get-HwChipset` покрывает Intel 5–300 серий, legacy
   Intel/AMD и источники `pnp`/`pnp_name`/`board_model`.
-- **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 494 720 Б, SHA256
-  `AF18E3205CAB306A1DB2F9CA0BEBD7369198FC1579505B957BF898AA0E3611B6`;
+- **Поставка:** `HwCollector-Setup-1.0.3.exe` 6 182 912 Б, SHA256
+  `6803A7645A6F628E6775C8BCA18BB6A856FA7722D63676B78F8091CDF7EB93DA`;
   `hwcollector.exe` 210 432 Б, `hwcollector-service.exe` 12 800 Б.
 - **Приёмка:** `stand-01` — 314 items `hwmetrics.*` (125 шаблонных + 189 LLD),
   109 триггеров HwCollector (40 обычных + 69 LLD), всего на хосте 118
