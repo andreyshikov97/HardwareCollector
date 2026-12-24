@@ -30,7 +30,7 @@
            Manufacturer="Andrey Shikov"
            Version="$(var.ProductVersion)"
            UpgradeCode="2f1c8c31-9d4e-4b5f-9c2a-6b0e2e7a5d11"
-           ProductCode="a71e5c24-3f8b-4d16-9a40-5c1d8e2f11a0"
+           ProductCode="$(var.ProductCode)"
            Scope="perMachine"
            Compressed="yes">
 

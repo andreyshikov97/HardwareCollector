@@ -18,11 +18,15 @@
 
     Intune Win32 app settings for the MSI package:
       Install command:    msiexec /i "HwCollector-1.1.0-x64.msi" /qn
-      Uninstall command:  msiexec /x "{A71E5C24-3F8B-4D16-9A40-5C1D8E2F11A0}" /qn
+      Uninstall command:  msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn
       Install behavior:   System
       Detection rule:     Registry HKLM\SOFTWARE\HwCollector\Install, value
                           Version (String) equals 1.1.0 (or MSI product code)
       Return codes:       0, 3010, 1641 success
+
+    The ProductCode is derived from the version (tests\msi_common.ps1,
+    Get-HwMsiProductCode); the same value is printed by tests\build_msi.ps1 and
+    embedded in the Detection.xml of the .intunewin package.
 
     SCCM can import the same MSI as a Windows Installer deployment type
     (detection: HKLM\SOFTWARE\HwCollector\Install\Version = 1.1.0); the setup
@@ -41,6 +45,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+
+. (Join-Path $PSScriptRoot 'msi_common.ps1')
+$productCode = Get-HwMsiProductCode -Version $Version
 
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if ([string]::IsNullOrWhiteSpace($OutputDir)) { $OutputDir = Join-Path $root 'dist' }
@@ -146,7 +153,7 @@ Write-Host ("  sha256 : {0}" -f $hash)
 Write-Host ''
 Write-Host 'Intune Win32 app (for the MSI package):'
 Write-Host ("  Install command   : msiexec /i `"{0}`" /qn" -f $packageName)
-Write-Host '  Uninstall command : msiexec /x "{A71E5C24-3F8B-4D16-9A40-5C1D8E2F11A0}" /qn'
+Write-Host ("  Uninstall command : msiexec /x `"{{{0}}}`" /qn" -f $productCode)
 Write-Host '  Install behavior  : System'
 Write-Host ('  Detection rule    : Registry HKLM\SOFTWARE\HwCollector\Install, Version (String) = ' + $Version)
 Write-Host 'SCCM: import the MSI directly (Windows Installer deployment type, same detection rule).'

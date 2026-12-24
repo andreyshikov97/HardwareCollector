@@ -21,6 +21,7 @@ param(
     [string]$OutputDir,
     [string]$DotnetPath,
     [string]$Version = '1.1.0',
+    [string]$ProductCode,
     [string]$DistDir,
     [switch]$SkipDistCheck
 )
@@ -82,9 +83,26 @@ if (-not (Test-Path -LiteralPath $OutputDir)) {
     New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 }
 
+. (Join-Path $PSScriptRoot 'msi_common.ps1')
+if ([string]::IsNullOrWhiteSpace($ProductCode)) {
+    $ProductCode = Get-HwMsiProductCode -Version $Version
+}
+
+# WiX incremental builds reuse obj\ even when ProductVersion/ProductCode
+# change (the generated MSI name changes, MSBuild then copies a missing file),
+# so always start from a clean intermediate directory.
+foreach ($stale in @('obj', 'bin')) {
+    $stalePath = Join-Path (Split-Path -Parent $wixProject) $stale
+    if (Test-Path -LiteralPath $stalePath) {
+        Remove-Item -LiteralPath $stalePath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 Write-Host ("Building {0} (WiX 5.0.2) from {1}" -f $msiName, $DistDir)
+Write-Host ("  ProductCode : {{{0}}}" -f $ProductCode)
 & $DotnetPath build $wixProject -c Release --nologo `
     "-p:ProductVersion=$Version" `
+    "-p:ProductCode=$ProductCode" `
     "-p:DistDir=$DistDir"
 if ($LASTEXITCODE -ne 0) {
     throw ("WiX build failed with exit code {0}" -f $LASTEXITCODE)
