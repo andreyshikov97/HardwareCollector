@@ -149,3 +149,8 @@
 - 24.12.2026 — golden-gate подготовлен и проверен на 1.0.3: снятие эталона,
   структура/типы/инварианты/разделение State-Inventory, allowlist ожидаемых
   отличий, обезличивание и самопроверка (см. [08-golden-gate.md](08-golden-gate.md)).
+- 24.12.2026 — выбран .NET 10 LTS (SDK 10.0.405): .NET 10 в active/lts, в
+  списке поддерживаемых ОС есть Windows Server 2016/2019/2022/2025 и Windows
+  10/11; .NET 8 — maintenance. Собран первый этап rewrite: `HwCollector.Core`
+  с проекциями State/Inventory, проверенный golden-компаратором; LHM 0.9.6 из
+  ассета `LibreHardwareMonitor.NET.10.zip` открывает сенсоры на .NET 10.

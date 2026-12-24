@@ -136,6 +136,93 @@ def transform(value, key=None):
     return value
 
 
+def hash_part(value):
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, (int, float)):
+        return format(value, ".15g").upper()
+    return str(value).strip().upper()
+
+
+def short_hash(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def hash_lines(items, keys):
+    lines = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        lines.append("|".join(hash_part(item.get(key)) for key in keys))
+    return ";".join(lines)
+
+
+def recompute_inventory_hashes(document):
+    """Recompute derived configuration hashes from masked identifiers.
+
+    Masking real S/N, P/N and UUID values invalidates the hashes captured from
+    1.0.3. Keeping the old values would leak real fingerprints; leaving masked
+    hash strings would make the fixture internally inconsistent. The hashes
+    are deterministic derivations, so recomputing them keeps the fixture both
+    anonymous and a useful projection/self-consistency fixture.
+    """
+    if not isinstance(document, dict):
+        return
+    inventory = document.get("inventory")
+    if not isinstance(inventory, dict) or "config_hash" not in inventory:
+        return
+    system = document.get("system") or {}
+    board = document.get("motherboard") or {}
+    cpu = document.get("cpu") or {}
+    memory = document.get("memory") or {}
+    gpus = document.get("gpus") or {}
+    storage = document.get("storage") or {}
+
+    system_hash = short_hash("|".join(
+        hash_part(system.get(name)) for name in ("manufacturer", "model", "serial_number", "uuid")
+    ))
+    board_hash = short_hash("|".join(
+        hash_part(board.get(name))
+        for name in ("manufacturer", "product", "serial_number", "part_number", "version")
+    ))
+    cpu_hash = short_hash("|".join(
+        hash_part(cpu.get(name))
+        for name in ("name", "manufacturer", "part_number", "serial_number", "processor_id", "socket")
+    ))
+    modules = sorted(
+        [item for item in memory.get("modules", []) if isinstance(item, dict)],
+        key=lambda item: "" if item.get("id") is None else str(item.get("id")),
+    )
+    memory_hash = short_hash(hash_lines(modules, (
+        "id", "slot", "size_gb", "type", "form_factor", "manufacturer", "part_number", "serial_number",
+    )))
+    gpu_list = [item for item in gpus.get("gpus", []) if isinstance(item, dict)]
+    gpu_list.sort(key=lambda item: int(item.get("index") or 0))
+    gpu_hash = short_hash(hash_lines(gpu_list, (
+        "index", "name", "vendor", "board_partner", "pn", "serial_number", "uuid",
+        "vram_total_mb", "vram_type",
+    )))
+    disk_list = [item for item in storage.get("disks", []) if isinstance(item, dict)]
+    disk_list.sort(key=lambda item: int(item.get("index") or 0))
+    storage_hash = short_hash(hash_lines(disk_list, (
+        "index", "model", "part_number", "serial_number", "capacity_gb", "media_type", "bus_type",
+    )))
+    config_hash = short_hash("|".join((
+        system_hash, board_hash, cpu_hash, memory_hash, gpu_hash, storage_hash,
+    )))
+    inventory.update({
+        "system_hash": system_hash,
+        "motherboard_hash": board_hash,
+        "cpu_hash": cpu_hash,
+        "memory_hash": memory_hash,
+        "gpu_hash": gpu_hash,
+        "storage_hash": storage_hash,
+        "config_hash": config_hash,
+    })
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Anonymize a HwCollector golden capture.")
     parser.add_argument("input_dir")
@@ -162,6 +249,7 @@ def main(argv=None):
         with open(source, "r", encoding="utf-8-sig") as handle:
             document = json.load(handle)
         masked = transform(document)
+        recompute_inventory_hashes(masked)
         target = os.path.join(args.output_dir, name)
         with open(target, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(masked, handle, ensure_ascii=False, separators=(",", ":"))

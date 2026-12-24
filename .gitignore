@@ -9,6 +9,10 @@
 __pycache__/
 *.pyc
 
+# .NET build artifacts
+bin/
+obj/
+
 # Local IDE/user files
 .vs/
 *.user

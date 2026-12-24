@@ -246,6 +246,16 @@ class GoldenAnonymizerTests(unittest.TestCase):
         self.assertIn("<ip>", message)
         self.assertIn("<n>", message)
 
+    def test_fixture_inventory_hashes_are_self_consistent(self):
+        document = read_json(os.path.join(FIXTURE_DIR, "inventory.json"))
+        original = copy.deepcopy(document)
+        ag.recompute_inventory_hashes(document)
+        self.assertEqual(document["inventory"], original["inventory"])
+        document["system"]["serial_number"] = "SN-MODIFIED"
+        ag.recompute_inventory_hashes(document)
+        self.assertNotEqual(document["inventory"]["system_hash"], original["inventory"]["system_hash"])
+        self.assertNotEqual(document["inventory"]["config_hash"], original["inventory"]["config_hash"])
+
     def test_anonymized_capture_still_compares_equal(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = os.path.join(tmp, "first")
