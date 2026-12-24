@@ -48,7 +48,6 @@ internal static class Program
         {
             log.Error("ERROR: " + ex.Message);
             log.Detail(ex.ToString());
-            try { Console.Error.WriteLine(ex.ToString()); } catch { }
             return 1;
         }
     }

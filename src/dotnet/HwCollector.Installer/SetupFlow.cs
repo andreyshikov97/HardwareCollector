@@ -232,6 +232,22 @@ public static class SetupFlow
             throw new SetupException("LibreHardwareMonitor runtime not found under " + Path.Combine(options.TargetRoot, "lib"));
         }
 
+        // In the MSI flow smartctl.exe is an MSI-owned file; -SkipSmartCtl is
+        // honoured by removing it after installation (the MSI still records it,
+        // so repair/uninstall stays consistent).
+        if (options.SkipSmartCtl && File.Exists(options.SmartCtlPath))
+        {
+            try
+            {
+                File.Delete(options.SmartCtlPath);
+                log.Step(@"Bundled smartctl.exe removed (SKIPSMARTCTL=1).");
+            }
+            catch (Exception ex)
+            {
+                log.Warn("smartctl.exe could not be removed: " + options.SmartCtlPath + " (" + ex.Message + ")");
+            }
+        }
+
         ApplyConfig(null, options, log);
         SystemCleanup.RemoveLegacyArtifacts(options.TargetRoot, log);
         SystemCleanup.RemoveObsoleteRuntimeFiles(options.TargetRoot, log);
@@ -336,20 +352,30 @@ public static class SetupFlow
         }
         SystemCleanup.StopTargetProcesses(options.TargetRoot, log);
 
+        var userParametersRemoved = false;
         if (File.Exists(options.UserParameterPath))
         {
-            try
+            if (UserParametersBelongToThisInstall(options, log))
             {
-                File.Delete(options.UserParameterPath);
-                log.Step("Zabbix user parameters removed: " + options.UserParameterPath);
+                try
+                {
+                    File.Delete(options.UserParameterPath);
+                    userParametersRemoved = true;
+                    log.Step("Zabbix user parameters removed: " + options.UserParameterPath);
+                }
+                catch (Exception ex)
+                {
+                    log.Warn("Zabbix user parameters could not be removed: " + options.UserParameterPath + " (" + ex.Message + ")");
+                }
             }
-            catch (Exception ex)
+            else
             {
-                log.Warn("Zabbix user parameters could not be removed: " + options.UserParameterPath + " (" + ex.Message + ")");
+                log.Step("Zabbix user parameters kept (owned by another HwCollector installation): " + options.UserParameterPath);
             }
         }
 
-        if (ServiceManager.GetStatus(options.AgentServiceName) == ServiceControllerStatus.Running)
+        if (userParametersRemoved &&
+            ServiceManager.GetStatus(options.AgentServiceName) == ServiceControllerStatus.Running)
         {
             try
             {
@@ -361,6 +387,27 @@ public static class SetupFlow
             {
                 log.Warn($"Service '{options.AgentServiceName}' could not be restarted: {ex.Message}");
             }
+        }
+    }
+
+    /// <summary>
+    /// hwmetrics.conf is a single shared include file, so two HwCollector
+    /// installations (for example a 1.0.3 script install and a test MSI in
+    /// another directory) use the same path. The file is considered owned by
+    /// this installation only when it references this installation's collector
+    /// executable.
+    /// </summary>
+    private static bool UserParametersBelongToThisInstall(SetupOptions options, SetupLog log)
+    {
+        try
+        {
+            var text = File.ReadAllText(options.UserParameterPath, System.Text.Encoding.UTF8);
+            return text.IndexOf(options.CollectorExePath, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+        catch (Exception ex)
+        {
+            log.Warn("Zabbix user parameters could not be inspected: " + options.UserParameterPath + " (" + ex.Message + ")");
+            return false;
         }
     }
 

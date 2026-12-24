@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HwCollector MSI (WiX Toolset v4/v5 schema).
+
+  File layout matches the 1.0.3 distribution (C:\ProgramData\HWCollector by
+  default). All machine-level work (Windows service registration, failure
+  actions, config merge, PawnIO, Zabbix UserParameters, firewall) is delegated
+  to hwcollector-setup.exe, which ports deploy\install.ps1 and
+  deploy\uninstall.ps1 from 1.0.3. The helper is embedded as a Binary so that a
+  deferred custom action can still run after RemoveFiles has removed installed
+  files (needed for "uninstall -RemoveData").
+
+  Sequence:
+    prepare          - 3800: remove previous service / legacy task, stop collectors
+    InstallFiles     - 4000: copy payload
+    deploy           - 4100: merge config, create service, clean legacy artifacts
+    configure        - 4200: PawnIO, start service, Zabbix agent, firewall
+    uninstall        - 3300: remove service / legacy task / UserParameters (before RemoveFiles)
+    RemoveFiles      - 3500
+    uninstall-finish - 3550: delete data directory when REMOVEDATA=1
+    RemoveFolders    - 3600
+
+  config\hwcollector.json, out\ and logs\ are not MSI-owned files, so user
+  configuration and collected data survive upgrades and uninstall (unless
+  REMOVEDATA=1, matching the 1.0.3 -RemoveData switch).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <Package Name="HwCollector"
+           Manufacturer="Andrey Shikov"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="2f1c8c31-9d4e-4b5f-9c2a-6b0e2e7a5d11"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <SummaryInformation Description="HwCollector hardware metrics collector for Zabbix (state every 15 min, inventory twice a day)"
+                        Manufacturer="Andrey Shikov" />
+
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of HwCollector is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Launch Condition="VersionNT64" Message="HwCollector requires 64-bit Windows." />
+    <Launch Condition="Privileged" Message="HwCollector must be installed with administrator privileges." />
+
+    <!-- 1.0.3 installer parameter names (see deploy\install.ps1). -->
+    <Property Id="SERVICENAME" Value="HwCollector" />
+    <Property Id="LEGACYTASKNAME" Value="HWCollector" />
+    <Property Id="AGENTSERVICENAME" Value="Zabbix Agent 2" />
+    <Property Id="AGENTCONFDIR" Value="C:\Program Files\Zabbix Agent 2\zabbix_agent2.d" />
+    <Property Id="STATEINTERVALMINUTES" Value="15" />
+    <Property Id="INVENTORYINTERVALHOURS" Value="12" />
+    <Property Id="STARTUPDELAYSECONDS" Value="3" />
+    <!-- Switches use 0/1 values so they can be passed straight to hwcollector-setup.exe. -->
+    <Property Id="SKIPAGENT" Value="0" />
+    <Property Id="SKIPPAWNIO" Value="0" />
+    <Property Id="SKIPSMARTCTL" Value="0" />
+    <Property Id="SKIPSERVICESTART" Value="0" />
+    <Property Id="REMOVEDATA" Value="0" />
+    <!-- Uninstall defaults; overwritten from the CmpSettings registry values
+         when the product was installed with non-default names/directories. -->
+    <Property Id="REMOVE_SERVICENAME" Value="HwCollector" />
+    <Property Id="REMOVE_LEGACYTASKNAME" Value="HWCollector" />
+    <Property Id="REMOVE_AGENTSERVICENAME" Value="Zabbix Agent 2" />
+    <Property Id="REMOVE_AGENTCONFDIR" Value="C:\\Program Files\\Zabbix Agent 2\\zabbix_agent2.d" />
+
+    <!-- Values recorded by CmpSettings. Windows Installer does not persist
+         command-line property overrides to uninstall, so the uninstall steps
+         read the recorded values back through AppSearch. -->
+    <Property Id="PERSISTED_SERVICENAME">
+      <RegistrySearch Id="SearchServiceName" Root="HKLM" Key="SOFTWARE\HwCollector\Install" Name="ServiceName" Type="raw" />
+    </Property>
+    <Property Id="PERSISTED_LEGACYTASKNAME">
+      <RegistrySearch Id="SearchLegacyTaskName" Root="HKLM" Key="SOFTWARE\HwCollector\Install" Name="LegacyTaskName" Type="raw" />
+    </Property>
+    <Property Id="PERSISTED_AGENTSERVICENAME">
+      <RegistrySearch Id="SearchAgentServiceName" Root="HKLM" Key="SOFTWARE\HwCollector\Install" Name="AgentServiceName" Type="raw" />
+    </Property>
+    <Property Id="PERSISTED_AGENTCONFDIR">
+      <RegistrySearch Id="SearchAgentConfDir" Root="HKLM" Key="SOFTWARE\HwCollector\Install" Name="AgentConfDir" Type="raw" />
+    </Property>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="TARGETROOT" Name="HWCollector" ShortName="HWCollct">
+        <Directory Id="CONFIGDIR" Name="config" />
+        <Directory Id="LIBDIR" Name="lib" />
+        <Directory Id="TOOLSDIR" Name="tools">
+          <Directory Id="SMARTCTLDIR" Name="smartctl" />
+          <Directory Id="PAWNIODIR" Name="pawnio" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="HwCollector" Level="1">
+      <ComponentGroupRef Id="CollectorComponents" />
+    </Feature>
+
+    <ComponentGroup Id="CollectorComponents">
+
+      <Component Id="CmpCollector" Directory="TARGETROOT" Guid="8e4a3c11-6d2f-4b7a-9c1e-2a5b7d9f0011">
+        <File Id="FileCollector" Source="$(var.DistDir)\hwcollector.exe" KeyPath="yes" />
+      </Component>
+
+      <Component Id="CmpServiceHost" Directory="TARGETROOT" Guid="8e4a3c11-6d2f-4b7a-9c1e-2a5b7d9f0022">
+        <File Id="FileServiceHost" Source="$(var.DistDir)\hwcollector-service.exe" KeyPath="yes" />
+      </Component>
+
+      <Component Id="CmpLhmRuntime" Directory="LIBDIR" Guid="8e4a3c11-6d2f-4b7a-9c1e-2a5b7d9f0033">
+        <File Id="FileLhmLib" Source="$(var.DistDir)\lib\LibreHardwareMonitorLib.dll" KeyPath="yes" />
+        <File Id="FileLhmBlackSharp" Source="$(var.DistDir)\lib\BlackSharp.Core.dll" />
+        <File Id="FileLhmDiskInfo" Source="$(var.DistDir)\lib\DiskInfoToolkit.dll" />
+        <File Id="FileLhmHidSharp" Source="$(var.DistDir)\lib\HidSharp.dll" />
+        <File Id="FileLhmRamSpd" Source="$(var.DistDir)\lib\RAMSPDToolkit-NDD.dll" />
+        <File Id="FileLhmSerialPorts" Source="$(var.DistDir)\lib\System.IO.Ports.dll" />
+        <File Id="FileLhmSystemManagement" Source="$(var.DistDir)\lib\System.Management.dll" />
+      </Component>
+
+      <Component Id="CmpSmartCtl" Directory="SMARTCTLDIR" Guid="8e4a3c11-6d2f-4b7a-9c1e-2a5b7d9f0044">
+        <File Id="FileSmartCtl" Source="$(var.DistDir)\tools\smartctl\smartctl.exe" KeyPath="yes" />
+      </Component>
+
+      <Component Id="CmpPawnIo" Directory="PAWNIODIR" Guid="8e4a3c11-6d2f-4b7a-9c1e-2a5b7d9f0055">
+        <File Id="FilePawnIoSetup" Source="$(var.DistDir)\tools\pawnio\PawnIO_setup.exe" KeyPath="yes" />
+      </Component>
+
+      <Component Id="CmpTemplates" Directory="TARGETROOT" Guid="8e4a3c11-6d2f-4b7a-9c1e-2a5b7d9f0066">
+        <File Id="FileTemplateState" Source="$(var.DistDir)\zabbix_template_hwcollector_state.yaml" KeyPath="yes" />
+        <File Id="FileTemplateInventory" Source="$(var.DistDir)\zabbix_template_hwcollector_inventory.yaml" />
+        <File Id="FileTemplateState70" Source="$(var.DistDir)\zabbix_template_hwcollector_state_7.0.yaml" />
+        <File Id="FileTemplateInventory70" Source="$(var.DistDir)\zabbix_template_hwcollector_inventory_7.0.yaml" />
+        <File Id="FileTemplateState74" Source="$(var.DistDir)\zabbix_template_hwcollector_state_7.4.yaml" />
+        <File Id="FileTemplateInventory74" Source="$(var.DistDir)\zabbix_template_hwcollector_inventory_7.4.yaml" />
+      </Component>
+
+      <!-- Settings captured at install time so that uninstall custom actions
+           target the same directory, service names and agent directory even
+           when the values were overridden on the install command line. -->
+      <Component Id="CmpSettings" Directory="TARGETROOT" Guid="8e4a3c11-6d2f-4b7a-9c1e-2a5b7d9f0077">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\HwCollector\Install">
+          <RegistryValue Name="TargetRoot" Type="string" Value="[TARGETROOT]" KeyPath="yes" />
+          <RegistryValue Name="ServiceName" Type="string" Value="[SERVICENAME]" />
+          <RegistryValue Name="LegacyTaskName" Type="string" Value="[LEGACYTASKNAME]" />
+          <RegistryValue Name="AgentServiceName" Type="string" Value="[AGENTSERVICENAME]" />
+          <RegistryValue Name="AgentConfDir" Type="string" Value="[AGENTCONFDIR]" />
+        </RegistryKey>
+      </Component>
+
+    </ComponentGroup>
+
+    <!-- Deferred custom actions run hwcollector-setup.exe (embedded Binary, so
+         it survives RemoveFiles) as SYSTEM. MSI formatted properties in the
+         command line are resolved when the action is scheduled. -->
+    <Binary Id="SetupHelper" SourceFile="$(var.DistDir)\hwcollector-setup.exe" />
+
+    <CustomAction Id="PrepareCA"
+                  BinaryRef="SetupHelper"
+                  ExeCommand="prepare -Quiet -TargetRoot &quot;[TARGETROOT]\.&quot; -ServiceName &quot;[SERVICENAME]&quot; -LegacyTaskName &quot;[LEGACYTASKNAME]&quot;"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <CustomAction Id="DeployCA"
+                  BinaryRef="SetupHelper"
+                  ExeCommand="deploy -Quiet -TargetRoot &quot;[TARGETROOT]\.&quot; -ServiceName &quot;[SERVICENAME]&quot; -StateIntervalMinutes [STATEINTERVALMINUTES] -InventoryIntervalHours [INVENTORYINTERVALHOURS] -StartupDelaySeconds [STARTUPDELAYSECONDS] -SkipSmartCtl [SKIPSMARTCTL]"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <CustomAction Id="ConfigureCA"
+                  BinaryRef="SetupHelper"
+                  ExeCommand="configure -Quiet -TargetRoot &quot;[TARGETROOT]\.&quot; -ServiceName &quot;[SERVICENAME]&quot; -AgentServiceName &quot;[AGENTSERVICENAME]&quot; -AgentConfDir &quot;[AGENTCONFDIR]\.&quot; -SkipPawnIO [SKIPPAWNIO] -SkipAgent [SKIPAGENT] -SkipServiceStart [SKIPSERVICESTART]"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <CustomAction Id="UninstallCA"
+                  BinaryRef="SetupHelper"
+                  ExeCommand="uninstall -Quiet -TargetRoot &quot;[TARGETROOT]\.&quot; -ServiceName &quot;[REMOVE_SERVICENAME]&quot; -LegacyTaskName &quot;[REMOVE_LEGACYTASKNAME]&quot; -AgentServiceName &quot;[REMOVE_AGENTSERVICENAME]&quot; -AgentConfDir &quot;[REMOVE_AGENTCONFDIR]\.&quot;"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <CustomAction Id="UninstallFinishCA"
+                  BinaryRef="SetupHelper"
+                  ExeCommand="uninstall-finish -Quiet -TargetRoot &quot;[TARGETROOT]\.&quot; -RemoveData [REMOVEDATA]"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <!-- Override the defaults with the settings recorded at install time when
+         the registry key is present; otherwise the property-table defaults
+         apply. WiX names the generated action after the property, so there is
+         exactly one SetProperty per property. -->
+    <SetProperty Id="REMOVE_SERVICENAME" Value="[PERSISTED_SERVICENAME]" Before="UninstallCA" Sequence="execute" Condition="PERSISTED_SERVICENAME" />
+    <SetProperty Id="REMOVE_LEGACYTASKNAME" Value="[PERSISTED_LEGACYTASKNAME]" Before="UninstallCA" Sequence="execute" Condition="PERSISTED_LEGACYTASKNAME" />
+    <SetProperty Id="REMOVE_AGENTSERVICENAME" Value="[PERSISTED_AGENTSERVICENAME]" Before="UninstallCA" Sequence="execute" Condition="PERSISTED_AGENTSERVICENAME" />
+    <SetProperty Id="REMOVE_AGENTCONFDIR" Value="[PERSISTED_AGENTCONFDIR]" Before="UninstallCA" Sequence="execute" Condition="PERSISTED_AGENTCONFDIR" />
+
+    <InstallExecuteSequence>
+      <Custom Action="PrepareCA" Sequence="3800" Condition="NOT REMOVE" />
+      <Custom Action="DeployCA" Sequence="4100" Condition="NOT REMOVE" />
+      <Custom Action="ConfigureCA" Sequence="4200" Condition="NOT REMOVE" />
+      <Custom Action="UninstallCA" Sequence="3300" Condition="REMOVE=&quot;ALL&quot;" />
+      <Custom Action="UninstallFinishCA" Sequence="3550" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND REMOVEDATA=&quot;1&quot;" />
+    </InstallExecuteSequence>
+
+  </Package>
+</Wix>

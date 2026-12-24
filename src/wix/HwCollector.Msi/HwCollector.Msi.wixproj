@@ -1,0 +1,22 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <Platform>x64</Platform>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.1.0</ProductVersion>
+    <OutputName>HwCollector-$(ProductVersion)</OutputName>
+    <DistDir Condition="'$(DistDir)' == ''">$(MSBuildProjectDirectory)\..\..\..\dist</DistDir>
+    <DefineConstants>ProductVersion=$(ProductVersion);DistDir=$(DistDir)</DefineConstants>
+    <SuppressIces>ICE61</SuppressIces>
+  </PropertyGroup>
+
+  <Target Name="CheckDist" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(DistDir)\hwcollector.exe')"
+           Text="HwCollector payload not found in $(DistDir). Run tests\build_dotnet.ps1 first." />
+    <Error Condition="!Exists('$(DistDir)\hwcollector-service.exe')"
+           Text="HwCollector service host not found in $(DistDir). Run tests\build_dotnet.ps1 first." />
+    <Error Condition="!Exists('$(DistDir)\hwcollector-setup.exe')"
+           Text="HwCollector setup helper not found in $(DistDir). Run tests\build_dotnet.ps1 first." />
+  </Target>
+
+</Project>
