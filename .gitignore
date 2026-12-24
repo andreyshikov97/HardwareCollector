@@ -16,3 +16,6 @@ obj/
 # Local IDE/user files
 .vs/
 *.user
+
+# Presentation sources are kept local only (generated PDF stays tracked)
+/presentation/src/
