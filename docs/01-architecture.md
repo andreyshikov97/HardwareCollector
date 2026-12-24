@@ -1,4 +1,4 @@
-# Архитектура HwCollector 1.0.3
+# Архитектура HwCollector 1.0.3 и 1.1.0
 
 **Автор:** Andrey Shikov
 
@@ -50,7 +50,54 @@
 неттопов, драйвер PawnIO (сенсоры платы LHM) и `smartctl.exe` (SMART при
 неполном нативном покрытии дисков).
 
+## Архитектура 1.1.0: C#/.NET 10
+
+В 1.1.0 коллектор, CLI, служба и установщик переписаны на C#/.NET 10 LTS
+(single-file, self-contained) с сохранением внешнего контракта 1.0.3. Схема
+данных, ключи `hwmetrics.*` / `hwmetrics.inv.*`, режимы, `config\hwcollector.json`,
+имя службы `HwCollector` и каталог `C:\ProgramData\HWCollector` не изменились;
+эквивалентность выводов подтверждена golden-гейтом
+([08-golden-gate.md](08-golden-gate.md)).
+
+| Проект / каталог | Ответственность |
+|---|---|
+| `src\dotnet\HwCollector.Core` | JSON-хелперы, проекции `schema=2`, `ProfileProjector`, повтор семантики PowerShell 5.1 (регистронезависимые сравнения и regex, инвариантное округление, фильтрация заглушек) |
+| `src\dotnet\HwCollector.Cli` | `hwcollector.exe`: сборка (`State`/`Inventory`), геттеры (`GetState`/`GetInventory`), legacy-режимы (`Stdout`/`File`/`Send`/`GetCached`), мьютекс `Global\HwCollectorCollect` |
+| `src\dotnet\HwCollector.Service` | `hwcollector-service.exe`: Windows-служба с двумя расписаниями (15 мин / 12 ч), политикой перезапуска и журналом `logs\hwcollector-service.log` |
+| `src\dotnet\HwCollector.Installer` | `hwcollector-setup.exe`: глаголы `install`/`prepare`/`deploy`/`configure`/`uninstall`/`uninstall-finish`, параметры 1.0.3, self-relocate из путей с кириллицей |
+| `src\wix\HwCollector.Msi` | MSI-пакет (WiX 5.0.2): `Package.wxs`, пять отложенных custom actions, сохранение параметров установки в `HKLM\SOFTWARE\HwCollector\Install` |
+| `tests\build_dotnet.ps1` | `dotnet publish` CLI/службы/установщика, staging `dist\`, сборка единого `HwCollector-Setup-1.1.0.exe`, smoke-тест |
+| `tests\build_msi.ps1` | Сборка MSI через WiX CLI; `ProductCode` выводится из версии (`tests\msi_common.ps1`), `UpgradeCode` неизменен |
+| `tests\build_intune.ps1` | Упаковка MSI в `.intunewin` через `IntuneWinAppUtil.exe` (SHA256 в `tools\checksums.sha256`) |
+
+Состав поставки 1.1.0:
+
+| Файл | Размер | SHA256 | Назначение |
+|---|---|---|---|
+| `HwCollector-Setup-1.1.0.exe` | 108 814 378 Б | `B1674B1F…8CEBB76` | Единый установочный/удаляющий пакет |
+| `HwCollector-1.1.0-x64.msi` | 107 212 800 Б | `168D82AF…992FD7` | MSI для GPO/SCCM/Intune (WiX 5.0.2) |
+| `HwCollector-1.1.0-x64.intunewin` | 101 997 319 Б | `CFF742A0…BB3D538` | Intune Win32 app (обёртка MSI) |
+| `hwcollector.exe` | ~39,3 МБ | `810A92AA…228B34C` | Коллектор и CLI (.NET 10 single-file) |
+| `hwcollector-service.exe` | ~37,9 МБ | `79B7FC0B…` | Служба Windows (.NET 10 single-file) |
+| `hwcollector-setup.exe` | ~37,8 МБ | `6533D9AA…` | Установщик (вызывается setup/MSI) |
+
+MSI: `UpgradeCode {2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный,
+`ProductCode` детерминированно выводится из версии (`1.1.0` →
+`{EA1A75FC-F6E7-315E-AC71-A341352B8C32}`), поэтому работает `MajorUpgrade`
+(`afterInstallInitialize`). `config\hwcollector.json`, `out\` и `logs\` не
+принадлежат MSI и переживают upgrade/uninstall (кроме `REMOVEDATA=1`). Общий
+`hwmetrics.conf` удаляется, только если ссылается на коллектор этого каталога.
+Проверенные сценарии и команды — раздел 9 в [02-installation.md](02-installation.md).
+
+Шаблоны Zabbix собираются из одного источника
+(`tests\build_template.ps1`) и поставляются в `deploy\` и `dist\` в трёх
+ветках — 8.0, 7.4 и 7.0 (шесть YAML); импорт проверен на стендах 7.4 и 8.0.
+
 ## Поставка 1.0.3: скомпилированные exe
+
+> Раздел описывает исходную сборку 1.0.3 на PowerShell 5.1 + ps2exe;
+> в 1.1.0 она заменена на C#/.NET 10 (см. раздел выше), а скрипты
+> `tests\build_exe.ps1` и `deploy\*.ps1` остаются для сравнения и golden-гейта.
 
 На целевом ПК не требуется наличие PowerShell-скриптов: все исполняемые компоненты
 поставляются в виде `.exe`, собранных через **ps2exe 1.0.17** (`-x64`,

@@ -1,4 +1,11 @@
-# Эксплуатация и диагностика (1.0.3)
+# Эксплуатация и диагностика (1.0.3 и 1.1.0)
+
+> Версия 1.1.0 сохраняет внешний контракт 1.0.3: те же файлы `out\hw_state.json` /
+> `out\hw_inventory.json`, ключи `hwmetrics.*` / `hwmetrics.inv.*`, имена
+> `hwcollector.exe` и службы `HwCollector`. Отличия — поставка (единый setup exe,
+> MSI и Intune вместо `install.exe`/`uninstall.exe`) и номер версии в
+> `hwmetrics.collector.version` (`1.1.0`). Команды установки/удаления для 1.1
+> приведены в разделе 9 [02-installation.md](02-installation.md).
 
 ## 1. Ежедневные проверки
 
@@ -205,6 +212,7 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 ## 10. Регламент после изменений
 
 1. Правки в `src\` → `tests\build_exe.ps1 -TestCollector` (сборка exe, сверка YAML, smoke-тест, пересборка `HwCollector-Setup-1.0.3.exe`). Для rewrite 1.1 и любых изменений структуры JSON/сенсоров дополнительно выполнить golden-сверку old-vs-new по [08-golden-gate.md](08-golden-gate.md).
+   Для ветки 1.1 (C#/.NET 10): `tests\build_dotnet.ps1` → `tests\build_msi.ps1` → `tests\build_intune.ps1`.
 2. Правки в `tests\build_template.ps1` → генерация `tools\template_source.json` (`-SkipImport`) → in-place импорт через API с автоочисткой дублей (`-InPlace`) → экспорт YAML в `deploy\` и синхронизация копий `*_7.0.yaml` → пересборка дистрибутива (`tests\build_exe.ps1`).
 3. После установки на стенд: проверка службы `HwCollector` и `PawnIO`, обоих JSON, обоих UserParameter, `Latest data`, `trigger.get` (0 дублей, 0 ошибок), `problem.get` пуст.
 4. Обновить [CHANGELOG.md](../CHANGELOG.md) и документацию при изменении поведения или состава метрик.

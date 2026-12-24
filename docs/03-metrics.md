@@ -1,10 +1,10 @@
 # Каталог метрик и формат JSON (schema 2)
 
-**Версия:** 1.0.3
+**Версия:** 1.0.3 (контракт сохранён в 1.1.0)
 
 ## 1. Два документа на один сбор
 
-`HwCollector` 1.0.3 собирает один внутренний документ и записывает **два независимых JSON-файла по разным расписаниям**.
+`HwCollector` собирает один внутренний документ и записывает **два независимых JSON-файла по разным расписаниям**. Структура и все поля одинаковы в 1.0.3 и 1.1.0 (эквивалентность подтверждена golden-гейтом); меняется только значение `collector.version` (`1.0.3` или `1.1.0`).
 
 | Документ | Файл | Расписание по умолчанию | UserParameter | Master-item |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 
 - `schema` = `2`;
 - `collector.mode` = `State` или `Inventory`;
-- `collector.name` = `HwCollector`, `collector.version` = `1.0.3`;
+- `collector.name` = `HwCollector`, `collector.version` = `1.0.3` (в 1.1.0 — `1.1.0`);
 - `collector.host`, `collector.fqdn`, `collector.duration_ms`, `collector.errors[]`;
 - `collected_at` (ISO 8601 с указанием пояса) и `collected_at_unix` (Unix UTC);
 - `uptime_seconds`;
