@@ -1,0 +1,2158 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 5782d7ea3e6e419d921eccbc01ff8353
+      name: Templates/Hardware
+  templates:
+    - uuid: 78863074df1e4c0bb5bc3f521b907fd0
+      template: 'HwCollector Hardware Inventory'
+      name: 'HwCollector Hardware Inventory'
+      description: |
+        Инвентаризация оборудования HwCollector 1.0.3: серийные номера (S/N), парт-номера (P/N), артикулы,
+        прошивки, объёмы и хеши конфигурации. Данные берутся из out\hw_inventory.json через UserParameter
+        hwmetrics.inventory.get (режим hwcollector.exe -Mode GetInventory) и обновляются дважды в сутки ({.INVENTORY.INTERVAL}).
+        
+        Требования к наблюдаемому хосту:
+          * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
+          * Zabbix Agent 2 с UserParameter hwmetrics.inventory.get
+          * TCP 10050 доступен с Zabbix Server
+        
+        Шаблон создаёт зависимые элементы через JSONPath, LLD для модулей RAM, GPU и накопителей,
+        а также триггеры замены комплектующих на основе change(S/N), change(P/N), change(*_hash) и
+        изменения количества комплектующих. Пороговые метрики состояния — в шаблоне "HwCollector Hardware State".
+      groups:
+        - name: Templates/Hardware
+      items:
+        - uuid: 8ac741fa4fb648e985f19d71bafb326a
+          name: 'HwCollector Инвентарь: дата BIOS'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.bios_date
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.bios_date
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+        - uuid: 1c97e7fe4aa34a369a5faaf87cb2dcee
+          name: 'HwCollector Инвентарь: версия BIOS'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.bios_version
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.bios_version
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+        - uuid: ca1545ba2b4f4acaad440988aec5a0c9
+          name: 'HwCollector Инвентарь: чипсет'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.chipset
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.chipset
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+        - uuid: a6e8f26640fb4a46845d821a1ef9a72c
+          name: 'HwCollector Инвентарь: производитель материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.manufacturer
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.manufacturer
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+        - uuid: 67334b1b03da4002820c0b6fbc93e8a7
+          name: 'HwCollector Инвентарь: артикул материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.part_number
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.part_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+          triggers:
+            - uuid: f4d26faf1b784ae1b0d3f9bdf49b90ba
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.board.part_number)<>0'
+              name: 'HwCollector Инвентарь: изменился артикул материнской платы'
+              opdata: 'P/N: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменился P/N материнской платы. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.motherboard
+        - uuid: 491b5e83c0834269b2d8201b602b2510
+          name: 'HwCollector Инвентарь: модель материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.product
+          history: 1d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.product
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+        - uuid: e3841ba8bc1b45b1bb16cb5387c5dd4e
+          name: 'HwCollector Инвентарь: серийный номер материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.serial
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.serial_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+          triggers:
+            - uuid: 41cdd84233e84bea91d0ea2377cceff2
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.board.serial)<>0'
+              name: 'HwCollector Инвентарь: изменился серийный номер материнской платы'
+              opdata: 'S/N: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменился S/N материнской платы. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.motherboard
+        - uuid: 94a0b121d11743acb37ec332dd7fc5ff
+          name: 'HwCollector Инвентарь: ревизия материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.inv.board.version
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.motherboard.version
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.motherboard
+        - uuid: 1987a95ca9454bb89645e945594ee227
+          name: 'HwCollector Инвентарь: время сбора'
+          type: DEPENDENT
+          key: hwmetrics.inv.collected_at
+          history: 1d
+          trends: '0'
+          units: unixtime
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collected_at_unix
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.collector
+          triggers:
+            - uuid: ab56688633b148c59707a8ac5a6f726f
+              expression: 'now()-last(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at)>{$HW.INVENTORY.DATA.AGE.MAX}'
+              name: 'HwCollector Инвентарь: данные инвентаризации устарели'
+              priority: WARNING
+              description: 'Агент отдаёт кэшированный out\hw_inventory.json, но служба HwCollector не обновляла его дольше {$HW.INVENTORY.DATA.AGE.MAX} секунд (пропущено несколько циклов по {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector и logs\hwcollector-service.log.'
+              tags:
+                - tag: component
+                  value: inventory
+            - uuid: 6297a36f78cb4722b84f266abe0f0de6
+              expression: 'nodata(/HwCollector Hardware Inventory/hwmetrics.inv.collected_at,{$HW.INVENTORY.NODATA.PERIOD})=1'
+              name: 'HwCollector Инвентарь: нет данных инвентаризации'
+              priority: DISASTER
+              description: 'Агент Zabbix не возвращает документ hw_inventory.json в течение {$HW.INVENTORY.NODATA.PERIOD} (интервал {$HW.INVENTORY.INTERVAL}). Проверьте службу HwCollector, Zabbix Agent 2, UserParameter hwmetrics.inventory.get и TCP 10050.'
+              tags:
+                - tag: component
+                  value: inventory
+        - uuid: 140c43d78c49438f85dec06a4ad3e4ff
+          name: 'HwCollector Инвентарь: длительность сбора'
+          type: DEPENDENT
+          key: hwmetrics.inv.collector.duration
+          history: 1d
+          trends: '0'
+          units: ms
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collector.duration_ms
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.collector
+        - uuid: 0fe87eab94e04d35be39d5f3b575fd7e
+          name: 'HwCollector Инвентарь: хост коллектора'
+          type: DEPENDENT
+          key: hwmetrics.inv.collector.host
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collector.host
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.collector
+        - uuid: 2fa7bb3b1f614476a1e39fe1089ce544
+          name: 'HwCollector Инвентарь: версия коллектора'
+          type: DEPENDENT
+          key: hwmetrics.inv.collector.version
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.collector.version
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.collector
+        - uuid: 89b41663e1a849db8b6374d8d8b1d0fa
+          name: 'HwCollector Инвентарь: всего комплектующих'
+          type: DEPENDENT
+          key: hwmetrics.inv.components_total
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.components_total
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.count
+          triggers:
+            - uuid: a2bc903e452e4f5cb30f95bb58fd948c
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.components_total)<>0'
+              name: 'HwCollector Инвентарь: изменилось количество комплектующих'
+              opdata: 'Комплектующих: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменилось суммарное количество комплектующих. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.count
+        - uuid: e7034a07be00438e84069097c1a60b71
+          name: 'HwCollector Инвентарь: хеш конфигурации оборудования'
+          type: DEPENDENT
+          key: hwmetrics.inv.config_hash
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.config_hash
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.hash
+          triggers:
+            - uuid: f43d38111c6240f8933c6be14606bbe4
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.config_hash)<>0'
+              name: 'HwCollector Инвентарь: изменилась конфигурация оборудования'
+              priority: HIGH
+              description: 'Изменился общий хеш конфигурации оборудования (config_hash). Обнаружена замена или переустановка комплектующего. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.hash
+        - uuid: b6b54cb440cc4fb09a5326cd05fe46a8
+          name: 'HwCollector Инвентарь: базовая частота CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.base_clock
+          history: 1d
+          trends: '0'
+          units: MHz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.base_clock_mhz
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+        - uuid: 733c566691f544c9a468df3ca5bb5074
+          name: 'HwCollector Инвентарь: ядра CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.cores
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.cores
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+        - uuid: a4cf7352cb5c424bb790d9abcb75f0d5
+          name: 'HwCollector Инвентарь: производитель CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.manufacturer
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.manufacturer
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+        - uuid: 17bfe2bb2e9244dcbeb79613e2325351
+          name: 'HwCollector Инвентарь: максимальная частота CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.max_clock
+          history: 1d
+          trends: '0'
+          units: MHz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.max_clock_mhz
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+        - uuid: 51c6be7628b2497f92b236287df3b762
+          name: 'HwCollector Инвентарь: модель CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.name
+          history: 1d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.name
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+        - uuid: afdbb91841464cfd9ba00d1787d0c5b1
+          name: 'HwCollector Инвентарь: артикул CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.part_number
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.part_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+          triggers:
+            - uuid: 6344d04c15fb4369adfbb737b0fdff34
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.cpu.part_number)<>0'
+              name: 'HwCollector Инвентарь: изменился артикул CPU'
+              opdata: 'P/N: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменился P/N процессора. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.cpu
+        - uuid: 71e9a09e8fc349eba936eea283f752af
+          name: 'HwCollector Инвентарь: идентификатор CPU (CPUID)'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.processor_id
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.processor_id
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+          triggers:
+            - uuid: 56fc3c26bc554e839d433ffafddcf989
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.cpu.processor_id)<>0'
+              name: 'HwCollector Инвентарь: изменился идентификатор CPU'
+              opdata: 'CPUID: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменился CPUID процессора. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.cpu
+        - uuid: 507d726048ca412e89f6e09c49272d76
+          name: 'HwCollector Инвентарь: серийный номер CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.serial
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.serial_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+          triggers:
+            - uuid: 7093a0e51f9e4b3ea09a2ec54414ce32
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.cpu.serial)<>0'
+              name: 'HwCollector Инвентарь: изменился серийный номер CPU'
+              opdata: 'S/N: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменился S/N процессора. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.cpu
+        - uuid: 8a295353bf944b1a89290b8b7216fc0d
+          name: 'HwCollector Инвентарь: сокет CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.socket
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.socket
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+        - uuid: 3edad0b7801e41e7925ded97af158219
+          name: 'HwCollector Инвентарь: потоки CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.cpu.threads
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu.threads
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.cpu
+        - uuid: 2c973664f57b4735947c87ebfdc5a93e
+          name: 'HwCollector Инвентарь: накопителей'
+          type: DEPENDENT
+          key: hwmetrics.inv.disks
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.disks
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.count
+          triggers:
+            - uuid: a95beded5cf54601a93ac8045eabcd7a
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.disks)<>0'
+              name: 'HwCollector Инвентарь: изменилось количество накопителей'
+              opdata: 'Накопителей: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменилось число накопителей. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.count
+        - uuid: 765fd548889a47d58d2452254865583d
+          name: 'HwCollector Инвентарь: GPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.gpus
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.gpus
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.count
+          triggers:
+            - uuid: 7815d6d24de440339d133384a798a528
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.gpus)<>0'
+              name: 'HwCollector Инвентарь: изменилось количество GPU'
+              opdata: 'GPU: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменилось число видеокарт. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.count
+        - uuid: 93effd6c73ba4c3cbdc63a3afb31512c
+          name: 'HwCollector Инвентарь: хеш CPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.hash.cpu
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.cpu_hash
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.hash
+          triggers:
+            - uuid: a2c1ff4ef4374696a10ee44657b6684e
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.hash.cpu)<>0'
+              name: 'HwCollector Инвентарь: изменился процессор'
+              priority: WARNING
+              description: 'Изменился хеш CPU (модель, производитель, P/N, S/N, CPUID, сокет). Возможна замена процессора. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.cpu
+        - uuid: 9626a13d53a3406dae154c21a3569598
+          name: 'HwCollector Инвентарь: хеш GPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.hash.gpu
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.gpu_hash
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.hash
+          triggers:
+            - uuid: 09fc0cb036104652951b0b49f7a5257c
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.hash.gpu)<>0'
+              name: 'HwCollector Инвентарь: изменилась конфигурация GPU (замена видеокарты)'
+              priority: WARNING
+              description: 'Изменился хеш GPU (модель, вендор, партнёр, P/N, S/N, UUID, VRAM). Возможна замена видеокарты. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.gpu
+        - uuid: 3d563e159d2a479bb916ca460ded5a82
+          name: 'HwCollector Инвентарь: хеш модулей памяти'
+          type: DEPENDENT
+          key: hwmetrics.inv.hash.memory
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.memory_hash
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.hash
+          triggers:
+            - uuid: e6bd34e2dac84cfc98913ec1efaa9585
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.hash.memory)<>0'
+              name: 'HwCollector Инвентарь: изменилась конфигурация памяти (замена ОЗУ)'
+              priority: WARNING
+              description: 'Изменился хеш модулей памяти (слот, объём, тип, производитель, P/N, S/N). Возможна замена или перестановка модулей ОЗУ. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.memory
+        - uuid: fccfd07911dd4b229230fa8d3083c820
+          name: 'HwCollector Инвентарь: хеш материнской платы'
+          type: DEPENDENT
+          key: hwmetrics.inv.hash.motherboard
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.motherboard_hash
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.hash
+          triggers:
+            - uuid: 36a1f313c9a34df88654e36d0cfa1b4f
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.hash.motherboard)<>0'
+              name: 'HwCollector Инвентарь: изменилась материнская плата'
+              priority: WARNING
+              description: 'Изменился хеш материнской платы (производитель, модель, S/N, P/N, ревизия). Возможна замена платы. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.motherboard
+        - uuid: f09f1aed95af4418b951db4c1056cb4d
+          name: 'HwCollector Инвентарь: хеш накопителей'
+          type: DEPENDENT
+          key: hwmetrics.inv.hash.storage
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.storage_hash
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.hash
+          triggers:
+            - uuid: 23aa190502694f13a1811c8c816560d9
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.hash.storage)<>0'
+              name: 'HwCollector Инвентарь: изменилась конфигурация накопителей (замена диска)'
+              priority: WARNING
+              description: 'Изменился хеш накопителей (модель, P/N, S/N, объём, тип, шина). Возможна замена или перестановка дисков. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.storage
+        - uuid: 16627cb30e874f31864de6a7c50794fb
+          name: 'HwCollector Инвентарь: хеш системы'
+          type: DEPENDENT
+          key: hwmetrics.inv.hash.system
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.system_hash
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.hash
+          triggers:
+            - uuid: df3f4a85350e4a50bf07f5359778bcc3
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.hash.system)<>0'
+              name: 'HwCollector Инвентарь: изменилась система (S/N/UUID)'
+              priority: WARNING
+              description: 'Изменился хеш системы (производитель, модель, S/N, UUID). Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.system
+        - uuid: 8d02334d94a242fd85c493f3d88d0265
+          name: 'HwCollector Инвентарь: свободно слотов RAM'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory.slots_free
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.slots_free
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.memory
+        - uuid: 0120a437329645bdbb55f6fe9ed4ab04
+          name: 'HwCollector Инвентарь: всего слотов RAM'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory.slots_total
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.slots_total
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.memory
+        - uuid: 8afacfb2094c4993b14bfd3af9c79c66
+          name: 'HwCollector Инвентарь: занято слотов RAM'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory.slots_used
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.slots_used
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.memory
+        - uuid: 0423f55fafa24706a81a7b5d929b7b51
+          name: 'HwCollector Инвентарь: частота RAM'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory.speed
+          history: 1d
+          trends: '0'
+          units: MHz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.speed_mts
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.memory
+        - uuid: 8a6a4458ed9a4434ad1debcc4ab576ee
+          name: 'HwCollector Инвентарь: объём RAM'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory.total
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.total_gb
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.memory
+        - uuid: c15f768ff302408591b392562a6545d4
+          name: 'HwCollector Инвентарь: тип RAM'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory.type
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.type
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.memory
+        - uuid: 798ad61d2bf84fda9ca30224be977394
+          name: 'HwCollector Инвентарь: напряжение RAM'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory.voltage
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.voltage_v
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.memory
+        - uuid: 54d11967d6344391a1a061697268db30
+          name: 'HwCollector Инвентарь: модулей памяти'
+          type: DEPENDENT
+          key: hwmetrics.inv.memory_modules
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.inventory.memory_modules
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.count
+          triggers:
+            - uuid: 140e028d3bc1436e91ea1fd8bb26afe7
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.memory_modules)<>0'
+              name: 'HwCollector Инвентарь: изменилось количество модулей памяти'
+              opdata: 'Модулей: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменилось число установленных модулей памяти. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.count
+        - uuid: 181b9b02d3e741f8a9019577046d0aa8
+          name: 'HwCollector Инвентарь: имя узла'
+          type: DEPENDENT
+          key: hwmetrics.inv.system.hostname
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.hostname
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.system
+        - uuid: 13c96032422e4ab4a32e73f5e967a3c4
+          name: 'HwCollector Инвентарь: производитель компьютера'
+          type: DEPENDENT
+          key: hwmetrics.inv.system.manufacturer
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.manufacturer
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.system
+        - uuid: 173bb85b3d694c179eae57566b7312aa
+          name: 'HwCollector Инвентарь: модель компьютера'
+          type: DEPENDENT
+          key: hwmetrics.inv.system.model
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.model
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.system
+        - uuid: 98aa68c898ef4e0f89468126ddf3953a
+          name: 'HwCollector Инвентарь: имя ОС'
+          type: DEPENDENT
+          key: hwmetrics.inv.system.os
+          history: 1d
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.os_name
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.system
+        - uuid: 340fd86ae93f49e1b02ade48842ea276
+          name: 'HwCollector Инвентарь: версия ОС'
+          type: DEPENDENT
+          key: hwmetrics.inv.system.os_version
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.os_version
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.system
+        - uuid: a7cc1b092de04f1797869c156cd7ff73
+          name: 'HwCollector Инвентарь: серийный номер системы'
+          type: DEPENDENT
+          key: hwmetrics.inv.system.serial
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.serial_number
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.system
+          triggers:
+            - uuid: aee7cecabf4640928dffde3f88f4f1ea
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.system.serial)<>0'
+              name: 'HwCollector Инвентарь: изменился серийный номер системы'
+              opdata: 'S/N: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменился S/N системы. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.system
+        - uuid: 391d6a3bbb6e4e3a8a3bcd8fa49a1900
+          name: 'HwCollector Инвентарь: UUID системы'
+          type: DEPENDENT
+          key: hwmetrics.inv.system.uuid
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.system.uuid
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.system
+          triggers:
+            - uuid: 99caba5cd68145acbb532fd9bbfbe5b0
+              expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.system.uuid)<>0'
+              name: 'HwCollector Инвентарь: изменился UUID системы'
+              opdata: 'UUID: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Изменился UUID системы. Триггер сравнивает текущее значение с предыдущим (change()<>0) и снимается после следующего опроса (интервал {$HW.INVENTORY.INTERVAL}), если конфигурация стабильна. Сверьте S/N и P/N в Latest data; при плановой замене подтвердите замену комплектующего.'
+              tags:
+                - tag: component
+                  value: inventory.system
+        - uuid: e599609dbee14b81b97961a3fe861122
+          name: 'HwCollector: инвентарь оборудования (JSON)'
+          key: hwmetrics.inventory.get
+          delay: '{$HW.INVENTORY.INTERVAL}'
+          history: '0'
+          value_type: TEXT
+          description: 'Документ out\hw_inventory.json: серийные номера, парт-номера, артикулы, прошивки и хеши конфигурации для контроля замены комплектующих. Обновляется службой HwCollector каждые {$HW.INVENTORY.INTERVAL}. Master-item для зависимых элементов шаблона.'
+          tags:
+            - tag: component
+              value: raw
+      discovery_rules:
+        - uuid: f73403e8c5e441b690d87504cad5845b
+          name: 'Инвентарь: накопители (S/N, P/N, прошивки)'
+          type: DEPENDENT
+          key: hwmetrics.inv.discovery.disks
+          description: 'Обнаруживает накопители для инвентаризации (S/N, P/N, прошивка, объём, интерфейс) и триггеров замены.'
+          item_prototypes:
+            - uuid: ec06074dfa3b4d9ea88c6d9aff861888
+              name: 'Диск [{#DISK_MODEL}]: шина'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.bus_type[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.bus_type'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: 7e07bf3eb1ae47d584db98f40500bf8d
+              name: 'Диск [{#DISK_MODEL}]: объём'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.capacity[{#DISK_ID}]'
+              history: 1d
+              value_type: FLOAT
+              trends: '0'
+              units: GB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.capacity_gb'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: b9ceb0d52603429ab8e54c5f3c600640
+              name: 'Диск [{#DISK_MODEL}]: прошивка'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.firmware[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.firmware'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: f4de553ceb2045879f384c2df6073d1b
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.disk.firmware[{#DISK_ID}])<>0'
+                  name: 'Диск [{#DISK_MODEL}]: изменилась прошивка'
+                  opdata: 'Прошивка: {ITEM.LASTVALUE1}'
+                  priority: INFO
+                  description: 'Изменилась версия прошивки накопителя [{#DISK_MODEL}]. Проверьте журнал обновления.'
+                  tags:
+                    - tag: component
+                      value: inventory.storage
+            - uuid: 5eb5b00a59864d37afb83be75b0c4853
+              name: 'Диск [{#DISK_MODEL}]: статус ресурса'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.health_status[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.health.status'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: 0b4f1676534c4288982c324c8a02eedf
+              name: 'Диск [{#DISK_MODEL}]: интерфейс'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.interface[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.interface'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: 7c2ee7c969ba4c8487ed5f82e29c6ee1
+              name: 'Диск [{#DISK_MODEL}]: производитель'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.manufacturer[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.manufacturer'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: e193c4b7377d4d81a8e79106834827a0
+              name: 'Диск [{#DISK_MODEL}]: тип носителя'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.media_type[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.media_type'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: d1aa9b74df7e40fba734a87ae777d343
+              name: 'Диск [{#DISK_MODEL}]: модель'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.model[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.model'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: e70b1dabd93348e4999961852c6e69ac
+              name: 'Диск [{#DISK_MODEL}]: артикул (P/N)'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.part_number[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.part_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 82eea65d955940f484bad56b598af671
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.disk.part_number[{#DISK_ID}])<>0'
+                  name: 'Диск [{#DISK_MODEL}]: изменился артикул (замена накопителя)'
+                  opdata: 'P/N: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Изменился артикул (P/N) диска [{#DISK_MODEL}]. Возможна замена накопителя. Сверьте P/N и подтвердите замену.'
+                  tags:
+                    - tag: component
+                      value: inventory.storage
+            - uuid: 01f6bd9790a84095906865c7adda2ac5
+              name: 'Диск [{#DISK_MODEL}]: наработка, ч'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.power_on_hours[{#DISK_ID}]'
+              history: 1d
+              trends: '0'
+              units: h
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.power_on_hours'
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+            - uuid: f634492737b74f2fa289dadcfe1f983e
+              name: 'Диск [{#DISK_MODEL}]: серийный номер'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.serial[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.serial_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+              trigger_prototypes:
+                - uuid: 3e1c69c212ad4fadb8eda1fc21932607
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.disk.serial[{#DISK_ID}])<>0'
+                  name: 'Диск [{#DISK_MODEL}]: изменился серийный номер (замена накопителя)'
+                  opdata: 'S/N: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Изменился серийный номер диска [{#DISK_MODEL}]. Накопитель заменён. Сверьте S/N и подтвердите замену.'
+                  tags:
+                    - tag: component
+                      value: inventory.storage
+            - uuid: 736efb6820e04b55a59f1aa40d6d52c3
+              name: 'Диск [{#DISK_MODEL}]: статус SMART'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.disk.smart_status[{#DISK_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.storage.storage_map.{#DISK_ID}.smart.status'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.storage
+                - tag: disk
+                  value: '{#DISK_ID}'
+          master_item:
+            key: hwmetrics.inventory.get
+          lld_macro_paths:
+            - lld_macro: '{#DISK_BUS}'
+              path: $.bus_type
+            - lld_macro: '{#DISK_CAPACITY}'
+              path: $.capacity_gb
+            - lld_macro: '{#DISK_ID}'
+              path: $.id
+            - lld_macro: '{#DISK_INDEX}'
+              path: $.index
+            - lld_macro: '{#DISK_MEDIA}'
+              path: $.media_type
+            - lld_macro: '{#DISK_MODEL}'
+              path: $.model
+            - lld_macro: '{#DISK_PART}'
+              path: $.part_number
+            - lld_macro: '{#DISK_SERIAL}'
+              path: $.serial_number
+            - lld_macro: '{#DISK_VOLUME}'
+              path: '$.volumes[0]'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.storage.disks
+        - uuid: 61d610c1761641f380f3e190cce44ab5
+          name: 'Инвентарь: GPU (S/N, P/N, UUID, VBIOS)'
+          type: DEPENDENT
+          key: hwmetrics.inv.discovery.gpus
+          description: 'Обнаруживает GPU для инвентаризации (P/N, S/N, UUID, VBIOS, драйвер) и триггеров замены.'
+          item_prototypes:
+            - uuid: 0bf302e443a6415f98315257235acbae
+              name: 'GPU [{#GPU_NAME}]: версия драйвера'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.driver[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_version'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 5d9379dab3304c3da3d02e470e4603a3
+              name: 'GPU [{#GPU_NAME}]: дата драйвера'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.driver_date[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_date'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 996fb0d2c032492584ac19a658fe7463
+              name: 'GPU [{#GPU_NAME}]: версия драйвера Windows'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.driver_windows[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_version_windows'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 51c052370ca74491b63884bc3cef3f39
+              name: 'GPU [{#GPU_NAME}]: модель'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.name[{#GPU_ID}]'
+              history: 1d
+              value_type: TEXT
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.name'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 2a21d8503d0c4b479fbcf4fdd445df09
+              name: 'GPU [{#GPU_NAME}]: производитель платы'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.partner[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.board_partner'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 904a66fb7188439eaf502543eb580372
+              name: 'GPU [{#GPU_NAME}]: PnP Device ID'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.pnp_device_id[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.pnp_device_id'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: c6bfb2088bf74bd28225659d342ed690
+              name: 'GPU [{#GPU_NAME}]: артикул (P/N)'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.pn[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.pn'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+              trigger_prototypes:
+                - uuid: 82377d749ac241cda4ce60ddd06f2f3d
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.gpu.pn[{#GPU_ID}])<>0'
+                  name: 'GPU [{#GPU_NAME}]: изменился артикул (замена видеокарты)'
+                  opdata: 'P/N: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Изменился артикул (P/N) GPU {#GPU_NAME}. Возможна замена видеокарты. Сверьте P/N и подтвердите замену.'
+                  tags:
+                    - tag: component
+                      value: inventory.gpu
+            - uuid: c263ba1d72ec4e8f93aec9442cd74f33
+              name: 'GPU [{#GPU_NAME}]: источник P/N'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.pn_source[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.pn_source'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: d585b25919864cc5b84d9ee68b425ab0
+              name: 'GPU [{#GPU_NAME}]: серийный номер'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.serial[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.serial_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+              trigger_prototypes:
+                - uuid: 3dde90fd013d4622beec8d95ada98fef
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.gpu.serial[{#GPU_ID}])<>0'
+                  name: 'GPU [{#GPU_NAME}]: изменился серийный номер (замена видеокарты)'
+                  opdata: 'S/N: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Изменился серийный номер GPU {#GPU_NAME}. Видеокарта заменена. Сверьте S/N и подтвердите замену.'
+                  tags:
+                    - tag: component
+                      value: inventory.gpu
+            - uuid: dcd86e83d5d640299f86de2c6710149e
+              name: 'GPU [{#GPU_NAME}]: UUID'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.uuid[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.uuid'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+              trigger_prototypes:
+                - uuid: 9cf415d08a9d47c7930d24467c533799
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.gpu.uuid[{#GPU_ID}])<>0'
+                  name: 'GPU [{#GPU_NAME}]: изменился UUID'
+                  opdata: 'UUID: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Изменился UUID GPU {#GPU_NAME}. Возможна замена видеокарты или смена устройства в слоте.'
+                  tags:
+                    - tag: component
+                      value: inventory.gpu
+            - uuid: 83788a8975e443f0842c373b705e0898
+              name: 'GPU [{#GPU_NAME}]: версия VBIOS'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.vbios[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vbios_version'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: d61ced98bcac41f8933f9b4d317fdfaa
+              name: 'GPU [{#GPU_NAME}]: производитель чипа'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.vendor[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vendor'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 5f41bcef5c294937be33fdbef20b2049
+              name: 'GPU [{#GPU_NAME}]: объём VRAM'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.vram_total[{#GPU_ID}]'
+              history: 1d
+              value_type: FLOAT
+              trends: '0'
+              units: MB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vram_total_mb'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 3c67e7dfca284698aeef8e722f0f1742
+              name: 'GPU [{#GPU_NAME}]: тип VRAM'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.vram_type[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.vram_type'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+          master_item:
+            key: hwmetrics.inventory.get
+          lld_macro_paths:
+            - lld_macro: '{#GPU_ID}'
+              path: $.id
+            - lld_macro: '{#GPU_NAME}'
+              path: $.name
+            - lld_macro: '{#GPU_PARTNER}'
+              path: $.board_partner
+            - lld_macro: '{#GPU_PN}'
+              path: $.pn
+            - lld_macro: '{#GPU_SERIAL}'
+              path: $.serial_number
+            - lld_macro: '{#GPU_UUID}'
+              path: $.uuid
+            - lld_macro: '{#GPU_VENDOR}'
+              path: $.vendor
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.gpus
+        - uuid: 71cd187b41c84a7a95f65a65c41b4ba2
+          name: 'Инвентарь: модули RAM (S/N, P/N, артикулы)'
+          type: DEPENDENT
+          key: hwmetrics.inv.discovery.ram
+          description: 'Обнаруживает модули RAM для инвентаризации (S/N, P/N, производитель, тип, частота) и триггеров замены.'
+          item_prototypes:
+            - uuid: c5a953fcca9d4de49549549f2eae36db
+              name: 'RAM [{#RAM_SLOT}]: банк'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.bank[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.bank'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: c1d60dd8cf9048a0a8cd7fb7a69312da
+              name: 'RAM [{#RAM_SLOT}]: рабочая частота'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.configured_speed[{#RAM_ID}]'
+              history: 1d
+              trends: '0'
+              units: MHz
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.configured_speed_mts'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: 28d929936daa4320a818f47fcb85a2ca
+              name: 'RAM [{#RAM_SLOT}]: форм-фактор'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.form_factor[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.form_factor'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: c0f35a06326747afb21ebb87f104f0f6
+              name: 'RAM [{#RAM_SLOT}]: производитель'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.manufacturer[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.manufacturer'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: 5bf02eb7ee1341469aa77526a85ef567
+              name: 'RAM [{#RAM_SLOT}]: артикул'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.part_number[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.part_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+              trigger_prototypes:
+                - uuid: 7095a55dfe00496480afa5019c6302ee
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.ram.part_number[{#RAM_ID}])<>0'
+                  name: 'RAM [{#RAM_SLOT}]: изменился артикул (замена модуля)'
+                  opdata: 'P/N: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Изменился парт-номер модуля RAM в слоте {#RAM_SLOT}. Возможна замена модуля ОЗУ. Сверьте значения и подтвердите замену.'
+                  tags:
+                    - tag: component
+                      value: inventory.memory
+            - uuid: b671b50c378848498c3920e1f3a8eaa4
+              name: 'RAM [{#RAM_SLOT}]: серийный номер'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.serial[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.serial_number'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+              trigger_prototypes:
+                - uuid: dfe4edfb03a04e2f8e13dff5842750a2
+                  expression: 'change(/HwCollector Hardware Inventory/hwmetrics.inv.ram.serial[{#RAM_ID}])<>0'
+                  name: 'RAM [{#RAM_SLOT}]: изменился серийный номер (замена модуля)'
+                  opdata: 'S/N: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Изменился серийный номер модуля RAM в слоте {#RAM_SLOT}. Модуль ОЗУ заменён. Сверьте S/N и подтвердите замену.'
+                  tags:
+                    - tag: component
+                      value: inventory.memory
+            - uuid: 552ff828684f407e9376f545ef9d2057
+              name: 'RAM [{#RAM_SLOT}]: объём'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.size[{#RAM_ID}]'
+              history: 1d
+              value_type: FLOAT
+              trends: '0'
+              units: GB
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.size_gb'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: ebd38021db2a4519ae7e67fe2e35b85a
+              name: 'RAM [{#RAM_SLOT}]: частота SPD'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.speed[{#RAM_ID}]'
+              history: 1d
+              trends: '0'
+              units: MHz
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.speed_mts'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: 03c2ad2162054705be040d782aefca67
+              name: 'RAM [{#RAM_SLOT}]: тип'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.type[{#RAM_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.type'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+            - uuid: 5e471013409844e3af8fae9b87a63758
+              name: 'RAM [{#RAM_SLOT}]: напряжение'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.ram.voltage[{#RAM_ID}]'
+              history: 1d
+              value_type: FLOAT
+              trends: '0'
+              units: V
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.memory.modules_map.{#RAM_ID}.voltage_v'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.memory
+                - tag: slot
+                  value: '{#RAM_ID}'
+          master_item:
+            key: hwmetrics.inventory.get
+          lld_macro_paths:
+            - lld_macro: '{#RAM_BANK}'
+              path: $.bank
+            - lld_macro: '{#RAM_ID}'
+              path: $.id
+            - lld_macro: '{#RAM_MANUFACTURER}'
+              path: $.manufacturer
+            - lld_macro: '{#RAM_PART}'
+              path: $.part_number
+            - lld_macro: '{#RAM_SERIAL}'
+              path: $.serial_number
+            - lld_macro: '{#RAM_SIZE}'
+              path: $.size_gb
+            - lld_macro: '{#RAM_SLOT}'
+              path: $.slot
+            - lld_macro: '{#RAM_TYPE}'
+              path: $.type
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.memory.modules
+      macros:
+        - macro: '{$HW.INVENTORY.DATA.AGE.MAX}'
+          value: '129600'
+          description: 'Максимальный допустимый возраст inventory-снимка, секунд (36 ч = 3 интервала по 12h).'
+        - macro: '{$HW.INVENTORY.INTERVAL}'
+          value: 12h
+          description: 'Интервал опроса hwmetrics.inventory.get; согласуйте с Service.InventoryIntervalHours в config\hwcollector.json.'
+        - macro: '{$HW.INVENTORY.NODATA.PERIOD}'
+          value: 26h
+          description: 'Период отсутствия данных для аварийного триггера (интервал 12h с запасом).'

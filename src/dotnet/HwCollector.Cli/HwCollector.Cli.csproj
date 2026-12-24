@@ -10,6 +10,12 @@
     <Deterministic>true</Deterministic>
     <AssemblyName>hwcollector</AssemblyName>
     <RootNamespace>HwCollector.Cli</RootNamespace>
+    <Version>1.1.0</Version>
+    <Product>HwCollector</Product>
+    <AssemblyTitle>HwCollector</AssemblyTitle>
+    <Description>Windows hardware metrics collector for Zabbix (state every 15 min, inventory twice a day).</Description>
+    <Company>Andrey Shikov</Company>
+    <Copyright>Andrey Shikov</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
