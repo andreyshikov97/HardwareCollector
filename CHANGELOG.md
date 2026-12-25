@@ -4,6 +4,7 @@
 
 | Версия | Дата | Кратко |
 |---|---|---|
+| 1.1.1 | 2026-12-25 | Драйвер GPU: распознавание базового адаптера Microsoft vs драйвера производителя, метрики и триггер в Zabbix |
 | 1.1.0 | 2026-12-24 | C#/.NET 10, MSI/Intune, major upgrade, шаблоны 7.0/7.4/8.0, golden-гейт |
 | 1.0.3 | 2026-12-20 | Матрица платформ, профиль `platform`, PawnIO и smartmontools 7.5 в поставке, исправления охлаждения и чипсетов |
 | 1.0.2 | 2026-12-19 | Служба Windows, два JSON (`hw_state.json`, `hw_inventory.json`), два шаблона Zabbix 8.0 |
@@ -13,6 +14,17 @@
 Документация: [docs/README.md](docs/README.md) · Планы и ограничения: [docs/06-roadmap.md](docs/06-roadmap.md)
 
 ## [Unreleased]
+
+## [1.1.1] — 2026-12-25
+
+- **Определение драйвера GPU (исправление на АРМ `7700-W5343`, ASUS H81M-K / Intel HD Graphics 4400 без драйвера Intel):**
+  - классификация видеоадаптеров перенесена с локалезависимого regex по имени на `Win32_PnPSignedDriver` (`DeviceClass='DISPLAY'`, привязка по `DeviceID`/`PNPDeviceID`): `driver_kind` = `vendor` (драйвер производителя), `basic` (базовый драйвер Microsoft: INF `display.inf`/`basicdisplay.inf`/`vga.inf`/`vgasave.inf`, имя `Microsoft Basic Display Adapter`/`Standard VGA`/`Базовый видеоадаптер`/…, либо поставщик `Microsoft` с непустым INF), `remote` (RDP/Parsec/Citrix/VMware/VirtualBox/Hyper-V — по-прежнему отфильтровываются), `unknown`;
+  - адаптеры на базовом драйвере Майкрософт больше **не отбрасываются**: они присутствуют в `gpus[]`/`gpu_map` (`gpus.count = 1` на АРМ), а не дают `count = 0`; добавлены поля `gpus.gpus[].driver_kind`, `basic_driver`, `name_canonical` (State и Inventory), `driver_provider`, `driver_inf` (Inventory), сводные `gpus.driver_state` (`none`/`basic`/`vendor`/`unknown`), `basic_driver_count`, `vendor_driver_count`;
+  - `gpu_hash`/`config_hash` считаются по `name_canonical` (для `basic` — `"Microsoft Basic Display Adapter"`), поэтому локаль ОС и локализованное имя адаптера не меняют хеш; в `issues[]` добавлено предупреждение `gpu_basic_driver` (`"{N} GPU(s) run on the Microsoft Basic Display Adapter; the vendor graphics driver is not installed."`); ошибки WMI-сбора GPU теперь попадают в `collector.errors[]` (этап `gpu`) и `gpus.error`;
+  - список заглушек фильтрации GPU дополнен `fill by oem` (C# и `src\lib\Common.ps1`);
+  - шаблоны Zabbix State/Inventory (7.0/7.4/8.0): State — items `hwmetrics.gpu.driver_state` (CHAR, 1d/0 heartbeat), `hwmetrics.gpu.basic_count`, `hwmetrics.gpu.vendor_count`, прототипы LLD `driver_kind[{#GPU_ID}]`, `basic_driver[{#GPU_ID}]` (Boolean) и триггер WARNING «GPU работает на базовом драйвере Майкрософт» (`last(...hwmetrics.gpu.basic_count)>0`); Inventory — items `hwmetrics.inv.gpu.driver_state`/`basic_count`/`vendor_count`, прототипы LLD `driver_kind`, `driver_provider`, `driver_inf` (history 1d/0); итого State 80 items (79 + master), 21 триггер, 43 прототипа item; Inventory 51 items (50 + master), 20 триггеров, 39 прототипов item.
+  - `tests\golden_expected_differences.json` дополнен тремя аддитивными правилами для новых полей GPU (`gpus.gpus[]`, `gpus.gpu_map`, `gpus.*`); `tests\test_dotnet_projection.ps1` передаёт `--expected`.
+- **Версия 1.1.1:** обновлены `HwPowerShell.CollectorVersion`, csproj, `SetupInfo.Version`, `HwCollector.Msi.wixproj` (`ProductVersion`, ProductCode `{15189946-0E72-1A5C-A80A-4E1A31576BB3}`), `tests\build_dotnet.ps1`, `tests\build_msi.ps1`, `tests\build_intune.ps1`, описания шаблонов, документация и артефакты `HwCollector-Setup-1.1.1.exe` / `HwCollector-1.1.1-x64.msi` / `HwCollector-1.1.1-x64.intunewin`.
 
 ## [1.1.0] — 2026-12-24
 

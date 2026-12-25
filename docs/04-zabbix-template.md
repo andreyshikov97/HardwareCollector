@@ -1,11 +1,13 @@
-# Шаблоны Zabbix 7.0 / 7.4 / 8.0 (1.1.0)
+# Шаблоны Zabbix 7.0 / 7.4 / 8.0 (1.1.1)
 
 ## 1. Состав поставки
 
 | Шаблон | UUID | Items (вкл. master) | Триггеры | LLD-правила | Прототипы items | Прототипы триггеров | Макросы |
 |---|---|---|---|---|---|---|---|
-| `HwCollector Hardware State` | `8ed0127e8c234617896211295f0da253` | 77 | 20 | 8 | 41 | 21 | 22 |
-| `HwCollector Hardware Inventory` | `78863074df1e4c0bb5bc3f521b907fd0` | 48 | 20 | 3 | 36 | 8 | 3 |
+| `HwCollector Hardware State` | `8ed0127e8c234617896211295f0da253` | 80 | 21 | 8 | 43 | 21 | 22 |
+| `HwCollector Hardware Inventory` | `78863074df1e4c0bb5bc3f521b907fd0` | 51 | 20 | 3 | 39 | 8 | 3 |
+
+В 1.1.1 добавлены метрики драйвера GPU: State — `hwmetrics.gpu.driver_state`, `hwmetrics.gpu.basic_count`, `hwmetrics.gpu.vendor_count`, прототипы LLD `driver_kind` и `basic_driver` и триггер «GPU работает на базовом драйвере Майкрософт»; Inventory — `hwmetrics.inv.gpu.driver_state`, `hwmetrics.inv.gpu.basic_count`, `hwmetrics.inv.gpu.vendor_count` и прототипы LLD `driver_kind`, `driver_provider`, `driver_inf`.
 
 - Группа шаблонов — `Templates/Hardware`.
 - Файлы (6 YAML в `deploy\`, `dist\` и `C:\ProgramData\HWCollector\`):
@@ -33,7 +35,7 @@ Master-items имеют `history = 0`, поэтому их `lastclock` може�
 1. `JSONPATH` — извлечение значения; `error_handler: DISCARD_VALUE` (нет пути — нет ошибки, пустое значение);
 2. `STR_REPLACE` — `null` → `0` (числовые) или `null` → `` (CHAR/TEXT);
 3. `DISCARD_UNCHANGED_HEARTBEAT` `1d` — для идентификаторов, моделей, версий и статусов (не пишем историю без изменений);
-4. `BOOL_TO_DECIMAL` — для булевых: `hwmetrics.cooling.cpu_fan_present`, `hwmetrics.cooling.pump_present`, `hwmetrics.cooling.liquid_present`, прототип `hwmetrics.fan.running[{#FAN_ID}]`.
+4. `BOOL_TO_DECIMAL` — для булевых: `hwmetrics.cooling.cpu_fan_present`, `hwmetrics.cooling.pump_present`, `hwmetrics.cooling.liquid_present`, прототип `hwmetrics.fan.running[{#FAN_ID}]`, прототип `hwmetrics.gpu.item.basic_driver[{#GPU_ID}]`.
 
 Примеры (как в `template_source.json`):
 
@@ -45,6 +47,8 @@ hwmetrics.platform.chassis_code   : JSONPATH $.platform.chassis_code → STR_REP
 hwmetrics.cooling.cpu_fan_present : JSONPATH $.cooling.cpu_fan_present → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
 hwmetrics.cooling.liquid_present  : JSONPATH $.cooling.liquid_cooling_present → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
 hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
+hwmetrics.gpu.driver_state        : JSONPATH $.gpus.driver_state → STR_REPLACE [null, ""] → HEARTBEAT 1d
+hwmetrics.gpu.item.basic_driver[{#GPU_ID}] : JSONPATH $.gpus.gpu_map.{#GPU_ID}.basic_driver → STR_REPLACE [null, 0] → BOOL_TO_DECIMAL
 ```
 
 Ошибки item в 1.0.3: на стендах `stand-01` — 0 unsupported, 0 ошибок (314 items `hwmetrics.*`: 125 шаблонных + 189 LLD), `stand-02` — 0 ошибок (260 items: 125 + 135 LLD).
@@ -86,7 +90,7 @@ hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running
 | `{$HW.INVENTORY.NODATA.PERIOD}` | `26h` | Период отсутствия данных инвентаризации (12 ч с запасом) |
 | `{$HW.INVENTORY.DATA.AGE.MAX}` | `129600` | Максимальный возраст inventory-снимка, с (36 ч = 3 × 12 ч) |
 
-## 5. Триггеры State (20 обычных)
+## 5. Триггеры State (21 обычный)
 
 | № | Имя | Выражение |
 |---|---|---|
@@ -98,20 +102,21 @@ hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running
 | 6 | HwCollector: высокая загрузка RAM | `avg(/HwCollector Hardware State/hwmetrics.memory.used_pct,#3)>{$HW.RAM.USED.MAX}` |
 | 7 | HwCollector: высокая температура GPU | `last(/HwCollector Hardware State/hwmetrics.gpu.temperature)>{$HW.GPU.TEMP.MAX}` |
 | 8 | HwCollector: критическая температура горячей точки GPU | `last(/HwCollector Hardware State/hwmetrics.gpu.hotspot)>{$HW.GPU.HOTSPOT.MAX}` |
-| 9 | HwCollector: низкий ресурс диска | `last(...hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.WARN}` |
-| 10 | HwCollector: критический ресурс диска | `last(...hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.CRIT}` |
-| 11 | HwCollector: высокая температура диска | `last(...hwmetrics.storage.temperature_max)>{$HW.DISK.TEMP.WARN}` |
-| 12 | HwCollector: критическая температура диска | `last(...hwmetrics.storage.temperature_max)>{$HW.DISK.TEMP.CRIT}` |
-| 13 | HwCollector: зафиксирована ошибка SMART | `last(...hwmetrics.storage.smart_failed)>{$HW.SMART.FAIL.MAX}` |
-| 14 | HwCollector: высокая температура VRM | `last(...hwmetrics.temperature.vrm)>{$HW.VRM.TEMP.MAX}` |
-| 15 | HwCollector: высокая температура чипсета | `last(...hwmetrics.temperature.chipset)>{$HW.CHIPSET.TEMP.MAX}` |
-| 16 | HwCollector: низкое напряжение батарейки CMOS | `last(...hwmetrics.voltage.cmos)<{$HW.CMOS.MIN}` |
-| 17 | HwCollector: вентилятор CPU не вращается | `last(...hwmetrics.cooling.cpu_fan_present)=1 and last(...hwmetrics.cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` |
-| 18 | HwCollector: помпа СЖО не работает | `last(...hwmetrics.cooling.liquid_present)=1 and last(...hwmetrics.cooling.pump_rpm)<{$HW.FAN.MIN.RPM}` |
-| 19 | HwCollector: состояние оборудования не в норме | `last(...hwmetrics.summary.health)<>"ok"` |
-| 20 | HwCollector: обнаружены критические проблемы оборудования | `last(...hwmetrics.summary.issues_critical)>0` |
+| 9 | HwCollector: GPU работает на базовом драйвере Майкрософт | `last(/HwCollector Hardware State/hwmetrics.gpu.basic_count)>0` |
+| 10 | HwCollector: низкий ресурс диска | `last(...hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.WARN}` |
+| 11 | HwCollector: критический ресурс диска | `last(...hwmetrics.storage.health_min)<{$HW.DISK.HEALTH.CRIT}` |
+| 12 | HwCollector: высокая температура диска | `last(...hwmetrics.storage.temperature_max)>{$HW.DISK.TEMP.WARN}` |
+| 13 | HwCollector: критическая температура диска | `last(...hwmetrics.storage.temperature_max)>{$HW.DISK.TEMP.CRIT}` |
+| 14 | HwCollector: зафиксирована ошибка SMART | `last(...hwmetrics.storage.smart_failed)>{$HW.SMART.FAIL.MAX}` |
+| 15 | HwCollector: высокая температура VRM | `last(...hwmetrics.temperature.vrm)>{$HW.VRM.TEMP.MAX}` |
+| 16 | HwCollector: высокая температура чипсета | `last(...hwmetrics.temperature.chipset)>{$HW.CHIPSET.TEMP.MAX}` |
+| 17 | HwCollector: низкое напряжение батарейки CMOS | `last(...hwmetrics.voltage.cmos)<{$HW.CMOS.MIN}` |
+| 18 | HwCollector: вентилятор CPU не вращается | `last(...hwmetrics.cooling.cpu_fan_present)=1 and last(...hwmetrics.cooling.cpu_fan_rpm)<{$HW.FAN.MIN.RPM}` |
+| 19 | HwCollector: помпа СЖО не работает | `last(...hwmetrics.cooling.liquid_present)=1 and last(...hwmetrics.cooling.pump_rpm)<{$HW.FAN.MIN.RPM}` |
+| 20 | HwCollector: состояние оборудования не в норме | `last(...hwmetrics.summary.health)<>"ok"` |
+| 21 | HwCollector: обнаружены критические проблемы оборудования | `last(...hwmetrics.summary.issues_critical)>0` |
 
-`...` = `/HwCollector Hardware State/`; в opdata используется `{ITEM.LASTVALUE1}` (или `{ITEM.LASTVALUE2}` для составного выражения: триггер 17 — `Обороты: {ITEM.LASTVALUE2} об/мин` (HIGH), триггер 18 — `Помпа: {ITEM.LASTVALUE2} об/мин` (HIGH)). Триггеры 1–3 висят на `hwmetrics.collected_at`, поэтому реально отражают остановку службы, а не потерю отдельного сенсора. Триггер 17 срабатывает только при наличии cpu-сенсора (`cpu_fan_present=1`): на платах без CPU-вентилятора (stand-02) он остаётся в OK.
+`...` = `/HwCollector Hardware State/`; в opdata используется `{ITEM.LASTVALUE1}` (или `{ITEM.LASTVALUE2}` для составного выражения: триггер 18 — `Обороты: {ITEM.LASTVALUE2} об/мин` (HIGH), триггер 19 — `Помпа: {ITEM.LASTVALUE2} об/мин` (HIGH)). Триггеры 1–3 висят на `hwmetrics.collected_at`, поэтому реально отражают остановку службы, а не потерю отдельного сенсора. Триггер 18 срабатывает только при наличии cpu-сенсора (`cpu_fan_present=1`): на платах без CPU-вентилятора (stand-02) он остаётся в OK. Триггер 9 (WARNING, opdata `GPU без драйвера: {ITEM.LASTVALUE1}`) срабатывает, когда хотя бы один видеоадаптер работает на базовом драйвере Майкрософт (`Microsoft Basic Display Adapter`, `driver_kind = basic`): драйвер производителя Intel/AMD/NVIDIA не установлен или не загружен, поэтому метрики датчиков GPU недоступны.
 
 ## 6. Триггеры Inventory (20 обычных)
 
@@ -135,7 +140,7 @@ hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running
 | `hwmetrics.discovery.disks` | Обнаружение дисков | JSONPath `$.storage.disks` | — | 10 | 6 |
 | `hwmetrics.discovery.disks.sata` | Обнаружение SATA-дисков (SMART) | JSONPath `$.storage.disks` | `{#DISK_BUS} MATCHES_REGEX SATA` | 5 | 5 |
 | `hwmetrics.discovery.disks.nvme` | Обнаружение NVMe-дисков (SMART) | JSONPath `$.storage.disks` | `{#DISK_BUS} MATCHES_REGEX NVMe` | 6 | 4 |
-| `hwmetrics.discovery.gpus` | Обнаружение GPU (сенсоры) | JSONPath `$.gpus.gpus` | — | 10 | 3 |
+| `hwmetrics.discovery.gpus` | Обнаружение GPU (сенсоры) | JSONPath `$.gpus.gpus` | — | 12 | 3 |
 | `hwmetrics.discovery.ram` | Обнаружение модулей RAM | JSONPath `$.memory.modules` | — | 5 | 1 |
 | `hwmetrics.discovery.fans` | Обнаружение вентиляторов | JSONPath `$.cooling.fans` | — | 3 | 0 |
 | `hwmetrics.discovery.cpu_fan` | Обнаружение вентилятора CPU | JSONPath `$.cooling.fans` | `{#FAN_TYPE} MATCHES_REGEX cpu` | 1 | 1 |
@@ -148,7 +153,7 @@ hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running
 - диски (10): `hwmetrics.disk.health`, `.health_status`, `.smart_status`, `.temperature`, `.load`, `.used_pct`, `.read_bps`, `.write_bps`, `.power_on_hours`, `.capacity`; пути `$.storage.storage_map.{#DISK_ID}.*`;
 - SATA (5): `.reallocated`, `.pending`, `.uncorrectable`, `.reported_uncorrect`, `.crc_errors` — все с триггерами (рост `change()>0` / `>0`);
 - NVMe (6): `.percentage_used`, `.available_spare`, `.media_errors`, `.critical_warning`, `.data_written`, `.data_read` — 4 триггера;
-- GPU (10): `hwmetrics.gpu.item.load|temperature|hotspot|memory_temperature|vram_total|vram_used_pct|fan_pct|fan_rpm|power|vram_type[{#GPU_ID}]` — 3 триггера (температура, горячая точка, VRAM);
+- GPU (12): `hwmetrics.gpu.item.load|temperature|hotspot|memory_temperature|vram_total|vram_used_pct|fan_pct|fan_rpm|power|vram_type|driver_kind|basic_driver[{#GPU_ID}]` — 3 триггера (температура, горячая точка, VRAM). `driver_kind` — CHAR (`vendor` / `basic` / `remote` / `unknown`) с heartbeat 1d, `basic_driver` — UNSIGNED Boolean (`BOOL_TO_DECIMAL`), оба читаются из `$.gpus.gpu_map.{#GPU_ID}.*`;
 - RAM (5): `hwmetrics.ram.size|temperature|speed|type|form_factor[{#RAM_ID}]` — 1 триггер (температура);
 - вентиляторы (3): `hwmetrics.fan.rpm|control|running[{#FAN_ID}]` (`running` — `BOOL_TO_DECIMAL`);
 - CPU-вентилятор (1): `hwmetrics.fan.cpu.rpm[{#FAN_ID}]` — прототип триггера «Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается» остаётся в правиле `hwmetrics.discovery.cpu_fan` (включается только для плат с сенсором типа `cpu`); общий триггер № 17 использует `cpu_fan_present` + `cpu_fan_rpm`;
@@ -159,12 +164,14 @@ hwmetrics.fan.running[{#FAN_ID}]  : JSONPATH $.cooling.fan_map.{#FAN_ID}.running
 | Правило (ключ) | Имя | JSONPath | Прототипы items | Прототипы триггеров |
 |---|---|---|---|---|
 | `hwmetrics.inv.discovery.ram` | Инвентарь: модули RAM (S/N, P/N, артикулы) | `$.memory.modules` | 10 | 2 |
-| `hwmetrics.inv.discovery.gpus` | Инвентарь: GPU (S/N, P/N, UUID, VBIOS) | `$.gpus.gpus` | 14 | 3 |
+| `hwmetrics.inv.discovery.gpus` | Инвентарь: GPU (S/N, P/N, UUID, VBIOS) | `$.gpus.gpus` | 17 | 3 |
 | `hwmetrics.inv.discovery.disks` | Инвентарь: накопители (S/N, P/N, прошивки) | `$.storage.disks` | 12 | 3 |
 
 Макросы LLD Inventory: RAM — `{#RAM_ID}`, `{#RAM_SLOT}`, `{#RAM_BANK}`, `{#RAM_TYPE}`, `{#RAM_MANUFACTURER}`, `{#RAM_PART}`, `{#RAM_SERIAL}`, `{#RAM_SIZE}`; GPU — `{#GPU_ID}`, `{#GPU_NAME}`, `{#GPU_VENDOR}`, `{#GPU_PARTNER}`, `{#GPU_PN}`, `{#GPU_SERIAL}`, `{#GPU_UUID}`; диски — `{#DISK_ID}`, `{#DISK_INDEX}`, `{#DISK_MODEL}`, `{#DISK_MEDIA}`, `{#DISK_BUS}`, `{#DISK_CAPACITY}`, `{#DISK_VOLUME}`, `{#DISK_PART}`, `{#DISK_SERIAL}`. Ключи прототипов — `hwmetrics.inv.ram.*`, `hwmetrics.inv.gpu.*`, `hwmetrics.inv.disk.*`.
 
 Все 8 прототипов триггеров — `change(<...>)<>0` по артикулу, серийному номеру, UUID, прошивке (замена комплектующего).
+
+Прототипы items GPU в Inventory (17): `name`, `vendor`, `partner`, `pn`, `pn_source`, `serial`, `uuid`, `pnp_device_id`, `vram_total`, `vram_type`, `driver`, `driver_windows`, `driver_date`, `vbios`, `driver_kind`, `driver_provider`, `driver_inf`. Все строковые, кроме `vram_total` (FLOAT); `history: 1d`, `trends: 0`. `driver_kind` (`vendor`/`basic`/`remote`/`unknown`), `driver_provider` и `driver_inf` добавлены в 1.1.1 для диагностики драйвера GPU; в State эти же сведения доступны без версии/поставщика/INF — через `hwmetrics.gpu.driver_state`, `...basic_count`, `...vendor_count` и прототипы `driver_kind`/`basic_driver`.
 
 ## 9. История и тренды
 

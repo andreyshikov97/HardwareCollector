@@ -1,7 +1,8 @@
-# Golden JSON: gate эквивалентности 1.0.3 → 1.1
+# Golden JSON: gate эквивалентности 1.0.3 → 1.1.x
 
 Документ описывает обязательный этап перед переписыванием HwCollector на
-C#/.NET и порядок автоматической сверки внешнего контракта. Сырые эталонные
+C#/.NET и порядок автоматической сверки внешнего контракта (в 1.1.1 добавлены
+аддитивные поля драйвера GPU, см. раздел 4). Сырые эталонные
 выгрузки содержат реальные S/N, UUID, P/N, версии прошивок, имена хостов и
 пути, поэтому хранятся только локально/офлайн и не коммитятся в git.
 
@@ -129,6 +130,22 @@ LLD-карте (`gpus/gpu_map`, `disks/storage_map`, `modules/modules_map`,
 потребуется для каждого представления. Любое необъяснённое расхождение
 блокирует приёмку этапа rewrite.
 
+Для 1.1.1 в `tests\golden_expected_differences.json` добавлены три правила
+(все — аддитивные поля GPU):
+
+- `gpus.gpus[]` / `gpus.gpu_map.<id>` → `driver_kind`, `basic_driver`,
+  `name_canonical`;
+- `gpus.gpus[]` / `gpus.gpu_map.<id>` → `driver_provider`, `driver_inf`
+  (Inventory и legacy `schema=1`);
+- сводные `gpus.driver_state`, `gpus.vendor_driver_count`,
+  `gpus.basic_driver_count`.
+
+Прогон `golden\baseline-1.0.3` → `golden\new-1.1.1` даёт 9 артефактов,
+6 362 значения, 0 ошибок и 0 предупреждений, 83 ожидаемых аддитивных отличия
+(`unused_expected` пуст). На стенде с драйвером производителя
+(`gpus.gpus[].driver_kind = vendor`) `gpu_hash`/`config_hash` не меняются:
+хеш считается по `name_canonical`, для `vendor` совпадающей с `name`.
+
 ## 5. Обезличивание и публичная фикстура
 
 Сырые `golden\`-выгрузки нельзя прикладывать к issue/PR/релизу. Для
@@ -186,9 +203,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\test_dotnet_proj
 
 Скрипт ищет .NET 10 SDK (`%USERPROFILE%\.dotnet\dotnet.exe` или `dotnet.exe` в
 `PATH`), собирает `tests\dotnet\ProjectionCheck`, проецирует фикстуру во
-временный каталог и запускает `compare_golden.py`. Сырой локальный эталон
-проверяется той же командой с `-FixtureDir golden\baseline-1.0.3` (без
-`stdout.json`, изменённого обезличиванием).
+временный каталог и запускает `compare_golden.py` с
+`--expected tests\golden_expected_differences.json` (для 1.1.1 учитываются
+аддитивные поля GPU). Сырой локальный эталон проверяется той же командой с
+`-FixtureDir golden\baseline-1.0.3` (без `stdout.json`, изменённого
+обезличиванием).
 
 ## 8. Матрица покрытия перед приёмкой 1.1
 
@@ -199,9 +218,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\test_dotnet_proj
 - серверы;
 - машины с несколькими GPU, дисками и вентиляторами;
 - машины без PawnIO и/или без `smartctl.exe` (проверка fallback SMART и
-  пустых секций сенсоров).
+  пустых секций сенсоров);
+- АРМ без драйвера производителя GPU (базовый `Microsoft Basic Display
+  Adapter`: `driver_kind = basic`, `driver_state = basic`, `gpus.count = 1`,
+  issue `gpu_basic_driver`) и с несколькими GPU (mix `vendor`/`basic`).
 
-На каждом классе снимаются `old-1.0.3` и `new-1.1` на одном и том же
+На каждом классе снимаются `old-1.0.3` и `new-1.1.1` на одном и том же
 железе/ОС; для каждого прогона сохраняются `capture.json` и
 `golden-report.json` в локальном архиве (не в git). Переписывание 1.1
 принимается только после прохождения gate на всех доступных классах и

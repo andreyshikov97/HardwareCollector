@@ -1,9 +1,9 @@
-# Установка и настройка (1.0.3 и 1.1.0)
+# Установка и настройка (1.0.3 и 1.1.x)
 
 ## Предварительные требования
 
 - Windows 10/11 (проверено на Windows 11 Pro 26300/26200) или Windows Server (x64).
-- **1.1.0:** PowerShell на целевом ПК не требуется — `hwcollector.exe`,
+- **1.1.x:** PowerShell на целевом ПК не требуется — `hwcollector.exe`,
   `hwcollector-service.exe` и `hwcollector-setup.exe` собраны как single-file
   self-contained .NET 10 LTS.
   **1.0.3:** требовался системный Windows PowerShell 5.1 (ps2exe); отдельных
@@ -29,21 +29,21 @@
 
 ## 1. Установка через единый setup exe
 
-> **Актуальная версия — 1.1.0.** Пакеты: `HwCollector-Setup-1.1.0.exe`,
-> `HwCollector-1.1.0-x64.msi` и `HwCollector-1.1.0-x64.intunewin` (подробности,
-> ProductCode и проверенные сценарии — раздел 9). Команды для 1.1.0:
+> **Актуальная версия — 1.1.1.** Пакеты: `HwCollector-Setup-1.1.1.exe`,
+> `HwCollector-1.1.1-x64.msi` и `HwCollector-1.1.1-x64.intunewin` (подробности,
+> ProductCode и проверенные сценарии — раздел 9). Команды для 1.1.1:
 >
 > ```powershell
 > cd C:\Dist
-> .\HwCollector-Setup-1.1.0.exe                                   # интерактивно
-> .\HwCollector-Setup-1.1.0.exe -Quiet -NoPause `
+> .\HwCollector-Setup-1.1.1.exe                                   # интерактивно
+> .\HwCollector-Setup-1.1.1.exe -Quiet -NoPause `
 >     -StateIntervalMinutes 15 -InventoryIntervalHours 12         # тихо
-> msiexec /i "HwCollector-1.1.0-x64.msi" /qn                       # MSI
+> msiexec /i "HwCollector-1.1.1-x64.msi" /qn                       # MSI
 > ```
 >
-> Параметры setup exe в 1.1.0 совместимы с 1.0.3 (таблица ниже). Далее в этом
+> Параметры setup exe в 1.1.1 совместимы с 1.0.3 (таблица ниже). Далее в этом
 > разделе подробно описана механика установщика 1.0.3 (`setup.ps1` + `payload.zip`
-> + `install.exe`/`uninstall.exe`); в 1.1.0 её заменяет `hwcollector-setup.exe`
+> + `install.exe`/`uninstall.exe`); в 1.1.x её заменяет `hwcollector-setup.exe`
 > с глаголами `install`/`prepare`/`deploy`/`configure`/`uninstall`/`uninstall-finish`
 > и self-relocate из путей с кириллицей, а внешние результаты (служба, файлы,
 > UserParameter, самопроверка) те же.
@@ -292,10 +292,10 @@ foreach ($key in 'hwmetrics.state.get', 'hwmetrics.inventory.get') {
 }
 ```
 
-Ожидается: `FileVersion = 1.1.0.0` (в 1.0.3 — `1.0.3.0`), `CompanyName = Andrey Shikov`,
+Ожидается: `FileVersion = 1.1.1.0` (в 1.0.3 — `1.0.3.0`), `CompanyName = Andrey Shikov`,
 `ProductName = HwCollector`, службы `HwCollector` и `PawnIO` в состоянии
 `Running` (`HwCollector` — `StartType = Automatic` с восстановлением
-`restart/60000` x3), `schema=2`, `version=1.1.0` (в 1.0.3 — `1.0.3`), `mode=State` у `hw_state.json`
+`restart/60000` x3), `schema=2`, `version=1.1.1` (в 1.0.3 — `1.0.3`), `mode=State` у `hw_state.json`
 и `mode=Inventory` у `hw_inventory.json`, `errors=0` (в State также
 `summary.health_status = ok` и пустой `issues`), в `platform` — класс платформы
 (`desktop`, `laptop`, `thin_client`, `mini_pc`, `server` или `unknown`), а
@@ -323,20 +323,25 @@ UI: **Data collection → Templates → Import** — по очереди имп�
   `HwCollector Hardware Inventory`.
 
 Оба файла — канонический экспорт из Zabbix 8.0 (они же в `dist\` и `deploy\`).
-Рядом в поставке 1.1.0 лежат копии для Zabbix 7.4 и 7.0 —
+Рядом в поставке 1.1.1 лежат копии для Zabbix 7.4 и 7.0 —
 `zabbix_template_hwcollector_state_7.4.yaml`, `..._7.0.yaml` и
 `zabbix_template_hwcollector_inventory_7.4.yaml`, `..._7.0.yaml` (отличаются
 только строкой версии в заголовке; импорт проверен на 7.4 и 8.0). Состав:
 
 | Шаблон | Items (вкл. master) | Триггеры | LLD-правила | Прототипы items | Прототипы триггеров | Макросы |
 |---|---|---|---|---|---|---|
-| `HwCollector Hardware State` | 77 (master `hwmetrics.state.get` + 76) | 20 | 8 | 41 | 21 | 22 |
-| `HwCollector Hardware Inventory` | 48 (master `hwmetrics.inventory.get` + 47) | 20 | 3 | 36 | 8 | 3 |
+| `HwCollector Hardware State` | 80 (master `hwmetrics.state.get` + 79) | 21 | 8 | 43 | 21 | 22 |
+| `HwCollector Hardware Inventory` | 51 (master `hwmetrics.inventory.get` + 50) | 20 | 3 | 39 | 8 | 3 |
 
 В State-шаблоне 1.0.3 добавлены 4 зависимых item платформы
 (`hwmetrics.platform.kind`, `.confidence`, `.chassis_type`, `.chassis_code`) и
 `hwmetrics.cooling.cpu_fan_present` (всего 72 → 77). В Inventory добавлено поле
-`platform` в JSON (состав items — 48).
+`platform` в JSON (состав items 1.0.3 — 48). В 1.1.1 добавлены метрики драйвера
+GPU: State — `hwmetrics.gpu.driver_state`, `hwmetrics.gpu.basic_count`,
+`hwmetrics.gpu.vendor_count`, прототипы LLD `driver_kind`/`basic_driver` и триггер
+«GPU работает на базовом драйвере Майкрософт» (`last(...hwmetrics.gpu.basic_count)>0`);
+Inventory — `hwmetrics.inv.gpu.driver_state`/`basic_count`/`vendor_count`,
+прототипы LLD `driver_kind`, `driver_provider`, `driver_inf`.
 
 Все отображаемые наименования items, LLD-правил, триггеров, описания и opdata —
 на русском языке; технические ключи `hwmetrics.*`, `hwmetrics.inv.*`, JSONPath и
@@ -388,7 +393,7 @@ UI: **Data collection → Templates → Import** — по очереди имп�
 180 с) появляются оба файла. После привязки шаблонов и первого опроса master-items
 в **Latest data** по фильтру `hwmetrics.` должны появиться значения:
 
-- State: `hwmetrics.collector.version` = `1.1.0` (в 1.0.3 — `1.0.3`),
+- State: `hwmetrics.collector.version` = `1.1.1` (в 1.0.3 — `1.0.3`),
   `hwmetrics.summary.health` = `ok`,
   `hwmetrics.platform.kind` / `.confidence` / `.chassis_type` / `.chassis_code`
   (например, `desktop` / `high` / `Desktop` / `3`),
@@ -398,7 +403,7 @@ UI: **Data collection → Templates → Import** — по очереди имп�
   `hwmetrics.cpu.temperature` (HwCollector: температура CPU),
   `hwmetrics.storage.disks_total` (на стенде stand-01 — 4),
   `hwmetrics.collected_at` (unixtime);
-- Inventory: `hwmetrics.inv.collector.version` = `1.1.0` (в 1.0.3 — `1.0.3`),
+- Inventory: `hwmetrics.inv.collector.version` = `1.1.1` (в 1.0.3 — `1.0.3`),
   `hwmetrics.inv.config_hash` (8-символьный хеш),
   `hwmetrics.inv.system.uuid`, `hwmetrics.inv.board.serial`,
   `hwmetrics.inv.cpu.processor_id`, `hwmetrics.inv.collected_at`;
@@ -436,16 +441,19 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_template.p
 Скрипт:
 
 1. Генерирует объектные модели обоих шаблонов → `tools\template_source.json`
-   (1 088 204 Б, SHA256
-   `20F1704E11B22AEB5035ADB359AC9478FB0596FF1A1ECF05CB00D2CC2D63885A`).
+   (1 138 568 Б, SHA256
+   `2E3C1998385108B06DA1966D99284DABD1C76AC62234DBE7DEE623E8766149DD`).
 2. Удаляет существующие шаблоны `HwCollector Hardware State` и
    `HwCollector Hardware Inventory` (предварительно отвязывая их от хостов).
 3. Импортирует оба шаблона через `configuration.import` (`format=json`).
 4. Экспортирует канонические YAML в
-   `deploy\zabbix_template_hwcollector_state.yaml` (126 579 Б, SHA256
-   `1BFEEC1A105B1F3A5B8AE7D35A32DAFCF64E4B55CC6705D63E7C2538107C4F56`) и
-   `deploy\zabbix_template_hwcollector_inventory.yaml` (92 699 Б, SHA256
-   `9A86E44504ADA148E223F0B2CFF94F7207B073D40D7618196F6B0BB8DCF47BF3`).
+   `deploy\zabbix_template_hwcollector_state.yaml` (131 235 Б, SHA256
+   `32B639C22C8260A07E8DA8A28DE27B2FA6B5972A23010DDDBD1A046EA3EDC351`) и
+   `deploy\zabbix_template_hwcollector_inventory.yaml` (97 300 Б, SHA256
+   `E94427ACE9DF96770BA97B6CE58A5C19B2420C05FCD80BB58F18D54105E7C7A9`).
+   Копии для 7.4 (`*_7.4.yaml`) и 7.0 (`*_7.0.yaml`) отличаются от 8.0 только
+   строкой `version:` в заголовке (хеши, соответственно, свои; см.
+   `tools\checksums.sha256`/git).
 
 Параметры подключения: `-Server`, `-User`, `-Password` (или переменные
 окружения `ZABBIX_URL`, `ZABBIX_USER`, `ZABBIX_PASSWORD`), `-StateTemplateName`,
@@ -463,17 +471,18 @@ YAML через `configuration.export`; подробности — в
 [04-zabbix-template.md](04-zabbix-template.md). Импорт YAML через API на стенде
 зависает (>45 с), поэтому автоматизация использует JSON-импорт, а YAML — для
 ручного импорта и резервной копии. После пересборки шаблонов пересоберите
-дистрибутив (`tests\build_exe.ps1`), чтобы обновить YAML внутри `payload.zip` и
-setup exe.
+дистрибутив 1.1.1 (`tests\build_dotnet.ps1`, затем `tests\build_msi.ps1` и
+`tests\build_intune.ps1`), чтобы обновить YAML внутри setup/MSI/Intune; для
+legacy-поставки 1.0.3 используется `tests\build_exe.ps1`.
 
 ## 5. Обновление
 
-> **1.1.0:** обновление с 1.0.3 — запустить пакет 1.1.0 поверх (`msiexec /i`
-> для MSI или `HwCollector-Setup-1.1.0.exe`); для MSI дополнительно работает
-> major upgrade на будущие версии (ProductCode выводится из версии, UpgradeCode
-> постоянный). `config\hwcollector.json` и `out\` сохраняются, `hwmetrics.conf`
+> **1.1.1:** обновление с 1.0.3 или 1.1.0 — запустить пакет 1.1.1 поверх (`msiexec /i`
+> для MSI или `HwCollector-Setup-1.1.1.exe`); для MSI работает
+> major upgrade (ProductCode выводится из версии, UpgradeCode постоянный).
+> `config\hwcollector.json` и `out\` сохраняются, `hwmetrics.conf`
 > перезаписывается на коллектор этого каталога. Удаление:
-> `msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn [REMOVEDATA=1]`.
+> `msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn [REMOVEDATA=1]`.
 
 Единый setup exe идемпотентен. Повторный запуск обновляет exe, службу,
 UserParameter, шаблоны на диске и встроенные инструменты, сохраняя пользовательские
@@ -482,16 +491,16 @@ UserParameter, шаблоны на диске и встроенные инстр
 
 ```powershell
 # Обновление с сохранением интервалов 15 мин / 12 ч
-.\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+.\HwCollector-Setup-1.1.1.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
 
 # Обновление с другими интервалами
-.\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -StateIntervalMinutes 5 -InventoryIntervalHours 6
+.\HwCollector-Setup-1.1.1.exe -Quiet -NoPause -StateIntervalMinutes 5 -InventoryIntervalHours 6
 
 # Обновление без немедленного запуска службы
-.\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -SkipServiceStart
+.\HwCollector-Setup-1.1.1.exe -Quiet -NoPause -SkipServiceStart
 
 # То же через MSI (для будущих версий — тем же /i с новым MSI)
-msiexec /i HwCollector-1.1.0-x64.msi /qn STATEINTERVALMINUTES=15 INVENTORYINTERVALHOURS=12
+msiexec /i HwCollector-1.1.1-x64.msi /qn STATEINTERVALMINUTES=15 INVENTORYINTERVALHOURS=12
 ```
 
 ### Обновление с 1.0.2 на 1.0.3
@@ -572,19 +581,19 @@ msiexec /i HwCollector-1.1.0-x64.msi /qn STATEINTERVALMINUTES=15 INVENTORYINTERV
 
 ## 6. Удаление
 
-**1.1.0** (setup exe или MSI):
+**1.1.1** (setup exe или MSI):
 
 ```powershell
 # Удалить службу, legacy-задачу, UserParameter и перезапустить агент; данные сохранить
-.\HwCollector-Setup-1.1.0.exe -Uninstall -Quiet -NoPause
-msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn
+.\HwCollector-Setup-1.1.1.exe -Uninstall -Quiet -NoPause
+msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn
 
 # Полное удаление без диалогов, включая C:\ProgramData\HWCollector
-.\HwCollector-Setup-1.1.0.exe -Uninstall -RemoveData -Quiet -NoPause
-msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn REMOVEDATA=1
+.\HwCollector-Setup-1.1.1.exe -Uninstall -RemoveData -Quiet -NoPause
+msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn REMOVEDATA=1
 ```
 
-Напрямую `hwcollector-setup.exe` (1.1.0, глагол `uninstall`) или `dist\uninstall.exe` (1.0.3):
+Напрямую `hwcollector-setup.exe` (1.1.x, глагол `uninstall`) или `dist\uninstall.exe` (1.0.3):
 
 ```powershell
 .\hwcollector-setup.exe uninstall --remove-data --quiet
@@ -638,8 +647,8 @@ Timeout=30
 |---|---|---|
 | `Administrator privileges are required` | Запуск без повышения прав | Запустить setup exe от имени администратора |
 | `TargetRoot must contain ASCII characters only` | Кириллица/не-ASCII в `-TargetRoot` | Использовать ASCII-путь (по умолчанию `C:\ProgramData\HWCollector`) |
-| `Error creating '...\Temp\HwCollectorSetup\payload.zip'` | Запуск setup exe 1.0.3 (ps2exe) из каталога с кириллицей (например, из папки репозитория) | Скопировать `HwCollector-Setup-1.0.3.exe` в ASCII-каталог (`C:\Dist`) и запустить оттуда; setup 1.1.0 перезапускает себя из ASCII-копии сам |
-| `Setup payload not found` / `HwCollector payload not found near ...` | Повреждён или переименован setup exe / запущен `install.exe` вне `dist\` без файлов payload | Использовать setup exe из `dist\` (в 1.1.0 `hwcollector-setup.exe` содержит все файлы); для `install.exe` держать рядом `hwcollector.exe`, `hwcollector-service.exe`, `config\`, `lib\`, `tools\` и оба YAML |
+| `Error creating '...\Temp\HwCollectorSetup\payload.zip'` | Запуск setup exe 1.0.3 (ps2exe) из каталога с кириллицей (например, из папки репозитория) | Скопировать `HwCollector-Setup-1.0.3.exe` в ASCII-каталог (`C:\Dist`) и запустить оттуда; setup 1.1.x перезапускает себя из ASCII-копии сам |
+| `Setup payload not found` / `HwCollector payload not found near ...` | Повреждён или переименован setup exe / запущен `install.exe` вне `dist\` без файлов payload | Использовать setup exe из `dist\` (в 1.1.x `hwcollector-setup.exe` содержит все файлы); для `install.exe` держать рядом `hwcollector.exe`, `hwcollector-service.exe`, `config\`, `lib\`, `tools\` и оба YAML |
 | `0x80131515` при загрузке LHM | Кириллица в пути к DLL | Разместить в `C:\ProgramData\HWCollector\lib`; установщик выравнивает `LhmLibraryPath` |
 | Пустые `cooling`/`voltages`, нет сенсоров `Motherboard` | Не установлен/не запущен драйвер PawnIO (LHM 0.9.6 без него не отдаёт SuperIO/EC-сенсоры) | Проверить `Get-Service PawnIO`; установить повторно без `-SkipPawnIO` или вручную `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`, затем `Start-Service PawnIO` |
 | `PawnIO installer exited with code N; LHM SuperIO sensors ... may stay empty` / `PawnIO installer returned 0, but the PawnIO service is still missing` | Установщик PawnIO не смог зарегистрировать драйвер (политика, антивирус, права) | Установить драйвер вручную из `tools\pawnio\PawnIO_setup.exe`, проверить службу `PawnIO` и журнал установки |
@@ -657,7 +666,7 @@ Timeout=30
 | После обновления шаблона State два триггера «вентилятор CPU не вращается» (или ложное срабатывание на плате без CPU-вентилятора) | Остался старый триггер с выражением без `cpu_fan_present` | Удалить старый триггер (в выражении нет `hwmetrics.cooling.cpu_fan_present`), оставить новый с `cpu_fan_present=1 and cpu_fan_rpm<...` |
 | Сразу после установки/смены интервала сработал «снимок … устарел» | Интервал службы больше `{$HW.STATE.DATA.AGE.MAX}` / `{$HW.INVENTORY.DATA.AGE.MAX}` или макрос не обновлён | Согласовать `Service.*` и макросы шаблонов по таблице раздела 3.3 |
 | После обновления интервал стал 15 мин / 12 ч | setup без параметров перезаписал `Service.*` значениями по умолчанию | Запустить setup с нужными `-StateIntervalMinutes` / `-InventoryIntervalHours` |
-| В `out\` остался `hw_metrics.json` или `zabbix_template_hwcollector.yaml` | Установка не завершилась | Повторить установку (1.1.0 или 1.0.3); legacy-файлы удаляются установщиком |
+| В `out\` остался `hw_metrics.json` или `zabbix_template_hwcollector.yaml` | Установка не завершилась | Повторить установку (1.1.1 или 1.0.3); legacy-файлы удаляются установщиком |
 | `ERROR: ... used by another process` при обновлении | Файл занят процессом вне `TargetRoot` или антивирусом | Установщик делает rename-aside и отложенное удаление; перезапустить setup или перезагрузить ПК, проверить антивирус |
 | Антивирус блокирует exe | Эвристика к ps2exe-упакованным exe | Подписать exe (Authenticode) и добавить в исключения после пилотного теста |
 
@@ -666,35 +675,35 @@ Timeout=30
 
 ## 9. Корпоративная доставка 1.1: MSI, Intune и SCCM
 
-Версия 1.1.0 переведена на C#/.NET 10 (single-file `.exe`) при сохранении
+Версия 1.1.x переведена на C#/.NET 10 (single-file `.exe`) при сохранении
 параметров и поведения установщика 1.0.3. Помимо единого
-`HwCollector-Setup-1.1.0.exe` доступны MSI-пакет и Intune Win32-пакет; все три
+`HwCollector-Setup-1.1.1.exe` доступны MSI-пакет и Intune Win32-пакет; все три
 варианта вызывают один и тот же `hwcollector-setup.exe` и создают ту же службу
 `HwCollector`, UserParameter и правило брандмауэра.
 
 ### 9.1. MSI (WiX 5.0.2)
 
 Сборка: сначала `tests\build_dotnet.ps1` (готовит `dist\`), затем
-`tests\build_msi.ps1`. Результат — `dist\HwCollector-1.1.0-x64.msi` (107 212 800 Б,
-SHA256 `BD826D776707EF5BC5C336AE5E39BFAB94631032F5D3EB00C750E4DE4E2D87E6`).
+`tests\build_msi.ps1`. Результат — `dist\HwCollector-1.1.1-x64.msi` (107 216 896 Б,
+SHA256 `6EFA7D93155332CE5E5C2D08C4BFCB9BC8C875AC216AAD7F9D48955B37BC78EA`).
 UpgradeCode `{2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный, ProductCode
-выводится из версии (`tests\msi_common.ps1`; для 1.1.0 —
-`{EA1A75FC-F6E7-315E-AC71-A341352B8C32}`), иначе `MajorUpgrade` считает новую
+выводится из версии (`tests\msi_common.ps1`; для 1.1.1 —
+`{15189946-0E72-1A5C-A80A-4E1A31576BB3}`), иначе `MajorUpgrade` считает новую
 версию переустановкой того же продукта.
 
 ```powershell
 # Тихая установка (по умолчанию C:\ProgramData\HWCollector, служба HwCollector)
-msiexec /i HwCollector-1.1.0-x64.msi /qn
+msiexec /i HwCollector-1.1.1-x64.msi /qn
 
 # Установка с параметрами, совместимыми с 1.0.3
-msiexec /i HwCollector-1.1.0-x64.msi /qn TARGETROOT="C:\ProgramData\HWCollector" `
+msiexec /i HwCollector-1.1.1-x64.msi /qn TARGETROOT="C:\ProgramData\HWCollector" `
     SERVICENAME=HwCollector STATEINTERVALMINUTES=15 INVENTORYINTERVALHOURS=12 `
     STARTUPDELAYSECONDS=3 SKIPAGENT=0 SKIPPAWNIO=0 SKIPSMARTCTL=0
 
 # Обновление поверх предыдущей версии — тем же /i с новым MSI
 # Удаление: данные и config\hwcollector.json сохраняются
-msiexec /x HwCollector-1.1.0-x64.msi /qn
-msiexec /x {EA1A75FC-F6E7-315E-AC71-A341352B8C32} /qn REMOVEDATA=1
+msiexec /x HwCollector-1.1.1-x64.msi /qn
+msiexec /x {15189946-0E72-1A5C-A80A-4E1A31576BB3} /qn REMOVEDATA=1
 ```
 
 Глаголы установщика (`prepare`, `deploy`, `configure`, `uninstall`,
@@ -716,34 +725,34 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_intune.ps1
 ```
 
 Скрипт проверяет SHA256 `IntuneWinAppUtil.exe` по `tools\checksums.sha256` и
-заворачивает MSI в `dist\HwCollector-1.1.0-x64.intunewin` (101 997 287 Б, SHA256
-`EC043D35B31F3D4F4101D450E9F70295DD56206524E753F8B67D94B13021C20B`).
+заворачивает MSI в `dist\HwCollector-1.1.1-x64.intunewin` (102 002 231 Б, SHA256
+`C4BE7F788246116FD9208CBAC7DA6C7E54F17387B1C31226EE8FA3B656867780`).
 `IntuneWinAppUtil.exe` падает на пути с кириллицей, поэтому каталог-источник и его
 копия размещаются в ASCII-пути `%ProgramData%\hwcollector-intune-work`.
 
 | Поле Intune | Значение |
 |---|---|
-| Install command | `msiexec /i "HwCollector-1.1.0-x64.msi" /qn` |
-| Uninstall command | `msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn` |
+| Install command | `msiexec /i "HwCollector-1.1.1-x64.msi" /qn` |
+| Uninstall command | `msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn` |
 | Install behavior | System |
-| Detection rule | Registry `HKLM\SOFTWARE\HwCollector\Install`, `Version` (String) = `1.1.0` |
+| Detection rule | Registry `HKLM\SOFTWARE\HwCollector\Install`, `Version` (String) = `1.1.1` |
 | Return codes | 0, 3010, 1641 — success |
 
 `ProductCode`, `ProductVersion` и `MsiExecutionContext = System` попадают в
-`Detection.xml` пакета. Для setup bundle (`-Package dist\HwCollector-Setup-1.1.0.exe`)
-команда установки — `HwCollector-Setup-1.1.0.exe -Quiet -NoPause`, правило
+`Detection.xml` пакета. Для setup bundle (`-Package dist\HwCollector-Setup-1.1.1.exe`)
+команда установки — `HwCollector-Setup-1.1.1.exe -Quiet -NoPause`, правило
 обнаружения то же.
 
 ### 9.3. SCCM
 
 MSI импортируется как Windows Installer deployment type без дополнительной
-обёртки: установка — `msiexec /i "HwCollector-1.1.0-x64.msi" /qn`, удаление — по
+обёртки: установка — `msiexec /i "HwCollector-1.1.1-x64.msi" /qn`, удаление — по
 ProductCode или самому MSI, метод обнаружения — значение
-`HKLM\SOFTWARE\HwCollector\Install\Version = 1.1.0`. Setup bundle используется
+`HKLM\SOFTWARE\HwCollector\Install\Version = 1.1.1`. Setup bundle используется
 как Script Installer deployment type с той же командой и тем же правилом
 обнаружения.
 
-### 9.4. Проверенные сценарии 1.1.0
+### 9.4. Проверенные сценарии 1.1.x
 
 На изолированном каталоге (`TARGETROOT=C:\ProgramData\hwcollector-msi-*`,
 отдельное имя службы, `SKIPAGENT=1 SKIPPAWNIO=1 SKIPSERVICESTART=1`) проверены:

@@ -1,10 +1,13 @@
-# Эксплуатация и диагностика (1.0.3 и 1.1.0)
+# Эксплуатация и диагностика (1.0.3 и 1.1.1)
 
-> Версия 1.1.0 сохраняет внешний контракт 1.0.3: те же файлы `out\hw_state.json` /
+> Версия 1.1.1 сохраняет внешний контракт 1.0.3: те же файлы `out\hw_state.json` /
 > `out\hw_inventory.json`, ключи `hwmetrics.*` / `hwmetrics.inv.*`, имена
 > `hwcollector.exe` и службы `HwCollector`. Отличия — поставка (единый setup exe,
-> MSI и Intune вместо `install.exe`/`uninstall.exe`) и номер версии в
-> `hwmetrics.collector.version` (`1.1.0`). Команды установки/удаления для 1.1
+> MSI и Intune вместо `install.exe`/`uninstall.exe`), номер версии в
+> `hwmetrics.collector.version` (`1.1.1`) и аддитивные метрики драйвера GPU
+> (`gpus.driver_state`, `driver_kind`, `basic_driver`, `basic_driver_count`,
+> `vendor_driver_count`; триггер «GPU работает на базовом драйвере Майкрософт»).
+> Команды установки/удаления для 1.1
 > приведены в разделе 9 [02-installation.md](02-installation.md).
 
 ## 1. Ежедневные проверки
@@ -75,11 +78,11 @@ Get-Item C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe,
 ```
 
 - `StateIntervalMinutes` — 1..1440 (по умолчанию 15), `InventoryIntervalHours` — 1..168 (по умолчанию 12), `StartupDelaySeconds` — 0..300 (по умолчанию 3).
-- `SmartCtlPath` — путь к `smartctl.exe`; в `dist\config\hwcollector.json` он относительный (`tools\smartctl\smartctl.exe`), установщик (`install.ps1` в 1.0.3, `hwcollector-setup.exe` в 1.1.0) выравнивает его на абсолютный `<TargetRoot>\tools\smartctl\smartctl.exe`, если файл разложен. `SmartCtlOnlyIfNeeded = true` (по умолчанию) — `smartctl` запускается только когда нативные источники (`ata-wmi` + `lhm-nvme`) не покрывают все диски; иначе в `logs\hwcollect.log` пишется `DEBUG: smartctl skipped: native SMART coverage (N ATA + M LHM) covers K disk(s).` При `SmartCtlOnlyIfNeeded = false` `smartctl` опрашивается всегда (если файл доступен).
+- `SmartCtlPath` — путь к `smartctl.exe`; в `dist\config\hwcollector.json` он относительный (`tools\smartctl\smartctl.exe`), установщик (`install.ps1` в 1.0.3, `hwcollector-setup.exe` в 1.1.x) выравнивает его на абсолютный `<TargetRoot>\tools\smartctl\smartctl.exe`, если файл разложен. `SmartCtlOnlyIfNeeded = true` (по умолчанию) — `smartctl` запускается только когда нативные источники (`ata-wmi` + `lhm-nvme`) не покрывают все диски; иначе в `logs\hwcollect.log` пишется `DEBUG: smartctl skipped: native SMART coverage (N ATA + M LHM) covers K disk(s).` При `SmartCtlOnlyIfNeeded = false` `smartctl` опрашивается всегда (если файл доступен).
 - Драйвер `PawnIO` устанавливается/запускается установщиком (`PawnIO_setup.exe -install -silent`), служба `PawnIO` должна быть `Running`: `Get-Service PawnIO`; если остановлена — `Start-Service PawnIO`, если отсутствует — `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`. Флаги `-SkipPawnIO` / `-SkipSmartCtl` отключают соответствующую часть при установке.
 - После правки конфигурации перезапустить службу: `Restart-Service HwCollector`. При отсутствии или устаревании файлов служба выполняет немедленный первый сбор, не дожидаясь границы интервала.
 - При смене интервалов **согласовать макросы шаблонов**: `{$HW.STATE.INTERVAL}` = `Service.StateIntervalMinutes` (в минутах), `{$HW.INVENTORY.INTERVAL}` = `Service.InventoryIntervalHours` (в часах), `{$HW.STATE.NODATA.PERIOD}` / `{$HW.STATE.DATA.AGE.MAX}` и `{$HW.INVENTORY.NODATA.PERIOD}` / `{$HW.INVENTORY.DATA.AGE.MAX}` — с запасом (45m / 1800 и 26h / 129600 при 15 мин / 12 ч). Несогласованные значения дают ложные срабатывания «снимок устарел» или лишние опросы неизменённого кэша.
-- Проще всего менять интервалы повторным запуском установщика: `.\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12` (для 1.0.3 — `.\HwCollector-Setup-1.0.3.exe` с теми же параметрами; в MSI — свойства `STATEINTERVALMINUTES`/`INVENTORYINTERVALHOURS`) — он выровняет секцию `Service` и перезапустит службу. **Если параметры не переданы, установщик выставит значения по умолчанию 15 мин / 12 ч / 3 с.**
+- Проще всего менять интервалы повторным запуском установщика: `.\HwCollector-Setup-1.1.1.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12` (для 1.0.3 — `.\HwCollector-Setup-1.0.3.exe` с теми же параметрами; в MSI — свойства `STATEINTERVALMINUTES`/`INVENTORYINTERVALHOURS`) — он выровняет секцию `Service` и перезапустит службу. **Если параметры не переданы, установщик выставит значения по умолчанию 15 мин / 12 ч / 3 с.**
 
 ## 3. Ручные запуски коллектора
 
@@ -144,7 +147,7 @@ UserParameter=hwmetrics.inventory.get,"C:\ProgramData\HWCollector\hwcollector.ex
 # реальную свежесть смотрите по hwmetrics.collected_at и hwmetrics.inv.collected_at.
 ```
 
-После `task.create` (type 6) на стенде stand-01: **314 items `hwmetrics.*`** (125 шаблонных + 189 LLD), 0 ошибок/unsupported HwCollector, `hwmetrics.collector.version = 1.0.3` (в 1.1.0 — `1.1.0`, остальные значения совпадают), `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`; триггеры HwCollector — 109 (40 обычных + 69 LLD: 50 State + 19 Inventory), всего на хосте 118, `problem.get` по stand-01/stand-02 пуст. На стенде stand-02 — 260 items (125 + 135 LLD), 79 триггеров HwCollector (40 + 39), 0 ошибок.
+После `task.create` (type 6) на стенде stand-01: **314 items `hwmetrics.*`** (125 шаблонных + 189 LLD; в шаблонах 1.1.1 шаблонных items 131 = 80 State + 51 Inventory), 0 ошибок/unsupported HwCollector, `hwmetrics.collector.version = 1.0.3` (в 1.1.0 — `1.1.0`, в 1.1.1 — `1.1.1`; остальные значения 1.0.3 совпадают, плюс новые метрики драйвера GPU), `hwmetrics.platform.kind = desktop`, `hwmetrics.platform.confidence = high`, `hwmetrics.platform.chassis_type = Desktop`, `hwmetrics.platform.chassis_code = 3`, `hwmetrics.board.chipset = Intel Z690`, `hwmetrics.cooling.cpu_fan_present = 1`, `hwmetrics.cooling.cpu_fan_rpm = 934`, `hwmetrics.cooling.fans_total = 7`, `hwmetrics.cooling.fans_running = 1`, `hwmetrics.cooling.pump_present = 0`, `hwmetrics.fan.running[cpu_fan] = 1`, `hwmetrics.inv.cpu.max_clock = 0`, `hwmetrics.inv.disks = 4`, `hwmetrics.inv.gpus = 1`, `hwmetrics.inv.memory_modules = 2`, `hwmetrics.inv.components_total = 10`, `hwmetrics.inv.config_hash = 998f4f70e843be64`; триггеры HwCollector — 109 (40 обычных + 69 LLD: 50 State + 19 Inventory), всего на хосте 118, `problem.get` по stand-01/stand-02 пуст. На стенде stand-02 — 260 items (125 + 135 LLD), 79 триггеров HwCollector (40 + 39), 0 ошибок.
 
 Посторонние ошибки на stand-01 (не HwCollector): items `hwmon_fan_rpms` / `hwmon_mb_temp` / `hwmon_volts_avcc3` и триггер `<triggerid>` «Проблема с кулером CPU» из шаблона ORTP (ошибка `item is not supported`), item `net.if.MACAddress`, LLD-правила `net.if.MACAddress.discavery*` и `smart.disk.discovery` — к HwCollector не относятся; все 11 LLD-правил HwCollector и все 125 шаблонных + LLD items HwCollector — без ошибок. На stand-02 посторонних ошибок и правил нет.
 
@@ -183,11 +186,13 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 | `unsupported item` после смены шаблона | Прототип/JSONPath изменён, нет пути или значения | `item.get` с `error`, сверить с `tpl_ref.txt`, in-place импорт обновлённого `template_source.json` |
 | Пустые `cooling`/`voltages` (`fans = []`, нет сенсоров `Motherboard`) | Не установлен или не запущен драйвер PawnIO (LHM 0.9.6 без него не отдаёт SuperIO/EC-сенсоры) | `Get-Service PawnIO`; при необходимости `C:\ProgramData\HWCollector\tools\pawnio\PawnIO_setup.exe -install -silent`, `Start-Service PawnIO`; переустановить setup без `-SkipPawnIO` |
 | `hwmetrics.cooling.cpu_fan_present = 0` / `cpu_fan_rpm = 0` | На плате нет отдельного сенсора CPU-вентилятора (например, stand-02: 5 системных вентиляторов) | Штатное поведение: общий триггер «вентилятор CPU не вращается» не срабатывает; сенсоры видны в `hwmetrics.fan.rpm[*]` |
+| `hwmetrics.gpu.driver_state = basic`, `hwmetrics.gpu.basic_count = 1`, триггер «GPU работает на базовом драйвере Майкрософт» | Видеоадаптер (встроенная или дискретная графика) работает на базовом драйвере Майкрософт (`Microsoft Basic Display Adapter`, INF `display.inf`); драйвер производителя Intel/AMD/NVIDIA не установлен или не загружен, поэтому датчики GPU (температура, загрузка, VRAM) недоступны и равны `0` | Штатная диагностика: установить драйвер графики производителя (для встроенной Intel — драйвер Intel HD Graphics / Iris Xe, для дискретной — AMD/NVIDIA) и перезагрузить ПК; до установки карта остаётся в `gpus[]` с `driver_kind = basic`, `basic_driver = true`, `name_canonical = Microsoft Basic Display Adapter`. Проверить: `Get-CimInstance Win32_PnPSignedDriver -Filter "DeviceClass='DISPLAY'" | Select-Object DeviceName, DriverProviderName, InfName`; в Inventory — `hwmetrics.inv.gpu.driver_kind`, `...driver_provider`, `...driver_inf` |
+| `gpus.count = 0` и `gpu.driver_state = none` | Видеоадаптеры не найдены или все отфильтрованы как удалённые/виртуальные (RDP, Hyper-V, VMware SVGA, Parsec и т. п.) | Проверить `Win32_VideoController` и `collector.errors[]`/`gpus.error` (ошибки WMI теперь попадают в `collector.errors[]` с этапом `gpu`); для физического ПК установить драйвер видеоадаптера |
 | `hwmetrics.cooling.pump_present = 0`, `liquid_present = 0` | Пустой разъём помпы (0 об/мин) или СЖО отсутствует | Штатное поведение: `pump_present = true` только при вращении помпы либо AIO-устройстве при наличии сенсора помпы |
 | `hwmetrics.board.chipset = Unknown` (source `none`) | Код чипсета не распознан ни в PnP-именах, ни в модели платы | Проверить `Win32_PnPEntity` (LPC/eSPI/ISA bridge/FCH/PCH) и `motherboard.product`; при необходимости дополнить списки в `Get-HwChipset` (`src\lib\Providers.ps1`) |
 | В логе `smartctl skipped: native SMART coverage ...` | `SmartCtlOnlyIfNeeded = true`, нативные ATA WMI + LHM NVMe покрывают все диски | Штатное DEBUG-сообщение, действий не требуется |
 | `ERROR: ... being used by another process` при обновлении | Файл занят процессом вне `TargetRoot` или антивирусом | Установщик делает rename-aside и отложенное удаление; перезапустить setup или ПК, проверить антивирус |
-| В `out\` остался `hw_metrics.json` | Установка не завершилась | Повторить установку (1.1.0 или 1.0.3); legacy-файлы удаляются установщиком |
+| В `out\` остался `hw_metrics.json` | Установка не завершилась | Повторить установку (1.1.1 или 1.0.3); legacy-файлы удаляются установщиком |
 | Антивирус блокирует exe | Эвристика к ps2exe-упакованным exe | Подписать exe (Authenticode), добавить в исключения после пилотного теста |
 
 ## 8. Логи, ротация и очистка
@@ -201,12 +206,12 @@ dups = {k: v for k, v in g.items() if len(v) > 1}
 
 ```powershell
 # Служба, legacy-задача, UserParameter; данные и встроенные tools сохраняются
-.\HwCollector-Setup-1.1.0.exe -Uninstall -Quiet -NoPause
-msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn
+.\HwCollector-Setup-1.1.1.exe -Uninstall -Quiet -NoPause
+msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn
 
 # Полное удаление, включая C:\ProgramData\HWCollector (в т. ч. tools\pawnio и tools\smartctl)
-.\HwCollector-Setup-1.1.0.exe -Uninstall -RemoveData -Quiet -NoPause
-msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn REMOVEDATA=1
+.\HwCollector-Setup-1.1.1.exe -Uninstall -RemoveData -Quiet -NoPause
+msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn REMOVEDATA=1
 ```
 
 Для 1.0.3 — те же команды с `HwCollector-Setup-1.0.3.exe` (без MSI-строк).

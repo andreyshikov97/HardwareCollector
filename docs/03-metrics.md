@@ -1,10 +1,10 @@
 # Каталог метрик и формат JSON (schema 2)
 
-**Версия:** 1.0.3 (контракт сохранён в 1.1.0)
+**Версия:** 1.1.1 (контракт 1.0.3 сохранён; в 1.1.1 добавлены аддитивные метрики драйвера GPU)
 
 ## 1. Два документа на один сбор
 
-`HwCollector` собирает один внутренний документ и записывает **два независимых JSON-файла по разным расписаниям**. Структура и все поля одинаковы в 1.0.3 и 1.1.0 (эквивалентность подтверждена golden-гейтом); меняется только значение `collector.version` (`1.0.3` или `1.1.0`).
+`HwCollector` собирает один внутренний документ и записывает **два независимых JSON-файла по разным расписаниям**. Структура и все поля 1.0.3 сохранены в 1.1.x (эквивалентность подтверждена golden-гейтом); в 1.1.1 аддитивно добавлены поля состояния драйвера GPU. Меняется значение `collector.version` (`1.0.3` или `1.1.1`).
 
 | Документ | Файл | Расписание по умолчанию | UserParameter | Master-item |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 
 - `schema` = `2`;
 - `collector.mode` = `State` или `Inventory`;
-- `collector.name` = `HwCollector`, `collector.version` = `1.0.3` (в 1.1.0 — `1.1.0`);
+- `collector.name` = `HwCollector`, `collector.version` = `1.0.3` (в 1.1.1 — `1.1.1`);
 - `collector.host`, `collector.fqdn`, `collector.duration_ms`, `collector.errors[]`;
 - `collected_at` (ISO 8601 с указанием пояса) и `collected_at_unix` (Unix UTC);
 - `uptime_seconds`;
@@ -45,8 +45,8 @@
 | `cpu` | `name`, `manufacturer`, `socket`, `cores`, `threads`, `current_clock_mhz`, `load_pct`, `temperature_c`, `temperature_max_core_c`, `power_w`, `voltage_v`, `source` |
 | `memory` | `total_gb`, `used_gb`, `free_gb`, `used_pct`, `type`, `speed_mts`, `voltage_v`, `slots_total`, `slots_used`, `slots_free`, `temperature_max_c`, `modules[]`, `modules_map{}` |
 | `memory.modules[]` | `id`, `slot`, `bank`, `installed`, `size_gb`, `type`, `form_factor`, `configured_speed_mts`, `temperature_c` |
-| `gpus` | `count`, `gpus[]`, `gpu_map{}` |
-| `gpus.gpus[]` | `id`, `index`, `name`, `vendor`, `manufacturer`, `board_partner`, `vram_total_mb`, `vram_used_mb`, `vram_used_pct`, `vram_type`, `load_pct`, `temperature_c`, `hotspot_c`, `memory_temp_c`, `fan_speed_pct`, `fan_speed_rpm`, `power_w`, `virtual` |
+| `gpus` | `count`, `gpus[]`, `gpu_map{}`, `driver_state`, `vendor_driver_count`, `basic_driver_count` |
+| `gpus.gpus[]` | `id`, `index`, `name`, `vendor`, `manufacturer`, `board_partner`, `vram_total_mb`, `vram_used_mb`, `vram_used_pct`, `vram_type`, `load_pct`, `temperature_c`, `hotspot_c`, `memory_temp_c`, `fan_speed_pct`, `fan_speed_rpm`, `power_w`, `virtual`, `driver_kind`, `basic_driver`, `name_canonical` |
 | `storage` | `disks[]`, `storage_map{}`, `smart_summary{}` |
 | `storage.disks[]` | `id`, `index`, `model`, `manufacturer`, `media_type`, `bus_type`, `interface`, `capacity_gb`, `temperature_c`, `power_on_hours`, `power_cycles`, `load_pct`, `read_bps`, `write_bps`, `queue_length`, `used_pct`, `free_gb`, `used_gb`, `volumes[]`, `health{}`, `smart{}` |
 | `storage.disks[].health` | `percent`, `status`, `reasons[]`, `source` |
@@ -104,14 +104,27 @@
 | `cpu` | `name`, `manufacturer`, `part_number`, `serial_number`, `processor_id`, `socket`, `cores`, `threads`, `base_clock_mhz`, `max_clock_mhz`, `l2_cache_kb`, `l3_cache_kb` |
 | `memory` | `total_gb`, `type`, `speed_mts`, `voltage_v`, `slots_total`, `slots_used`, `slots_free`, `modules[]`, `slots[]`, `modules_map{}` |
 | `memory.modules[]`, `memory.slots[]` | `id`, `slot`, `bank`, `installed`, `size_gb`, `type`, `form_factor`, `speed_mts`, `configured_speed_mts`, `voltage_v`, `manufacturer`, `part_number`, `serial_number` |
-| `gpus` | `count`, `gpus[]`, `gpu_map{}` |
-| `gpus.gpus[]` | `id`, `index`, `name`, `vendor`, `manufacturer`, `board_partner`, `pn`, `pn_source`, `serial_number`, `uuid`, `pnp_device_id`, `vram_total_mb`, `vram_type`, `driver_version`, `driver_version_windows`, `driver_date`, `vbios_version`, `virtual` |
+| `gpus` | `count`, `gpus[]`, `gpu_map{}`, `driver_state`, `vendor_driver_count`, `basic_driver_count` |
+| `gpus.gpus[]` | `id`, `index`, `name`, `vendor`, `manufacturer`, `board_partner`, `pn`, `pn_source`, `serial_number`, `uuid`, `pnp_device_id`, `vram_total_mb`, `vram_type`, `driver_version`, `driver_version_windows`, `driver_date`, `vbios_version`, `virtual`, `driver_kind`, `basic_driver`, `driver_provider`, `driver_inf`, `name_canonical` |
 | `storage` | `disks[]`, `storage_map{}`, `smart_summary{}` |
 | `storage.disks[]` | `id`, `index`, `model`, `manufacturer`, `part_number`, `serial_number`, `firmware`, `media_type`, `bus_type`, `interface`, `capacity_gb`, `volumes[]`, `health{percent,status,reasons,source}`, `smart{source,status,power_on_hours,power_cycles,percentage_used,available_spare,available_spare_threshold,media_errors,critical_warning,data_written_gb,data_read_gb,reallocated_sectors,pending_sectors,uncorrectable_sectors,crc_errors,reported_uncorrect}` |
 | `storage.smart_summary` | `disks_total`, `disks_ssd`, `disks_hdd`, `health_min_pct`, `smart_failed`, `total_capacity_gb` |
 | `inventory` | `config_hash`, `system_hash`, `motherboard_hash`, `cpu_hash`, `memory_hash`, `gpu_hash`, `storage_hash`, `components_total`, `memory_modules`, `gpus`, `disks` |
 
 Фактический снимок стенда `stand-01` (11 399 Б): `platform = {kind: desktop, confidence: high, chassis_type: Desktop, chassis_code: 3, manufacturer: Micro-Star International Co., Ltd., model: MS-7D27, board: MEG Z690 ACE (MS-7D27)}`, `motherboard.part_number = MS-7D27` (`part_number_source = system_product`), `motherboard.serial_number = M116211086`, `motherboard.chipset = Intel Z690` (`chipset_source = pnp`), `cpu.processor_id = BFEBFBFF00090672`, `cpu.base_clock_mhz = 3600`, `memory.slots_total = 4`, `memory.slots_used = 2`, модули `A-DATA Technology AX5U6000C3616G-DTLAB` (`serial_number` 00195528 / 00195530, `voltage_v = 1.35`), GPU `pn = 10DE:2702-1462:5118` (`pn_source = pci_ids`), `vbios_version = 95.03.44.00.6a`, диски: `TOSHIBA DT01ACA200` (S/N `Y4G8LR1AS`), `KINGSTON SA2000M8250G` (S/N `0026_B768_4941_5AA5.`, прошивка `S5Z42109`), `ST4000VX000-1F4168` (S/N `Z3064ZCL`), `MB1000GCWCV` (S/N `Z1W3MDQS`); `inventory.config_hash = 998f4f70e843be64`, `components_total = 10`.
+
+### Драйвер GPU и базовый адаптер Microsoft
+
+`GetGpuInfo` (`HwCollector.Core\Providers\HardwareProviders.cs`) классифицирует каждый видеоадаптер по установленному драйверу из `Win32_PnPSignedDriver` (`DeviceClass = 'DISPLAY'`) в разрезе `DeviceID` / `PNPDeviceID`:
+
+- `driver_kind = "remote"` — удалённые/виртуальные адаптеры (`Remote Display`, `Parsec`, `Citrix`, `VMware SVGA`, `VirtualBox`, `Hyper-V`, INF `rdpidd.inf` / `indirectkmd.inf`, PnP ID `SWD\REMOTEDISPLAYENUM`); они, как и раньше, не попадают в `gpus[]`;
+- `driver_kind = "basic"` — базовый драйвер Microsoft: INF `display.inf` / `basicdisplay.inf` / `vga.inf` / `vgasave.inf`, либо имя `Microsoft Basic Display Adapter` / `Standard VGA` / `Базовый видеоадаптер` / `Базовый адаптер дисплея` / `Стандартный VGA`, либо поставщик `Microsoft` при непустом INF. Такие адаптеры **включаются** в `gpus[]` и `gpus.gpu_map`, чтобы было видно наличие GPU и отсутствие драйвера производителя;
+- `driver_kind = "vendor"` — установлен драйвер производителя (Intel/AMD/NVIDIA и т. п.);
+- `driver_kind = "unknown"` — драйвер не определён.
+
+Для каждой карты: `basic_driver` = `true` только при `driver_kind = "basic"`; в Inventory дополнительно `driver_provider` (поставщик драйвера) и `driver_inf` (имя INF). `name_canonical` — имя для хеширования без локали: у `basic` это `"Microsoft Basic Display Adapter"`, иначе `name`. Сводные поля `gpus`: `driver_state` = `none` (0 GPU), `basic` (есть хотя бы один `basic`), `vendor` (все `vendor`), иначе `unknown`; `basic_driver_count` и `vendor_driver_count` — число карт соответствующего типа. `gpu_hash` и `config_hash` считаются по `name_canonical` (fallback `name`), поэтому смена языка ОС или имени базового адаптера не меняет хеш.
+
+Ошибки WMI/сбора GPU попадают в `collector.errors[]` (этап `gpu`) и дублируются в `gpus.error`. В `issues[]` добавляется предупреждение `code = "gpu_basic_driver"`, `severity = "warning"`, `message = "{N} GPU(s) run on the Microsoft Basic Display Adapter; the vendor graphics driver is not installed."` при `basic_driver_count > 0`. Пример: АРМ `7700-W5343` (ASUS H81M-K, Intel HD Graphics 4400 без драйвера Intel) — `gpus.count = 1`, `driver_kind = "basic"`, `basic_driver = true`, `driver_state = "basic"`, `basic_driver_count = 1`, `vendor_driver_count = 0`, `name = "Microsoft Basic Display Adapter"`, issue `gpu_basic_driver`; в Zabbix срабатывает триггер «GPU работает на базовом драйвере Майкрософт».
 
 ### Хеши конфигурации
 
@@ -123,13 +136,13 @@
 | `motherboard_hash` | `manufacturer`, `product`, `serial_number`, `part_number`, `version` |
 | `cpu_hash` | `name`, `manufacturer`, `part_number`, `serial_number`, `processor_id`, `socket` |
 | `memory_hash` | все модули, отсортированные по `id`: `id`, `slot`, `size_gb`, `type`, `form_factor`, `manufacturer`, `part_number`, `serial_number` |
-| `gpu_hash` | все GPU по `index`: `index`, `name`, `vendor`, `board_partner`, `pn`, `serial_number`, `uuid`, `vram_total_mb`, `vram_type` |
+| `gpu_hash` | все GPU по `index`: `index`, `name_canonical` (fallback `name`), `vendor`, `board_partner`, `pn`, `serial_number`, `uuid`, `vram_total_mb`, `vram_type` |
 | `storage_hash` | все диски по `index`: `index`, `model`, `part_number`, `serial_number`, `capacity_gb`, `media_type`, `bus_type` |
 | `config_hash` | `system_hash|motherboard_hash|cpu_hash|memory_hash|gpu_hash|storage_hash` |
 
 `components_total = 1 + 1 + 1 + memory_modules + gpus + disks` (система, плата, CPU плюс комплектующие). Изменение любого хеша или счётчика поднимает триггер Inventory (`change()<>0`).
 
-## 4. Items шаблона State (76 + master)
+## 4. Items шаблона State (79 + master)
 
 Ключи — dependent items шаблона `HwCollector Hardware State`; master `hwmetrics.state.get` описан в [04-zabbix-template.md](04-zabbix-template.md). Числовые items имеют историю 7d/тренды 7d, если не указано иное; строковые — 1d/0 с `DISCARD_UNCHANGED_HEARTBEAT` (`hb`).
 
@@ -175,6 +188,9 @@
 | `hwmetrics.memory.slots_free` | — | `$.memory.slots_free` | 7d/0 | |
 | `hwmetrics.memory.temperature` | °C | `$.memory.temperature_max_c` | 7d/7d | |
 | `hwmetrics.gpu.count` | — | `$.gpus.count` | 7d/0 | |
+| `hwmetrics.gpu.driver_state` | — | `$.gpus.driver_state` | 1d/0 hb | CHAR; `none` / `basic` / `vendor` / `unknown` |
+| `hwmetrics.gpu.basic_count` | — | `$.gpus.basic_driver_count` | 7d/0 | триггер `last(...)>0` «GPU работает на базовом драйвере Майкрософт» |
+| `hwmetrics.gpu.vendor_count` | — | `$.gpus.vendor_driver_count` | 7d/0 | GPU с драйвером производителя |
 | `hwmetrics.gpu.load` | % | `$.summary.gpu_load_pct` | 7d/7d | |
 | `hwmetrics.gpu.temperature` | °C | `$.summary.gpu_temperature_c` | 7d/7d | триггер `last()>{$HW.GPU.TEMP.MAX}` |
 | `hwmetrics.gpu.hotspot` | °C | `$.temperatures.gpu_hotspot_c` | 7d/7d | триггер `last()>{$HW.GPU.HOTSPOT.MAX}` |
@@ -212,9 +228,9 @@
 | `hwmetrics.summary.issues_critical` | — | `$.summary.issues_critical` | 7d/7d | триггер `>0` |
 | `hwmetrics.summary.issues_warning` | — | `$.summary.issues_warning` | 7d/7d | |
 
-## 5. Items шаблона Inventory (47 + master)
+## 5. Items шаблона Inventory (50 + master)
 
-Все items Inventory — 1d/0 (история 1 день, без трендов; снижено с 30 дней для S/N, UUID, CPUID, P/N, прошивок и хешей). 18 items участвуют в триггерах `change()<>0`, `hwmetrics.inv.collected_at` — в триггерах `nodata` и «устарел». Поле `platform` в JSON на 1.0.3 добавлено без новых items (состав — 48 = master + 47).
+Все items Inventory — 1d/0 (история 1 день, без трендов; снижено с 30 дней для S/N, UUID, CPUID, P/N, прошивок и хешей). 18 items участвуют в триггерах `change()<>0`, `hwmetrics.inv.collected_at` — в триггерах `nodata` и «устарел». Поле `platform` в JSON на 1.0.3 добавлено без новых items; в 1.1.1 добавлены 3 агрегатных item драйвера GPU (состав — 51 = master + 50).
 
 | Ключ | Ед. | JSONPath | Триггер замены |
 |---|---|---|---|
@@ -254,6 +270,9 @@
 | `hwmetrics.inv.memory.slots_total` | — | `$.memory.slots_total` | — |
 | `hwmetrics.inv.memory.slots_used` | — | `$.memory.slots_used` | — |
 | `hwmetrics.inv.memory.slots_free` | — | `$.memory.slots_free` | — |
+| `hwmetrics.inv.gpu.driver_state` | — | `$.gpus.driver_state` | — |
+| `hwmetrics.inv.gpu.basic_count` | — | `$.gpus.basic_driver_count` | — |
+| `hwmetrics.inv.gpu.vendor_count` | — | `$.gpus.vendor_driver_count` | — |
 | `hwmetrics.inv.config_hash` | — | `$.inventory.config_hash` | `change()<>0` |
 | `hwmetrics.inv.hash.system` | — | `$.inventory.system_hash` | `change()<>0` |
 | `hwmetrics.inv.hash.motherboard` | — | `$.inventory.motherboard_hash` | `change()<>0` |
@@ -275,7 +294,7 @@
 | Обнаружение дисков | `hwmetrics.discovery.disks` | — | 10: `health`, `health_status`, `smart_status`, `temperature`, `load`, `used_pct`, `read_bps`, `write_bps`, `power_on_hours`, `capacity` | 6 |
 | Обнаружение SATA-дисков (SMART) | `hwmetrics.discovery.disks.sata` | `{#DISK_BUS} MATCHES_REGEX SATA` | 5: `reallocated`, `pending`, `uncorrectable`, `reported_uncorrect`, `crc_errors` | 5 |
 | Обнаружение NVMe-дисков (SMART) | `hwmetrics.discovery.disks.nvme` | `{#DISK_BUS} MATCHES_REGEX NVMe` | 6: `percentage_used`, `available_spare`, `media_errors`, `critical_warning`, `data_written`, `data_read` | 4 |
-| Обнаружение GPU (сенсоры) | `hwmetrics.discovery.gpus` | — | 10: `load`, `temperature`, `hotspot`, `memory_temperature`, `vram_total`, `vram_used_pct`, `fan_pct`, `fan_rpm`, `power`, `vram_type` | 3 |
+| Обнаружение GPU (сенсоры) | `hwmetrics.discovery.gpus` | — | 12: `load`, `temperature`, `hotspot`, `memory_temperature`, `vram_total`, `vram_used_pct`, `fan_pct`, `fan_rpm`, `power`, `vram_type`, `driver_kind`, `basic_driver` | 3 |
 | Обнаружение модулей RAM | `hwmetrics.discovery.ram` | — | 5: `size`, `temperature`, `speed`, `type`, `form_factor` | 1 |
 | Обнаружение вентиляторов | `hwmetrics.discovery.fans` | — | 3: `rpm`, `control`, `running` (`BOOL_TO_DECIMAL`) | 0 |
 | Обнаружение вентилятора CPU | `hwmetrics.discovery.cpu_fan` | `{#FAN_TYPE} MATCHES_REGEX cpu` | 1: `hwmetrics.fan.cpu.rpm[{#FAN_ID}]` | 1: «Вентилятор CPU [{#FAN_NAME}]: вентилятор не вращается» |
@@ -328,7 +347,7 @@
 | Правило (имя в Zabbix) | Ключ | Прототипы items | Прототипы триггеров |
 |---|---|---|---|
 | Инвентарь: модули RAM (S/N, P/N, артикулы) | `hwmetrics.inv.discovery.ram` | 10: `manufacturer`, `part_number`, `serial`, `size`, `speed`, `configured_speed`, `type`, `form_factor`, `voltage`, `bank` | 2: «RAM [{#RAM_SLOT}]: изменился артикул (замена модуля)», «…: изменился серийный номер (замена модуля)» |
-| Инвентарь: GPU (S/N, P/N, UUID, VBIOS) | `hwmetrics.inv.discovery.gpus` | 14: `name`, `vendor`, `partner`, `pn`, `pn_source`, `serial`, `uuid`, `pnp_device_id`, `vram_total`, `vram_type`, `driver`, `driver_windows`, `driver_date`, `vbios`, (и `partner`) | 3: «GPU [{#GPU_NAME}]: изменился артикул (замена видеокарты)», «…: изменился серийный номер (замена видеокарты)», «…: изменился UUID» |
+| Инвентарь: GPU (S/N, P/N, UUID, VBIOS) | `hwmetrics.inv.discovery.gpus` | 17: `name`, `vendor`, `partner`, `pn`, `pn_source`, `serial`, `uuid`, `pnp_device_id`, `vram_total`, `vram_type`, `driver`, `driver_windows`, `driver_date`, `vbios`, `driver_kind`, `driver_provider`, `driver_inf` | 3: «GPU [{#GPU_NAME}]: изменился артикул (замена видеокарты)», «…: изменился серийный номер (замена видеокарты)», «…: изменился UUID» |
 | Инвентарь: накопители (S/N, P/N, прошивки) | `hwmetrics.inv.discovery.disks` | 12: `model`, `manufacturer`, `part_number`, `serial`, `firmware`, `capacity`, `media_type`, `bus_type`, `interface`, `health_status`, `smart_status`, `power_on_hours` | 3: «Диск [{#DISK_MODEL}]: изменился артикул (замена накопителя)», «…: изменился серийный номер (замена накопителя)», «…: изменилась прошивка» |
 
 Все прототипы триггеров Inventory используют `change()<>0` по соответствующим ключам `hwmetrics.inv.*[{#ID}]`. История items — 1d, тренды — 0.
@@ -384,6 +403,6 @@
 - Температуры — °C (округление до 0.1/0.01 в зависимости от сенсора).
 - Напряжения — В, 3 знака.
 - Частоты — MHz, обороты — rpm, объёмы — GB (десятичные, 1024³).
-- `null` в JSON: числовые items — preprocessing `STR_REPLACE 'null' → '0'`, строковые — `'null' → ''`; булевы (`cooling.cpu_fan_present`, `cooling.pump_present`, `cooling.liquid_present`, `fan.running`) дополнительно `BOOL_TO_DECIMAL`.
+- `null` в JSON: числовые items — preprocessing `STR_REPLACE 'null' → '0'`, строковые — `'null' → ''`; булевы (`cooling.cpu_fan_present`, `cooling.pump_present`, `cooling.liquid_present`, `fan.running`, `gpu.basic_driver`) дополнительно `BOOL_TO_DECIMAL`.
 - JSONPath настроен с `error_handler: DISCARD_VALUE`: отсутствующий путь не превращается в ошибку item, а оставляет пустое значение.
 - Наличие данных State проверяется по `hwmetrics.collected_at`, Inventory — по `hwmetrics.inv.collected_at` (у master-items `history = 0`, поэтому их `lastclock` может быть `0`).

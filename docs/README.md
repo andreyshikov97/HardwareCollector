@@ -1,4 +1,4 @@
-# HwCollector 1.1.0 — аппаратные метрики Windows для Zabbix
+# HwCollector 1.1.1 — аппаратные метрики Windows для Zabbix
 
 **Автор:** Andrey Shikov
 
@@ -11,15 +11,16 @@
 триггеров — на русском языке; технические ключи `hwmetrics.*`, `hwmetrics.inv.*`
 и JSONPath остаются латинскими для совместимости.
 
-Версия 1.1.0 переведена на C#/.NET 10 LTS (single-file `.exe`:
+Версия 1.1.1 переведена на C#/.NET 10 LTS (single-file `.exe`:
 `hwcollector.exe`, `hwcollector-service.exe`, `hwcollector-setup.exe`) при
-сохранении внешнего контракта 1.0.3. Поставка — три равнозначных пакета:
-единый `HwCollector-Setup-1.1.0.exe` (108 810 794 Б, SHA256
-`290A36010CD16D81B0C2AD43929B86160E5C38561DACC23390E2E02C4CD5658F`), MSI
-`HwCollector-1.1.0-x64.msi` (107 212 800 Б, SHA256
-`BD826D776707EF5BC5C336AE5E39BFAB94631032F5D3EB00C750E4DE4E2D87E6`, WiX
-5.0.2) и Intune Win32 `HwCollector-1.1.0-x64.intunewin` (101 997 287 Б, SHA256
-`EC043D35B31F3D4F4101D450E9F70295DD56206524E753F8B67D94B13021C20B`).
+сохранении внешнего контракта 1.0.3; в 1.1.1 добавлена диагностика драйвера GPU
+(базовый драйвер Майкрософт vs драйвер производителя). Поставка — три
+равнозначных пакета: единый `HwCollector-Setup-1.1.1.exe` (108 817 450 Б, SHA256
+`747648029823A19DFCE001482F114FE3C207A522D2317835C9505F11663B1E90`), MSI
+`HwCollector-1.1.1-x64.msi` (107 216 896 Б, SHA256
+`6EFA7D93155332CE5E5C2D08C4BFCB9BC8C875AC216AAD7F9D48955B37BC78EA`, WiX 5.0.2)
+и Intune Win32 `HwCollector-1.1.1-x64.intunewin` (102 002 231 Б, SHA256
+`C4BE7F788246116FD9208CBAC7DA6C7E54F17387B1C31226EE8FA3B656867780`).
 Исходные скрипты на целевом ПК не требуются, планировщик задач Windows не
 используется; в состав поставки входят подписанный установщик драйвера PawnIO
 2.2.0 и `smartctl.exe` (smartmontools 7.5).
@@ -35,12 +36,19 @@
   вентиляторами, признак `cooling.cpu_fan_present`, помпа и признаки СЖО,
   SMART-статусы и счётчики, сводка `summary` и список `issues`. S/N, P/N,
   артикулы, прошивки и полные SMART-атрибуты в State не входят.
+  С 1.1.1 в разделе `gpus` есть диагностика драйвера: `driver_state`
+  (`none`/`basic`/`vendor`/`unknown`), `basic_driver_count`,
+  `vendor_driver_count`; у каждой карты — `driver_kind` (`vendor`/`basic`/
+  `remote`/`unknown`), `basic_driver`, `name_canonical`. Адаптер на базовом
+  драйвере Майкрософт (`Microsoft Basic Display Adapter`) остаётся в `gpus[]` и
+  `gpu_map`, а не отбрасывается; в `issues[]` появляется `gpu_basic_driver`.
 - **Контур Inventory (каждые 12 часов, `out\hw_inventory.json`, `schema=2`):**
   система (S/N, UUID), материнская плата (P/N, S/N, BIOS), профиль платформы
   (`platform` с производителем, моделью и платой), CPU (P/N, S/N, CPUID,
   частоты), модули RAM (производитель, P/N, S/N, SPD/рабочая частота,
   напряжение, слоты), GPU (производитель платы, P/N и источник, S/N, UUID,
-  PnP ID, VBIOS, драйверы), накопители (модель, производитель, P/N, S/N,
+  PnP ID, VBIOS, драйверы, а с 1.1.1 — `driver_kind`, `driver_provider`,
+  `driver_inf`, `basic_driver`, `name_canonical`), накопители (модель, производитель, P/N, S/N,
   прошивка, интерфейс, объём, тома, health/SMART-идентичность), а также
   8-символьные SHA-256-хеши конфигурации `config_hash`, `system_hash`,
   `motherboard_hash`, `cpu_hash`, `memory_hash`, `gpu_hash`, `storage_hash` и
@@ -52,12 +60,17 @@
   `thin_client` / `laptop` / `mini_pc` / `server` / `desktop` / `unknown`,
   `confidence` ∈ `high` / `medium` / `low`.
 - **Шаблоны Zabbix 7.0 / 7.4 / 8.0** (один источник, шесть YAML в поставке):
-  - `HwCollector Hardware State`: 77 item (master `hwmetrics.state.get` + 76
-    dependent), 20 триггеров, 8 LLD-правил, 41 прототип items, 21 прототип
-    триггеров, 22 макроса `{$HW.*}`;
-  - `HwCollector Hardware Inventory`: 48 item (master `hwmetrics.inventory.get`
-    + 47 dependent), 20 триггеров, 3 LLD-правила, 36 прототипов items,
-    8 прототипов триггеров, 3 макроса `{$HW.*}`.
+  - `HwCollector Hardware State`: 80 items (master `hwmetrics.state.get` + 79
+    dependent), 21 триггер, 8 LLD-правил, 43 прототипа items, 21 прототип
+    триггеров, 22 макроса `{$HW.*}`; в 1.1.1 добавлены `hwmetrics.gpu.driver_state`,
+    `hwmetrics.gpu.basic_count`, `hwmetrics.gpu.vendor_count`, прототипы
+    `driver_kind`/`basic_driver` и триггер «GPU работает на базовом драйвере
+    Майкрософт»;
+  - `HwCollector Hardware Inventory`: 51 item (master `hwmetrics.inventory.get`
+    + 50 dependent), 20 триггеров, 3 LLD-правила, 39 прототипов items,
+    8 прототипов триггеров, 3 макроса `{$HW.*}`; в 1.1.1 добавлены
+    `hwmetrics.inv.gpu.driver_state`/`basic_count`/`vendor_count` и прототипы
+    `driver_kind`, `driver_provider`, `driver_inf` (history 1d/0).
 
 ## Стенды
 
@@ -76,8 +89,11 @@
 | Zabbix | 8.0, `zabbix.example.local` | 8.0, `zabbix.example.local` |
 | Агент | Zabbix Agent 2, пассивные проверки, TCP 10050 | Zabbix Agent 2, пассивные проверки, TCP 10050 |
 
-Результат приёмочного прогона версии 1.0.3 (в 1.1.0 структура и значения
-воспроизведены golden-гейтом; отличается только `collector.version` = `1.1.0`):
+Результат приёмочного прогона версии 1.0.3 (в 1.1.x структура и значения
+воспроизведены golden-гейтом; отличается `collector.version`, а в 1.1.1 добавлены
+аддитивные метрики драйвера GPU; в шаблонах 1.1.1 — 131 шаблонный item: 80 State
++ 51 Inventory, и 21 триггер State; контрольные числа стендов 1.0.3 — 125
+шаблонных items):
 
 - **stand-01:** 314 items `hwmetrics.*` (125 шаблонных: 77 State +
   48 Inventory; 189 обнаруженных LLD: 107 State + 82 Inventory), 0 unsupported,
@@ -92,7 +108,7 @@
   11 399 Б; stand-02 — 10 308 Б и 9 512 Б. Длительность сбора: stand-01 —
   State 18,3 с, Inventory 16,1 с; stand-02 — 11,2 с и 11,3 с. Отдача из кэша
   через `GetState`/`GetInventory` — доли секунды (запуск exe).
-- Ключевые значения stand-01: `collector.version=1.0.3` (в 1.1.0 — `1.1.0`),
+- Ключевые значения stand-01: `collector.version=1.0.3` (в 1.1.0 — `1.1.0`, в 1.1.1 — `1.1.1`),
   `platform.kind=desktop`, `confidence=high`, `chassis_type=Desktop`,
   `chassis_code=3`, `board.chipset=Intel Z690`, `cooling.cpu_fan_present=1`,
   `cooling.cpu_fan_rpm=934`, `cooling.fans_total=7`, `cooling.fans_running=1`,
@@ -100,7 +116,7 @@
   `voltage.cmos=3.16`, `voltage.vcore=1.2`, `voltage.dimm=1.288`,
   `voltage.12v=12.168`, `voltage.5v=4.99`, `voltage.3v3=3.344`,
   `inv.config_hash=998f4f70e843be64`, `inv.components_total=10`.
-- Ключевые значения stand-02: `collector.version=1.0.3` (в 1.1.0 — `1.1.0`),
+- Ключевые значения stand-02: `collector.version=1.0.3` (в 1.1.0 — `1.1.0`, в 1.1.1 — `1.1.1`),
   `platform.kind=desktop`, `confidence=high`, `chassis_type=Desktop`,
   `chassis_code=3`, `board.chipset=Intel H77`,
   `cooling.cpu_fan_present=0`, `cooling.cpu_fan_rpm=0` (null → 0),
@@ -112,37 +128,37 @@
 
 ## Быстрый старт
 
-Скачать пакет 1.1.0 из **GitHub Releases** (артефакты сборки не хранятся в git;
+Скачать пакет 1.1.1 из **GitHub Releases** (артефакты сборки не хранятся в git;
 локальная сборка создаёт их в `dist\`) и скопировать в ASCII-путь (например,
 `C:\Dist`):
 
 | Пакет | Когда использовать |
 |---|---|
-| `HwCollector-1.1.0-x64.msi` | SCCM, Intune, GPO — централизованная доставка |
-| `HwCollector-1.1.0-x64.intunewin` | Intune Win32 app (внутри тот же MSI) |
-| `HwCollector-Setup-1.1.0.exe` | ручная установка и удаление без MSI |
+| `HwCollector-1.1.1-x64.msi` | SCCM, Intune, GPO — централизованная доставка |
+| `HwCollector-1.1.1-x64.intunewin` | Intune Win32 app (внутри тот же MSI) |
+| `HwCollector-Setup-1.1.1.exe` | ручная установка и удаление без MSI |
 
 Ручная установка от имени администратора:
 
 ```powershell
 cd C:\Dist
-.\HwCollector-Setup-1.1.0.exe
+.\HwCollector-Setup-1.1.1.exe
 ```
 
 Тихая установка и централизованное развёртывание:
 
 ```powershell
 # setup exe — параметры совместимы с 1.0.3
-.\HwCollector-Setup-1.1.0.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
+.\HwCollector-Setup-1.1.1.exe -Quiet -NoPause -StateIntervalMinutes 15 -InventoryIntervalHours 12
 
 # MSI (WiX 5.0.2): установка и удаление; major upgrade — тем же /i с новым MSI
-msiexec /i "HwCollector-1.1.0-x64.msi" /qn
-msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn REMOVEDATA=1
+msiexec /i "HwCollector-1.1.1-x64.msi" /qn
+msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn REMOVEDATA=1
 ```
 
 Правило обнаружения для Intune/SCCM: `HKLM\SOFTWARE\HwCollector\Install`,
-значение `Version` (String) = `1.1.0`; коды возврата `0`, `3010`, `1641` —
-успех. ProductCode 1.1.0 — `{EA1A75FC-F6E7-315E-AC71-A341352B8C32}` (выводится
+значение `Version` (String) = `1.1.1`; коды возврата `0`, `3010`, `1641` —
+успех. ProductCode 1.1.1 — `{15189946-0E72-1A5C-A80A-4E1A31576BB3}` (выводится
 из версии), UpgradeCode `{2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный.
 Подробности — раздел 9 [02-installation.md](02-installation.md).
 
@@ -176,7 +192,7 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 
 Обновление и миграция:
 
-- **с 1.0.3:** запустить пакет 1.1.0 (MSI — `msiexec /i`, либо setup exe) —
+- **с 1.0.3 / 1.1.0:** запустить пакет 1.1.1 (MSI — `msiexec /i`, либо setup exe) —
   служба останавливается, файлы обновляются, `config\hwcollector.json`
   сохраняется; `hwmetrics.conf` удаляется только если ссылается на коллектор
   этого каталога;
@@ -201,9 +217,25 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 | [06-roadmap.md](06-roadmap.md) | Масштабирование, развёртывание, ограничения, подписание exe и AV/EDR, план развития |
 | [07-development-plan.md](07-development-plan.md) | Согласованный план развития: 1.1 (C#/.NET и поставка) закрыта, 1.2 — новые датчики |
 | [08-golden-gate.md](08-golden-gate.md) | Golden JSON: снятие эталонов, автопроверка эквивалентности 1.0.3 → 1.1, обезличенные фикстуры |
-| [CHANGELOG.md](../CHANGELOG.md) | История версий 1.1.0, 1.0.3, 1.0.2, 1.0.1, 1.0.0 (для GitHub Releases) |
+| [CHANGELOG.md](../CHANGELOG.md) | История версий 1.1.1, 1.1.0, 1.0.3, 1.0.2, 1.0.1, 1.0.0 (для GitHub Releases) |
 
 ## Версии
+
+### 1.1.1 (25.12.2026)
+
+- **Диагностика драйвера GPU:** классификация по `Win32_PnPSignedDriver`
+  (`DeviceClass='DISPLAY'`): `driver_kind` (`vendor`/`basic`/`remote`/`unknown`),
+  `driver_state` (`none`/`basic`/`vendor`/`unknown`), `basic_driver`,
+  `name_canonical`, `basic_driver_count`/`vendor_driver_count`;
+  `driver_provider`/`driver_inf` в Inventory. Базовый адаптер Microsoft
+  (`Microsoft Basic Display Adapter`) остаётся в `gpus[]` и `gpu_map`
+  (`gpus.count = 1` на АРМ без драйвера Intel), issue `gpu_basic_driver`, ошибки
+  WMI GPU — в `collector.errors[]` (этап `gpu`); `gpu_hash` считается по
+  `name_canonical`. Шаблоны Zabbix дополнены метриками и триггером «GPU работает
+  на базовом драйвере Майкрософт» (State 80 items / 21 триггер / 43 прототипа;
+  Inventory 51 item / 39 прототипов). Артефакты и ProductCode —
+  `HwCollector-Setup-1.1.1.exe`, `HwCollector-1.1.1-x64.msi`,
+  `HwCollector-1.1.1-x64.intunewin` / `{15189946-0E72-1A5C-A80A-4E1A31576BB3}`.
 
 ### 1.1.0 (24.12.2026)
 
@@ -295,9 +327,9 @@ Zabbix Agent 2, выполняет самопроверку обоих ключ�
 ```
 HardwareCollector\
   dist\                      локальная сборка (не в git); готовый дистрибутив публикуется в GitHub Releases
-    HwCollector-Setup-1.1.0.exe      единый установочный/удаляющий пакет (108 810 794 Б)
-    HwCollector-1.1.0-x64.msi        MSI для SCCM/Intune/GPO (107 212 800 Б, WiX 5.0.2)
-    HwCollector-1.1.0-x64.intunewin  Intune Win32 app — обёртка MSI (101 997 287 Б)
+    HwCollector-Setup-1.1.1.exe      единый установочный/удаляющий пакет (108 817 450 Б)
+    HwCollector-1.1.1-x64.msi        MSI для SCCM/Intune/GPO (107 216 896 Б, WiX 5.0.2)
+    HwCollector-1.1.1-x64.intunewin  Intune Win32 app — обёртка MSI (102 002 231 Б)
     hwcollector.exe          коллектор .NET 10 (State/Inventory/GetState/GetInventory + legacy)
     hwcollector-service.exe  служба Windows, два независимых расписания
     hwcollector-setup.exe    установщик (вызывается setup/MSI)
@@ -307,27 +339,29 @@ HardwareCollector\
     tools\smartctl\smartctl.exe     smartctl 7.5 (smartmontools)
     zabbix_template_hwcollector_state.yaml      шаблон State (8.0) + копии *_7.4 / *_7.0
     zabbix_template_hwcollector_inventory.yaml  шаблон Inventory (8.0) + копии *_7.4 / *_7.0
-  src\HwCollector.ps1        главный сценарий коллектора (компилируется в hwcollector.exe)
-  src\service\HwCollectorService.cs  служба Windows (компилируется в hwcollector-service.exe)
-  src\lib\Common.ps1         конфигурация, логи, JSON, процессы
-  src\lib\Profiles.ps1       проекции State/Inventory (schema=2) и хеши конфигурации
-  src\lib\Smbios.ps1         разбор сырых таблиц SMBIOS (включая type 3 chassis)
-  src\lib\Sensors.Lhm.ps1    загрузка LibreHardwareMonitorLib и сенсоры
-  src\lib\Smart.ps1          SMART-провайдеры и расчёт ресурса
-  src\lib\Providers.ps1      платформа, инвентаризация, чипсет, GPU/RAM/диски/вентиляторы
-  deploy\setup.ps1           bootstrap единого установочного exe
-  deploy\install.ps1         установка (payload, tools, PawnIO, служба, UserParameter, самопроверка)
-  deploy\uninstall.ps1       удаление
-  deploy\zabbix_template_hwcollector_state.yaml      канонический шаблон State
-  deploy\zabbix_template_hwcollector_inventory.yaml  канонический шаблон Inventory
-  tests\build_exe.ps1        сборка exe, службы, payload.zip и setup exe (со staging tools\)
+  src\dotnet\HwCollector.Core\       JSON-хелперы, проекции schema=2, сборщик, классификация GPU
+  src\dotnet\HwCollector.Cli\        hwcollector.exe
+  src\dotnet\HwCollector.Service\    hwcollector-service.exe
+  src\dotnet\HwCollector.Installer\  hwcollector-setup.exe
+  src\wix\HwCollector.Msi\           MSI-пакет (WiX 5.0.2)
+  src\HwCollector.ps1, src\lib\      эталон 1.0.3 для golden-гейта и legacy-сборки
+  src\service\HwCollectorService.cs  служба 1.0.3 (эталон)
+  deploy\setup.ps1           bootstrap единого установочного exe 1.0.3
+  deploy\install.ps1         установка 1.0.3 (payload, tools, PawnIO, служба, UserParameter, самопроверка)
+  deploy\uninstall.ps1       удаление 1.0.3
+  deploy\zabbix_template_hwcollector_state.yaml      канонический шаблон State (+ копии *_7.4 / *_7.0)
+  deploy\zabbix_template_hwcollector_inventory.yaml  канонический шаблон Inventory (+ копии *_7.4 / *_7.0)
+  tests\build_dotnet.ps1     сборка .NET single-file exe, staging dist\, setup exe 1.1.1, smoke-тест
+  tests\build_msi.ps1        сборка MSI (WiX 5.0.2), ProductCode из версии
+  tests\build_intune.ps1     упаковка MSI в .intunewin (IntuneWinAppUtil.exe)
+  tests\build_exe.ps1        legacy-сборка 1.0.3 (PowerShell + ps2exe)
   tests\build_template.ps1   генерация, импорт и экспорт обоих шаблонов
-  tests\capture_golden.ps1   снятие локального golden-эталона 1.0.3 (все режимы)
+  tests\capture_golden.ps1   снятие локального golden-эталона (все режимы)
   tests\compare_golden.py    сверка old-vs-new golden JSON и аудит контракта
   tests\anonymize_golden.py  обезличивание эталона для публичных фикстур
   tests\test_golden_tools.py самопроверка инструментов golden JSON
   tests\fixtures\golden\sample\ обезличенный пример эталона (9 артефактов)
-  tools\template_source.json актуальная объектная модель шаблонов (1 088 204 Б)
+  tools\template_source.json актуальная объектная модель шаблонов (1 138 568 Б)
   tools\pawnio\PawnIO_setup.exe      копия PawnIO 2.2.0 для сборки payload
   tools\smartctl\smartctl.exe        smartctl 7.5 для сборки payload
   tools\downloads\           исходные дистрибутивы (LHM, PawnIO, smartmontools 7.5)
@@ -354,8 +388,8 @@ HardwareCollector\
   только при неполном нативном покрытии дисков; `nvidia-smi.exe` опционален.
 
 Жёстких ограничений по числу хостов в коде, шаблонах или установщике нет. Два
-контура снижают нагрузку: inventory-документ объёмом ~9,5–11,4 КБ и 48 items
-опрашивается раз в 12 часов, а state-документ (~10,3–13 КБ) и 77 items — раз в
+контура снижают нагрузку: inventory-документ объёмом ~9,5–11,4 КБ и 51 item
+опрашивается раз в 12 часов, а state-документ (~10,3–13 КБ) и 80 items — раз в
 15 минут. Интервалы задаются параметрами установщика `-StateIntervalMinutes` и
 `-InventoryIntervalHours`, секцией `Service` в `config\hwcollector.json` и
 макросами `{$HW.STATE.INTERVAL}` / `{$HW.INVENTORY.INTERVAL}`. Для тысяч
@@ -368,6 +402,11 @@ HardwareCollector\
   `*_7.4.yaml` / `*_7.0.yaml` отличаются только строкой версии в заголовке).
   Импорт проверен на стендах 7.4 и 8.0; живого стенда 7.0 нет — для него только
   генерация и статическая проверка.
+- Метрики драйвера GPU в 1.1.1 аддитивны: существующие поля JSON и ключи items
+  не меняются; адаптер на базовом драйвере Майкрософт (`Microsoft Basic Display
+  Adapter`) остаётся в `gpus[]`/`gpu_map` и получает `driver_kind = basic`,
+  `basic_driver = true`; `gpu_hash` считается по `name_canonical` (для `vendor` —
+  `name`, поэтому прежние хеши не меняются).
 - Матрица платформ: Intel Core i с 1-го поколения (LGA1156) и новее — полностью;
   LGA775 — частично (инвентарь, нативный SMART, чипсет; сенсоры SuperIO зависят
   от конкретной платы); ноутбуки HP, тонкие клиенты HP t520/t540, неттопы HP

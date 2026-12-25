@@ -1,4 +1,4 @@
-# Архитектура HwCollector 1.0.3 и 1.1.0
+# Архитектура HwCollector 1.0.3 и 1.1.x
 
 **Автор:** Andrey Shikov
 
@@ -16,10 +16,11 @@
 │ Коллектор (один внутренний документ → две проекции):                           │
 │   ├─ SMBIOS (GetSystemFirmwareTable, RSMB; типы 0/1/2/3/4/16/17)                │
 │   ├─ WMI/CIM (CPU, плата, BIOS, RAM, диски, тома, PnP)                         │
+│   ├─ Win32_PnPSignedDriver (DISPLAY): driver_kind (vendor/basic/remote/unknown) │
 │   ├─ LibreHardwareMonitorLib 0.9.6 + драйвер PawnIO (сенсоры SuperIO/EC)        │
 │   ├─ SMART: ATA WMI + LHM NVMe → smartctl (если нативного покрытия мало)      │
 │   ├─ nvidia-smi (опционально) и PerfDisk                                        │
-│   └─ Profiles.ps1: State (метрики/модели/платформа) | Inventory (S/N, P/N, …)   │
+│   └─ Projection: State (метрики/модели/платформа) | Inventory (S/N, P/N, …)     │
 │                                                                                 │
 │ Zabbix Agent 2                                                                  │
 │   UserParameter=hwmetrics.state.get     → hwcollector.exe -Mode GetState       │
@@ -31,11 +32,11 @@
                      ┌──────────▼──────────┐
                      │ Zabbix 8.0 / proxy  │
                      │ HwCollector State   │  master hwmetrics.state.get (TEXT, history=0)
-                     │  ├─ 76 dependent    │  JSONPath по out\hw_state.json
+                     │  ├─ 79 dependent    │  JSONPath по out\hw_state.json
                      │  ├─ 8 LLD-правил    │  диски/SATA/NVMe, GPU, RAM, вентиляторы, помпа
-                     │  └─ 41 триггер      │  20 общих + 21 прототип
+                     │  └─ 42 триггера     │  21 общий + 21 прототип
                      │ HwCollector Inventory│  master hwmetrics.inventory.get (TEXT, history=0)
-                     │  ├─ 47 dependent    │  JSONPath по out\hw_inventory.json
+                     │  ├─ 50 dependent    │  JSONPath по out\hw_inventory.json
                      │  ├─ 3 LLD-правила   │  RAM, GPU, накопители (S/N, P/N, артикулы)
                      │  └─ 28 триггеров    │  20 общих + 8 прототипов замены
                      └─────────────────────┘
@@ -50,14 +51,21 @@
 неттопов, драйвер PawnIO (сенсоры платы LHM) и `smartctl.exe` (SMART при
 неполном нативном покрытии дисков).
 
-## Архитектура 1.1.0: C#/.NET 10
+## Архитектура 1.1.x: C#/.NET 10
 
 В 1.1.0 коллектор, CLI, служба и установщик переписаны на C#/.NET 10 LTS
 (single-file, self-contained) с сохранением внешнего контракта 1.0.3. Схема
 данных, ключи `hwmetrics.*` / `hwmetrics.inv.*`, режимы, `config\hwcollector.json`,
 имя службы `HwCollector` и каталог `C:\ProgramData\HWCollector` не изменились;
 эквивалентность выводов подтверждена golden-гейтом
-([08-golden-gate.md](08-golden-gate.md)).
+([08-golden-gate.md](08-golden-gate.md)). В 1.1.1 добавлена аддитивная
+классификация драйвера GPU (`Win32_PnPSignedDriver`): `gpus.driver_state`,
+`gpus.gpus[].driver_kind` (`vendor`/`basic`/`remote`/`unknown`),
+`gpus.gpus[].basic_driver`, `name_canonical`, `basic_driver_count`,
+`vendor_driver_count`, `driver_provider`/`driver_inf` в Inventory; адаптер
+`Microsoft Basic Display Adapter` остаётся в `gpus[]`, issue `gpu_basic_driver`.
+Новые поля/items/триггер перечислены в [03-metrics.md](03-metrics.md) и
+[04-zabbix-template.md](04-zabbix-template.md).
 
 | Проект / каталог | Ответственность |
 |---|---|
@@ -66,24 +74,24 @@
 | `src\dotnet\HwCollector.Service` | `hwcollector-service.exe`: Windows-служба с двумя расписаниями (15 мин / 12 ч), политикой перезапуска и журналом `logs\hwcollector-service.log` |
 | `src\dotnet\HwCollector.Installer` | `hwcollector-setup.exe`: глаголы `install`/`prepare`/`deploy`/`configure`/`uninstall`/`uninstall-finish`, параметры 1.0.3, self-relocate из путей с кириллицей |
 | `src\wix\HwCollector.Msi` | MSI-пакет (WiX 5.0.2): `Package.wxs`, пять отложенных custom actions, сохранение параметров установки в `HKLM\SOFTWARE\HwCollector\Install` |
-| `tests\build_dotnet.ps1` | `dotnet publish` CLI/службы/установщика, staging `dist\`, сборка единого `HwCollector-Setup-1.1.0.exe`, smoke-тест |
+| `tests\build_dotnet.ps1` | `dotnet publish` CLI/службы/установщика, staging `dist\`, сборка единого `HwCollector-Setup-1.1.1.exe`, smoke-тест |
 | `tests\build_msi.ps1` | Сборка MSI через WiX CLI; `ProductCode` выводится из версии (`tests\msi_common.ps1`), `UpgradeCode` неизменен |
 | `tests\build_intune.ps1` | Упаковка MSI в `.intunewin` через `IntuneWinAppUtil.exe` (SHA256 в `tools\checksums.sha256`) |
 
-Состав поставки 1.1.0:
+Состав поставки 1.1.1:
 
 | Файл | Размер | SHA256 | Назначение |
 |---|---|---|---|
-| `HwCollector-Setup-1.1.0.exe` | 108 810 794 Б | `290A3601…CD5658F` | Единый установочный/удаляющий пакет |
-| `HwCollector-1.1.0-x64.msi` | 107 212 800 Б | `BD826D77…E2D87E6` | MSI для GPO/SCCM/Intune (WiX 5.0.2) |
-| `HwCollector-1.1.0-x64.intunewin` | 101 997 287 Б | `EC043D35…021C20B` | Intune Win32 app (обёртка MSI) |
-| `hwcollector.exe` | ~39,3 МБ | `C9DC44BB…6C2D218` | Коллектор и CLI (.NET 10 single-file) |
-| `hwcollector-service.exe` | ~37,9 МБ | `37114541…3BB3717` | Служба Windows (.NET 10 single-file) |
-| `hwcollector-setup.exe` | ~37,8 МБ | `168229B3…DC3E84D` | Установщик (вызывается setup/MSI) |
+| `HwCollector-Setup-1.1.1.exe` | 108 817 450 Б | `74764802…63B1E90` | Единый установочный/удаляющий пакет |
+| `HwCollector-1.1.1-x64.msi` | 107 216 896 Б | `6EFA7D93…7BC78EA` | MSI для GPO/SCCM/Intune (WiX 5.0.2) |
+| `HwCollector-1.1.1-x64.intunewin` | 102 002 231 Б | `C4BE7F78…6867780` | Intune Win32 app (обёртка MSI) |
+| `hwcollector.exe` | 39 284 927 Б | `268A72CF…A5B2C12` | Коллектор и CLI (.NET 10 single-file) |
+| `hwcollector-service.exe` | 37 917 384 Б | `478E7499…C943574` | Служба Windows (.NET 10 single-file) |
+| `hwcollector-setup.exe` | 37 753 779 Б | `13906473…1E7425D` | Установщик (вызывается setup/MSI) |
 
 MSI: `UpgradeCode {2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный,
-`ProductCode` детерминированно выводится из версии (`1.1.0` →
-`{EA1A75FC-F6E7-315E-AC71-A341352B8C32}`), поэтому работает `MajorUpgrade`
+`ProductCode` детерминированно выводится из версии (`1.1.1` →
+`{15189946-0E72-1A5C-A80A-4E1A31576BB3}`), поэтому работает `MajorUpgrade`
 (`afterInstallInitialize`). `config\hwcollector.json`, `out\` и `logs\` не
 принадлежат MSI и переживают upgrade/uninstall (кроме `REMOVEDATA=1`). Общий
 `hwmetrics.conf` удаляется, только если ссылается на коллектор этого каталога.
@@ -96,7 +104,7 @@ MSI: `UpgradeCode {2F1C8C31-9D4E-4B5F-9C2A-6B0E2E7A5D11}` постоянный,
 ## Поставка 1.0.3: скомпилированные exe
 
 > Раздел описывает исходную сборку 1.0.3 на PowerShell 5.1 + ps2exe;
-> в 1.1.0 она заменена на C#/.NET 10 (см. раздел выше), а скрипты
+> в 1.1.x она заменена на C#/.NET 10 (см. раздел выше), а скрипты
 > `tests\build_exe.ps1` и `deploy\*.ps1` остаются для сравнения и golden-гейта.
 
 На целевом ПК не требуется наличие PowerShell-скриптов: все исполняемые компоненты
@@ -341,11 +349,11 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
 - **Два независимых шаблона.** State содержит только переменные метрики и модели
   (опрос 15m), Inventory — идентификаторы и хеши (опрос 12h, history 1d, trends 0).
   Общие триггеры замены и пороговые триггеры не смешиваются с быстрыми метриками.
-- **Русские наименования.** Все отображаемые имена 125 items (77 State + 48
-  Inventory), 11 LLD-правил, 40 общих триггеров, 77 прототипов items и 29
-  прототипов триггеров — на русском языке; описания, opdata и описания макросов
-  также переведены. Технические ключи `hwmetrics.*`, `hwmetrics.inv.*` и JSONPath
-  остаются латинскими.
+- **Русские наименования.** Все отображаемые имена 131 item (80 State + 51
+  Inventory в шаблонах 1.1.1; 125 — в 1.0.3), 11 LLD-правил, 41 общего триггера,
+  82 прототипов items и 29 прототипов триггеров — на русском языке; описания,
+  opdata и описания макросов также переведены. Технические ключи `hwmetrics.*`,
+  `hwmetrics.inv.*` и JSONPath остаются латинскими.
 - **Раздельные master-items и префиксы.** `hwmetrics.state.get` обслуживает
   State-шаблон, `hwmetrics.inventory.get` — Inventory-шаблон; ключи Inventory
   начинаются с `hwmetrics.inv.*`, что исключает пересечения и позволяет вести
@@ -354,8 +362,8 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
   JSONPath с `DISCARD_VALUE` для отсутствующих путей. Для CHAR/TEXT выполняется
   `STR_REPLACE 'null' → ''`, для FLOAT/UNSIGNED — `STR_REPLACE 'null' → '0'`;
   булевы поля (`cooling.cpu_fan_present`, `cooling.pump_present`,
-  `cooling.liquid_present`, `fan.running`) дополнительно проходят
-  `BOOL_TO_DECIMAL`. Это защищает от ошибок `Value "null" is not suitable for
+  `cooling.liquid_present`, `fan.running`, `gpu.basic_driver`) дополнительно
+  проходят `BOOL_TO_DECIMAL`. Это защищает от ошибок `Value "null" is not suitable for
   Numeric` на любой платформе.
 - **LLD-карты.** Провайдеры и проекции формируют `storage_map`, `gpu_map`,
   `modules_map`, `fan_map` с безопасными ID (`disk0`, `gpu0`, `controller0_dimma2`,
@@ -393,9 +401,10 @@ DEBUG-строка `smartctl skipped: native SMART coverage (N ATA + M LHM) cove
 | `GetState`/`GetInventory` из кэша | доли секунды (запуск exe + чтение файла) |
 | Период State | 15 мин по умолчанию (`Service.StateIntervalMinutes`, 1..1440) |
 | Период Inventory | 12 ч по умолчанию (`Service.InventoryIntervalHours`, 1..168) |
-| Размер setup exe | 6 182 912 Б (~6,2 МБ; payload 6 152 760 Б встроен) |
-| Состав стенда stand-01 | 314 items `hwmetrics.*`: 125 шаблонных + 189 LLD; 109 триггеров HwCollector |
-| Состав стенда stand-02 | 260 items `hwmetrics.*`: 125 шаблонных + 135 LLD; 79 триггеров HwCollector |
+| Размер setup exe 1.0.3 | 6 182 912 Б (~6,2 МБ; payload 6 152 760 Б встроен) |
+| Размер setup exe 1.1.1 | 108 817 450 Б (~108,8 МБ, self-contained .NET 10) |
+| Состав стенда stand-01 (1.0.3) | 314 items `hwmetrics.*`: 125 шаблонных (в шаблонах 1.1.1 — 131: 80 State + 51 Inventory) + 189 LLD; 109 триггеров HwCollector (в 1.1.1 +1 триггер State) |
+| Состав стенда stand-02 (1.0.3) | 260 items `hwmetrics.*`: 125 шаблонных + 135 LLD; 79 триггеров HwCollector |
 
 Основное время уходит на LHM (инициализация и опрос сенсоров) и WMI/CIM. Если
 документ приблизится к 64 КБ, в первую очередь отключают `IncludeSmartAttributes`
