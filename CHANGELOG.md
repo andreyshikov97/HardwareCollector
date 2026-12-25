@@ -15,6 +15,8 @@
 
 ## [Unreleased]
 
+- Документация: уточнено поведение Zabbix при первом обнаружении Inventory LLD (RAM/GPU/диски) — зависимые items из прототипов получают значения только на следующем опросе master `hwmetrics.inventory.get` (до 12 ч), для немедленного заполнения нужен повторный Check now; добавлена диагностика пустых LLD-метрик и `cpu_fan_present = 0` на платах с обезличенными именами вентиляторов (`docs\02-installation.md`, `docs\04-zabbix-template.md`, `docs\05-operations.md`).
+
 ## [1.1.1] — 2026-12-25
 
 - **Определение драйвера GPU (исправление на АРМ `7700-W5343`, ASUS H81M-K / Intel HD Graphics 4400 без драйвера Intel):**

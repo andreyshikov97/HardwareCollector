@@ -412,7 +412,18 @@ Inventory — `hwmetrics.inv.gpu.driver_state`/`basic_count`/`vendor_count`,
   `hwmetrics.fan.rpm[...]`, `hwmetrics.inv.ram.serial[...]`,
   `hwmetrics.inv.gpu.pn[gpu0]`, `hwmetrics.inv.disk.firmware[disk3]`.
 
-Контрольные числа приёмки 1.0.3 (после Check now обоих master-items):
+**Важно (первое обнаружение LLD):** LLD-правила и прототипы Inventory —
+зависимые items от master `hwmetrics.inventory.get` (интервал 12 ч). При первом
+опросе master создаются обнаруженные items (`RAM [...]`, `Диск [...]`,
+`GPU [...]`), но их значения появляются только при следующем опросе master
+(до 12 ч): новые зависимые items не получают значение из уже обработанного
+опроса. Это поведение Zabbix (так же в 1.0.3), а не ошибка сбора. Чтобы
+заполнить их сразу, выполните Check now (`task.create`, `type: 6`) для
+`hwmetrics.inventory.get` **ещё раз** после появления LLD-items или дождитесь
+следующего цикла Inventory.
+
+Контрольные числа приёмки 1.0.3 (после Check now обоих master-items; для
+Inventory — повторный Check now после создания LLD-items):
 
 - **stand-01:** 314 items с ключами `hwmetrics.*` (125 шаблонных: 77 State + 48
   Inventory; 189 обнаруженных LLD: 107 State + 82 Inventory), 0 unsupported,
