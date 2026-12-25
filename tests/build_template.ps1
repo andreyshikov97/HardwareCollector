@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-    Builds the TWO Zabbix 8.0 templates for HwCollector 1.0.3:
+    Builds the TWO Zabbix 8.0 templates for HwCollector 1.1.1:
       1. "HwCollector Hardware State"     - variable metrics, models, sensors, SMART
                                             status from out\hw_state.json (UserParameter
                                             hwmetrics.state.get, every {$HW.STATE.INTERVAL});
@@ -371,6 +371,9 @@ Add-Item (New-DepItem -Name 'HwCollector: максимальная загруз�
 Add-Item (New-DepItem -Name 'HwCollector: максимальная температура GPU' -Key 'hwmetrics.gpu.temperature' -Path '$.summary.gpu_temperature_c' -Units $degC -Component 'gpu')
 Add-Item (New-DepItem -Name 'HwCollector: температура горячей точки GPU' -Key 'hwmetrics.gpu.hotspot' -Path '$.temperatures.gpu_hotspot_c' -Units $degC -Component 'gpu')
 Add-Item (New-DepItem -Name 'HwCollector: температура памяти GPU' -Key 'hwmetrics.gpu.memory_temperature' -Path '$.temperatures.gpu_memory_c' -Units $degC -Component 'gpu')
+Add-Item (New-DepItem -Name 'HwCollector: состояние драйвера GPU' -Key 'hwmetrics.gpu.driver_state' -Path '$.gpus.driver_state' -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -Heartbeat)
+Add-Item (New-DepItem -Name 'HwCollector: GPU на базовом драйвере Майкрософт' -Key 'hwmetrics.gpu.basic_count' -Path '$.gpus.basic_driver_count' -ValueType 'UNSIGNED' -Trends '0' -Component 'gpu')
+Add-Item (New-DepItem -Name 'HwCollector: GPU с драйвером производителя' -Key 'hwmetrics.gpu.vendor_count' -Path '$.gpus.vendor_driver_count' -ValueType 'UNSIGNED' -Trends '0' -Component 'gpu')
 
 # ---------------------------------------------------------------- storage aggregate + temps + voltages
 Add-Item (New-DepItem -Name 'HwCollector: всего дисков' -Key 'hwmetrics.storage.disks_total' -Path '$.storage.smart_summary.disks_total' -ValueType 'UNSIGNED' -Trends '0' -Component 'storage')
@@ -433,6 +436,8 @@ Add-Trigger (New-Trigger -Name 'HwCollector: высокая температур
     -Description 'Температура ядра GPU превышает {$HW.GPU.TEMP.MAX} °C по последнему сбору.')
 Add-Trigger (New-Trigger -Name 'HwCollector: критическая температура горячей точки GPU' -Expression ('last(/{0}/hwmetrics.gpu.hotspot)>{{$HW.GPU.HOTSPOT.MAX}}' -f $T) -Priority 'HIGH' -Component 'gpu' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
     -Description 'Температура горячей точки GPU превышает {$HW.GPU.HOTSPOT.MAX} °C. Проверьте охлаждение GPU и продув корпуса.')
+Add-Trigger (New-Trigger -Name 'HwCollector: GPU работает на базовом драйвере Майкрософт' -Expression ('last(/{0}/hwmetrics.gpu.basic_count)>0' -f $T) -Priority 'WARNING' -Component 'gpu' -Opdata 'GPU без драйвера: {ITEM.LASTVALUE1}' `
+    -Description 'Хотя бы один видеоадаптер использует базовый драйвер Майкрософт (Microsoft Basic Display Adapter): драйвер производителя (Intel/AMD/NVIDIA) не установлен или не загружен, поэтому недоступны датчики и метрики GPU. Установите драйвер графики производителя.')
 
 Add-Trigger (New-Trigger -Name 'HwCollector: высокая температура VRM' -Expression ('last(/{0}/hwmetrics.temperature.vrm)>{{$HW.VRM.TEMP.MAX}}' -f $T) -Priority 'WARNING' -Component 'motherboard' -Opdata 'Текущее: {ITEM.LASTVALUE1}' `
     -Description 'Температура VRM MOS превышает {$HW.VRM.TEMP.MAX} °C.')
@@ -559,6 +564,8 @@ $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: скорость вен
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: обороты вентилятора' -Key 'hwmetrics.gpu.item.fan_rpm[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.fan_speed_rpm') -ValueType 'UNSIGNED' -Units 'rpm' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: мощность' -Key 'hwmetrics.gpu.item.power[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.power_w') -Units 'W' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: тип VRAM' -Key 'hwmetrics.gpu.item.vram_type[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vram_type') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: тип драйвера' -Key 'hwmetrics.gpu.item.driver_kind[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_kind') -ValueType 'CHAR' -History '1d' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$gpuProtos += New-DepItemProto -Name 'GPU [{#GPU_NAME}]: базовый драйвер Майкрософт' -Key 'hwmetrics.gpu.item.basic_driver[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.basic_driver') -ValueType 'UNSIGNED' -Trends '0' -Component 'gpu' -LldName 'gpu' -LldValue '{#GPU_ID}' -Boolean
 $gpuRule = New-DiscoveryRule -Name 'Обнаружение GPU (сенсоры)' -Key 'hwmetrics.discovery.gpus' -Path '$.gpus.gpus' -Component 'gpu' `
     -Description 'Обнаруживает GPU и их сенсоры (загрузка, температуры, VRAM, вентиляторы, мощность).' -Macros @(
         (New-LldMacro '{#GPU_ID}' '$.id'),
@@ -653,12 +660,12 @@ $stateTemplate = [ordered]@{
     template    = $T
     name        = $T
     description = @"
-Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы и SMART-статусы HwCollector 1.0.3
+Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы, SMART-статусы и состояние драйвера GPU HwCollector 1.1.1
 (автор: Andrey Shikov; PowerShell 5.1 + LibreHardwareMonitor + нативный Windows SMART).
 Данные берутся из out\hw_state.json через UserParameter hwmetrics.state.get (режим hwcollector.exe -Mode GetState).
 
 Требования к наблюдаемому хосту:
-  * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
+  * HwCollector 1.1.1 установлен и служба Windows "HwCollector" запущена
   * Zabbix Agent 2 с UserParameter hwmetrics.state.get
   * TCP 10050 доступен с Zabbix Server
 
@@ -739,6 +746,11 @@ Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: напряжен
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: всего слотов RAM' -Key 'hwmetrics.inv.memory.slots_total' -Path '$.memory.slots_total' -ValueType 'UNSIGNED' -Component 'inventory.memory')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: занято слотов RAM' -Key 'hwmetrics.inv.memory.slots_used' -Path '$.memory.slots_used' -ValueType 'UNSIGNED' -Component 'inventory.memory')
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: свободно слотов RAM' -Key 'hwmetrics.inv.memory.slots_free' -Path '$.memory.slots_free' -ValueType 'UNSIGNED' -Component 'inventory.memory')
+
+# ---------------------------------------------------------------- GPU aggregate
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: состояние драйвера GPU' -Key 'hwmetrics.inv.gpu.driver_state' -Path '$.gpus.driver_state' -Component 'inventory.gpu' -Heartbeat)
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: GPU на базовом драйвере Майкрософт' -Key 'hwmetrics.inv.gpu.basic_count' -Path '$.gpus.basic_driver_count' -ValueType 'UNSIGNED' -Component 'inventory.gpu')
+Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: GPU с драйвером производителя' -Key 'hwmetrics.inv.gpu.vendor_count' -Path '$.gpus.vendor_driver_count' -ValueType 'UNSIGNED' -Component 'inventory.gpu')
 
 # ---------------------------------------------------------------- configuration hashes and counters
 Add-InvItem (New-InvItem -Name 'HwCollector Инвентарь: хеш конфигурации оборудования' -Key 'hwmetrics.inv.config_hash' -Path '$.inventory.config_hash' -Component 'inventory.hash')
@@ -854,6 +866,9 @@ $invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: версия драйв�
 $invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: версия драйвера Windows' -Key 'hwmetrics.inv.gpu.driver_windows[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_version_windows') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: дата драйвера' -Key 'hwmetrics.inv.gpu.driver_date[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_date') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: версия VBIOS' -Key 'hwmetrics.inv.gpu.vbios[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.vbios_version') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: тип драйвера' -Key 'hwmetrics.inv.gpu.driver_kind[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_kind') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: поставщик драйвера' -Key 'hwmetrics.inv.gpu.driver_provider[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_provider') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
+$invGpuProtos += New-InvProto -Name 'GPU [{#GPU_NAME}]: INF драйвера' -Key 'hwmetrics.inv.gpu.driver_inf[{#GPU_ID}]' -Path ('$.gpus.gpu_map.{#GPU_ID}.driver_inf') -Component 'inventory.gpu' -LldName 'gpu' -LldValue '{#GPU_ID}'
 $invGpuRule = New-DiscoveryRule -Name 'Инвентарь: GPU (S/N, P/N, UUID, VBIOS)' -Key 'hwmetrics.inv.discovery.gpus' -Path '$.gpus.gpus' -Component 'inventory.gpu' -MasterKey 'hwmetrics.inventory.get' `
     -Description 'Обнаруживает GPU для инвентаризации (P/N, S/N, UUID, VBIOS, драйвер) и триггеров замены.' -Macros @(
         (New-LldMacro '{#GPU_ID}' '$.id'),
@@ -910,12 +925,12 @@ $inventoryTemplate = [ordered]@{
     template    = $TI
     name        = $TI
     description = @"
-Инвентаризация оборудования HwCollector 1.0.3: серийные номера (S/N), парт-номера (P/N), артикулы,
+Инвентаризация оборудования HwCollector 1.1.1: серийные номера (S/N), парт-номера (P/N), артикулы,
 прошивки, объёмы и хеши конфигурации. Данные берутся из out\hw_inventory.json через UserParameter
 hwmetrics.inventory.get (режим hwcollector.exe -Mode GetInventory) и обновляются дважды в сутки ({$HW.INVENTORY.INTERVAL}).
 
 Требования к наблюдаемому хосту:
-  * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
+  * HwCollector 1.1.1 установлен и служба Windows "HwCollector" запущена
   * Zabbix Agent 2 с UserParameter hwmetrics.inventory.get
   * TCP 10050 доступен с Zabbix Server
 

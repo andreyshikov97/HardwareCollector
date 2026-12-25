@@ -85,6 +85,74 @@ public static class HardwareProviders
         ["103C"] = "HP", ["17AA"] = "Lenovo", ["104D"] = "Sony", ["106B"] = "Apple",
     };
 
+    // Generic (non-vendor) display drivers ship with Windows itself. The device
+    // name is localized, so classification relies on the signed-driver INF and
+    // provider first and only then on a name pattern (English + Russian).
+    private static readonly HashSet<string> GenericDisplayInfs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "display.inf", "basicdisplay.inf", "vga.inf", "vgasave.inf",
+    };
+
+    private static readonly Regex GenericDisplayName = new(
+        "Microsoft Basic Display|Basic Display Adapter|Standard VGA|Базовый видеоадаптер|Базовый адаптер дисплея|Стандартный VGA",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex RemoteDisplayName = new(
+        "Remote Display|Parsec|Citrix|VMware SVGA|VirtualBox|Hyper-V|Virtual Display|Удаленн\\w* отображени",
+        RegexOptions.IgnoreCase);
+
+    private sealed record DisplayDriver(string Provider, string Inf);
+
+    /// <summary>
+    /// Signed display drivers by device id. Lets the collector tell a vendor GPU
+    /// driver apart from the in-box Microsoft basic/remote one without relying
+    /// on the localized device name.
+    /// </summary>
+    private static Dictionary<string, DisplayDriver> GetDisplayDrivers()
+    {
+        var map = new Dictionary<string, DisplayDriver>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var row in Wmi.Query(@"root\cimv2",
+                "SELECT DeviceID, DriverProviderName, InfName FROM Win32_PnPSignedDriver WHERE DeviceClass='DISPLAY'"))
+            {
+                var deviceId = row.Text("DeviceID");
+                if (deviceId.Length == 0) { continue; }
+                map[deviceId] = new DisplayDriver(row.Text("DriverProviderName"), row.Text("InfName"));
+            }
+        }
+        catch { }
+        return map;
+    }
+
+    /// <summary>
+    /// "vendor" - a real GPU driver; "basic" - in-box Microsoft basic display
+    /// driver (no vendor driver installed); "remote" - virtual/RDP adapter.
+    /// </summary>
+    private static string ClassifyDisplayDriver(string name, string pnp, DisplayDriver? driver)
+    {
+        var inf = driver?.Inf ?? string.Empty;
+        var provider = driver?.Provider ?? string.Empty;
+        if (RemoteDisplayName.IsMatch(name) ||
+            inf.Equals("rdpidd.inf", StringComparison.OrdinalIgnoreCase) ||
+            inf.Equals("indirectkmd.inf", StringComparison.OrdinalIgnoreCase) ||
+            pnp.StartsWith(@"SWD\REMOTEDISPLAYENUM", StringComparison.OrdinalIgnoreCase))
+        {
+            return "remote";
+        }
+        if (GenericDisplayInfs.Contains(inf)) { return "basic"; }
+        if (GenericDisplayName.IsMatch(name)) { return "basic"; }
+        if (provider.Equals("Microsoft", StringComparison.OrdinalIgnoreCase) && inf.Length > 0) { return "basic"; }
+        if (inf.Length > 0) { return "vendor"; }
+        return "unknown";
+    }
+
+    /// <summary>Language-independent name used for hashing.</summary>
+    private static string CanonicalGpuName(string name, string driverKind)
+    {
+        return driverKind == "basic" ? "Microsoft Basic Display Adapter" : name;
+    }
+
     private static string? PciVendorName(string? vendorId)
     {
         if (string.IsNullOrEmpty(vendorId)) { return null; }
@@ -181,10 +249,21 @@ public static class HardwareProviders
             controllers = Wmi.Query(@"root\cimv2",
                 "SELECT Name, PNPDeviceID, AdapterCompatibility, AdapterRAM, DriverVersion, DriverDate FROM Win32_VideoController");
         }
-        catch
+        catch (Exception ex)
         {
-            return new JsonObject { ["count"] = 0, ["gpus"] = gpus, ["gpu_map"] = gpuMap };
+            // An empty list without a reason is indistinguishable from "no GPU".
+            return new JsonObject
+            {
+                ["count"] = 0,
+                ["gpus"] = gpus,
+                ["gpu_map"] = gpuMap,
+                ["driver_state"] = "unknown",
+                ["vendor_driver_count"] = 0,
+                ["basic_driver_count"] = 0,
+                ["error"] = ex.Message,
+            };
         }
+        var drivers = GetDisplayDrivers();
 
         var nvidia = GetNvidiaSmiData(nvidiaSmiPath);
         var lhmGpus = new List<LhmHardwareRecord>();
@@ -194,12 +273,21 @@ public static class HardwareProviders
         }
         var usedLhmNames = new List<string>();
         var index = 0;
+        var vendorDriverCount = 0;
+        var basicDriverCount = 0;
         foreach (var controller in controllers)
         {
             var name = HwPowerShell.RealString(controller.Text("Name"));
             if (name is null) { continue; }
-            if (Regex.IsMatch(name, "Microsoft Basic Display|Remote Display|Parsec|Citrix|VMware SVGA|VirtualBox|Hyper-V", RegexOptions.IgnoreCase)) { continue; }
             var pnp = controller.Text("PNPDeviceID");
+            var driver = drivers.TryGetValue(pnp, out var found) ? found : null;
+            var driverKind = ClassifyDisplayDriver(name, pnp, driver);
+            // Remote/virtual adapters are not hardware. Adapters on the in-box
+            // Microsoft driver stay visible, so "no vendor driver installed" is
+            // distinguishable from "no display adapter at all".
+            if (driverKind == "remote") { continue; }
+            if (driverKind == "vendor") { vendorDriverCount++; }
+            else if (driverKind == "basic") { basicDriverCount++; }
             string? vendorId = null, deviceId = null, subVendor = null, subDevice = null;
             var pnpMatch = Regex.Match(pnp, "VEN_([0-9A-F]{4})&DEV_([0-9A-F]{4})&SUBSYS_([0-9A-F]{8})", RegexOptions.IgnoreCase);
             if (pnpMatch.Success)
@@ -332,12 +420,32 @@ public static class HardwareProviders
                 ["fan_speed_rpm"] = HwPowerShell.N(HwPowerShell.Round(fanRpm, 0)),
                 ["power_w"] = HwPowerShell.N(HwPowerShell.Round(power, 2)),
                 ["virtual"] = Regex.IsMatch(name, "Virtual|VMware|Hyper-V|Parsec", RegexOptions.IgnoreCase),
+                // Driver state: "vendor" = real GPU driver, "basic" = in-box
+                // Microsoft basic display driver, "unknown" = driver not found.
+                ["driver_kind"] = driverKind,
+                ["basic_driver"] = driverKind == "basic",
+                ["driver_provider"] = HwPowerShell.S(HwPowerShell.RealString(driver?.Provider)),
+                ["driver_inf"] = HwPowerShell.S(HwPowerShell.RealString(driver?.Inf)),
+                ["name_canonical"] = CanonicalGpuName(name, driverKind),
             };
             gpus.Add(gpu);
             gpuMap["gpu" + index] = gpu.DeepClone();
             index++;
         }
-        return new JsonObject { ["count"] = gpus.Count, ["gpus"] = gpus, ["gpu_map"] = gpuMap };
+        // Summary flag: "vendor" only when every adapter has a vendor driver,
+        // "basic" when at least one adapter runs on the in-box driver.
+        var driverState = gpus.Count == 0
+            ? "none"
+            : basicDriverCount > 0 ? "basic" : vendorDriverCount > 0 ? "vendor" : "unknown";
+        return new JsonObject
+        {
+            ["count"] = gpus.Count,
+            ["gpus"] = gpus,
+            ["gpu_map"] = gpuMap,
+            ["driver_state"] = driverState,
+            ["vendor_driver_count"] = vendorDriverCount,
+            ["basic_driver_count"] = basicDriverCount,
+        };
     }
 
     public static JsonObject GetCoolingInfo(LhmSnapshot? sensors, int maxFanRpm, JsonObject? platform)

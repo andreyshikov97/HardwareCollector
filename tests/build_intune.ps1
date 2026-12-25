@@ -10,18 +10,18 @@
 
     Usage:
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_intune.ps1
-      powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_intune.ps1 -Package dist\HwCollector-Setup-1.1.0.exe
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_intune.ps1 -Package dist\HwCollector-Setup-1.1.1.exe
 
     Output:
-      dist\HwCollector-1.1.0-x64.intunewin        (for the MSI, default)
-      dist\HwCollector-Setup-1.1.0.intunewin      (for the setup bundle)
+      dist\HwCollector-1.1.1-x64.intunewin        (for the MSI, default)
+      dist\HwCollector-Setup-1.1.1.intunewin      (for the setup bundle)
 
     Intune Win32 app settings for the MSI package:
-      Install command:    msiexec /i "HwCollector-1.1.0-x64.msi" /qn
-      Uninstall command:  msiexec /x "{EA1A75FC-F6E7-315E-AC71-A341352B8C32}" /qn
+      Install command:    msiexec /i "HwCollector-1.1.1-x64.msi" /qn
+      Uninstall command:  msiexec /x "{15189946-0E72-1A5C-A80A-4E1A31576BB3}" /qn
       Install behavior:   System
       Detection rule:     Registry HKLM\SOFTWARE\HwCollector\Install, value
-                          Version (String) equals 1.1.0 (or MSI product code)
+                          Version (String) equals 1.1.1 (or MSI product code)
       Return codes:       0, 3010, 1641 success
 
     The ProductCode is derived from the version (tests\msi_common.ps1,
@@ -29,15 +29,15 @@
     embedded in the Detection.xml of the .intunewin package.
 
     SCCM can import the same MSI as a Windows Installer deployment type
-    (detection: HKLM\SOFTWARE\HwCollector\Install\Version = 1.1.0); the setup
+    (detection: HKLM\SOFTWARE\HwCollector\Install\Version = 1.1.1); the setup
     bundle can be used as a Script Installer deployment type with the same
-    detection rule and "HwCollector-Setup-1.1.0.exe -Quiet -NoPause" as the
+    detection rule and "HwCollector-Setup-1.1.1.exe -Quiet -NoPause" as the
     install command.
 #>
 [CmdletBinding()]
 param(
     [string]$Package,
-    [string]$Version = '1.1.0',
+    [string]$Version = '1.1.1',
     [string]$OutputDir,
     [string]$IntuneToolPath,
     [switch]$SkipToolHashCheck

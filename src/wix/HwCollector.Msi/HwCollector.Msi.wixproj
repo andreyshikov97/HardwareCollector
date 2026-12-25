@@ -3,11 +3,11 @@
   <PropertyGroup>
     <OutputType>Package</OutputType>
     <Platform>x64</Platform>
-    <ProductVersion Condition="'$(ProductVersion)' == ''">1.1.0</ProductVersion>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.1.1</ProductVersion>
     <!-- Keep in sync with tests\build_msi.ps1 (Get-HwMsiProductCode): every
          version needs its own ProductCode, UpgradeCode stays the same. The
-         default matches 1.1.0 so plain `dotnet build` keeps working. -->
-    <ProductCode Condition="'$(ProductCode)' == ''">EA1A75FC-F6E7-315E-AC71-A341352B8C32</ProductCode>
+         default matches 1.1.1 so plain `dotnet build` keeps working. -->
+    <ProductCode Condition="'$(ProductCode)' == ''">15189946-0E72-1A5C-A80A-4E1A31576BB3</ProductCode>
     <OutputName>HwCollector-$(ProductVersion)</OutputName>
     <DistDir Condition="'$(DistDir)' == ''">$(MSBuildProjectDirectory)\..\..\..\dist</DistDir>
     <DefineConstants>ProductVersion=$(ProductVersion);ProductCode=$(ProductCode);DistDir=$(DistDir)</DefineConstants>

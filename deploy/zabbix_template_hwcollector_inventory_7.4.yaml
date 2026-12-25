@@ -8,12 +8,12 @@ zabbix_export:
       template: 'HwCollector Hardware Inventory'
       name: 'HwCollector Hardware Inventory'
       description: |
-        Инвентаризация оборудования HwCollector 1.0.3: серийные номера (S/N), парт-номера (P/N), артикулы,
+        Инвентаризация оборудования HwCollector 1.1.1: серийные номера (S/N), парт-номера (P/N), артикулы,
         прошивки, объёмы и хеши конфигурации. Данные берутся из out\hw_inventory.json через UserParameter
         hwmetrics.inventory.get (режим hwcollector.exe -Mode GetInventory) и обновляются дважды в сутки ({.INVENTORY.INTERVAL}).
         
         Требования к наблюдаемому хосту:
-          * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
+          * HwCollector 1.1.1 установлен и служба Windows "HwCollector" запущена
           * Zabbix Agent 2 с UserParameter hwmetrics.inventory.get
           * TCP 10050 доступен с Zabbix Server
         
@@ -629,6 +629,69 @@ zabbix_export:
               tags:
                 - tag: component
                   value: inventory.count
+        - uuid: fb873f57c85248f0ae0e1dad1b3d0623
+          name: 'HwCollector Инвентарь: GPU на базовом драйвере Майкрософт'
+          type: DEPENDENT
+          key: hwmetrics.inv.gpu.basic_count
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.basic_driver_count
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.gpu
+        - uuid: 723b5f59047646cda290319248552827
+          name: 'HwCollector Инвентарь: состояние драйвера GPU'
+          type: DEPENDENT
+          key: hwmetrics.inv.gpu.driver_state
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.driver_state
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.gpu
+        - uuid: 9dbbfadb06f64c9a9cbd3e9878ab4dd2
+          name: 'HwCollector Инвентарь: GPU с драйвером производителя'
+          type: DEPENDENT
+          key: hwmetrics.inv.gpu.vendor_count
+          history: 1d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.vendor_driver_count
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.inventory.get
+          tags:
+            - tag: component
+              value: inventory.gpu
         - uuid: 765fd548889a47d58d2452254865583d
           name: 'HwCollector Инвентарь: GPU'
           type: DEPENDENT
@@ -1542,6 +1605,72 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.gpus.gpu_map.{#GPU_ID}.driver_date'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: d9551976862b4238a13d3485dc7e925f
+              name: 'GPU [{#GPU_NAME}]: INF драйвера'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.driver_inf[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_inf'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 8b61d3068ef44cbc91c835fac58a9154
+              name: 'GPU [{#GPU_NAME}]: тип драйвера'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.driver_kind[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_kind'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.inventory.get
+              tags:
+                - tag: component
+                  value: inventory.gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: d462ee1c230d4521bd836058d1fbb1a4
+              name: 'GPU [{#GPU_NAME}]: поставщик драйвера'
+              type: DEPENDENT
+              key: 'hwmetrics.inv.gpu.driver_provider[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_provider'
                   error_handler: DISCARD_VALUE
                 - type: STR_REPLACE
                   parameters:

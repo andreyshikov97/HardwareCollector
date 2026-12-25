@@ -18,11 +18,11 @@ namespace HwCollector.Core.Common;
 /// </summary>
 public static class HwPowerShell
 {
-    public const string CollectorVersion = "1.1.0";
+    public const string CollectorVersion = "1.1.1";
 
     private static readonly string[] Placeholders =
     [
-        "", "to be filled by o.e.m.", "to be filled by oem", "default string",
+        "", "to be filled by o.e.m.", "to be filled by oem", "fill by oem", "default string",
         "system serial number", "system manufacturer", "system product name",
         "not specified", "not applicable", "not available", "none", "n/a", "na",
         "unknown", "oem", "o.e.m.", "0123456789", "1234567890", "00000000",

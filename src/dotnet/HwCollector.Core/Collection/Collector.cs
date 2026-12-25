@@ -210,6 +210,11 @@ public static class Collector
             }
             gpus = HardwareProviders.GetGpuInfo(sensors, smiPath);
             document["gpus"] = gpus;
+            var gpuError = HwPowerShell.JsonString(gpus["error"]);
+            if (!string.IsNullOrEmpty(gpuError))
+            {
+                AddError(errors, "gpu", gpuError);
+            }
         }
         catch (Exception ex)
         {
@@ -219,6 +224,9 @@ public static class Collector
                 ["count"] = 0,
                 ["gpus"] = new JsonArray(),
                 ["gpu_map"] = new JsonObject(),
+                ["driver_state"] = "unknown",
+                ["vendor_driver_count"] = 0,
+                ["basic_driver_count"] = 0,
                 ["error"] = ex.Message,
             };
         }
@@ -366,6 +374,14 @@ public static class Collector
         if (gpuTemp is not null && gpuTemp.Value >= 85)
         {
             AddIssue(issues, "gpu_temp_high", "warning", $"GPU temperature is {gpuTemp.Value} C.");
+        }
+        var gpuBasicCount = gpus is not null
+            ? HwPowerShell.ToInt(HwPowerShell.JsonDouble(gpus["basic_driver_count"]))
+            : null;
+        if (gpuBasicCount is not null && gpuBasicCount.Value > 0)
+        {
+            AddIssue(issues, "gpu_basic_driver", "warning",
+                $"{gpuBasicCount.Value} GPU(s) run on the Microsoft Basic Display Adapter; the vendor graphics driver is not installed.");
         }
         if (diskTempMax is not null && diskTempMax.Value >= 65)
         {

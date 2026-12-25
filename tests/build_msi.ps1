@@ -9,7 +9,7 @@
       powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\build_msi.ps1
 
     Output:
-      dist\HwCollector-1.1.0-x64.msi
+      dist\HwCollector-1.1.1-x64.msi
 
     The MSI installs the files into C:\ProgramData\HWCollector (override with
     TARGETROOT=...) and delegates service registration, configuration merge,
@@ -20,7 +20,7 @@
 param(
     [string]$OutputDir,
     [string]$DotnetPath,
-    [string]$Version = '1.1.0',
+    [string]$Version = '1.1.1',
     [string]$ProductCode,
     [string]$DistDir,
     [switch]$SkipDistCheck

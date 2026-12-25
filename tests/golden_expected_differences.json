@@ -1,2 +1,14 @@
 [
+  {
+    "pattern": "^gpus\\.(?:gpus\\[[^\\]]*\\]|gpu_map\\.[^.]+)\\.(?:driver_kind|basic_driver|name_canonical)$",
+    "reason": "1.1.1: additive GPU driver-state classification and locale-independent canonical name"
+  },
+  {
+    "pattern": "^gpus\\.(?:gpus\\[[^\\]]*\\]|gpu_map\\.[^.]+)\\.(?:driver_provider|driver_inf)$",
+    "reason": "1.1.1: additive GPU signed-driver provider/INF (inventory and legacy schema=1)"
+  },
+  {
+    "pattern": "^gpus\\.(?:driver_state|vendor_driver_count|basic_driver_count)$",
+    "reason": "1.1.1: additive GPU driver summary fields"
+  }
 ]

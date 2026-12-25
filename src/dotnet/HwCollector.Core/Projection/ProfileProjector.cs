@@ -35,6 +35,9 @@ public static class ProfileProjector
         "vram_total_mb", "vram_used_mb", "vram_used_pct", "vram_type", "load_pct",
         "temperature_c", "hotspot_c", "memory_temp_c", "fan_speed_pct",
         "fan_speed_rpm", "power_w", "virtual",
+        // Additive 1.1.1 fields: driver state (locale-independent) and
+        // canonical name used for hashing.
+        "driver_kind", "basic_driver", "name_canonical",
     ];
 
     private static readonly string[] StateDiskFields =
@@ -117,6 +120,10 @@ public static class ProfileProjector
         "pn_source", "serial_number", "uuid", "pnp_device_id", "vram_total_mb",
         "vram_type", "driver_version", "driver_version_windows", "driver_date",
         "vbios_version", "virtual",
+        // Additive 1.1.1 fields: driver state and WHERE the driver came from
+        // (inventory keeps provider/INF; state only the classification).
+        "driver_kind", "basic_driver", "driver_provider", "driver_inf",
+        "name_canonical",
     ];
 
     private static readonly string[] InventoryDiskFields =
@@ -182,6 +189,9 @@ public static class ProfileProjector
             ["count"] = gpuProjection.Items.Count,
             ["gpus"] = gpuProjection.Items,
             ["gpu_map"] = gpuProjection.Map,
+            ["driver_state"] = HwJson.Field(HwJson.Field(document, "gpus"), "driver_state")?.DeepClone(),
+            ["vendor_driver_count"] = HwJson.Field(HwJson.Field(document, "gpus"), "vendor_driver_count")?.DeepClone(),
+            ["basic_driver_count"] = HwJson.Field(HwJson.Field(document, "gpus"), "basic_driver_count")?.DeepClone(),
         };
 
         // Storage: model, capacity, health and runtime counters; no serial/firmware/attributes.
@@ -276,6 +286,9 @@ public static class ProfileProjector
             ["count"] = gpuProjection.Items.Count,
             ["gpus"] = gpuProjection.Items,
             ["gpu_map"] = gpuProjection.Map,
+            ["driver_state"] = HwJson.Field(HwJson.Field(document, "gpus"), "driver_state")?.DeepClone(),
+            ["vendor_driver_count"] = HwJson.Field(HwJson.Field(document, "gpus"), "vendor_driver_count")?.DeepClone(),
+            ["basic_driver_count"] = HwJson.Field(HwJson.Field(document, "gpus"), "basic_driver_count")?.DeepClone(),
         };
 
         // Storage inventory: model, P/N, S/N, firmware, capacity, SMART identity/health.
@@ -308,10 +321,23 @@ public static class ProfileProjector
             .OrderBy(module => HwJson.ScalarString(HwJson.Field(module, "id")) ?? string.Empty, StringComparer.Ordinal)
             .Select(module => JoinHashParts(module, "id", "slot", "size_gb", "type", "form_factor",
                 "manufacturer", "part_number", "serial_number"));
+        // Hash the canonical GPU name so a localized in-box display adapter
+        // name ("Базовый видеоадаптер (Майкрософт)" vs "Microsoft Basic Display
+        // Adapter") does not change gpu_hash/config_hash across UI languages.
         var gpuLines = ProjectedItems(inventory["gpus"]!["gpus"])
             .OrderBy(gpu => HwJson.AsInt(HwJson.Field(gpu, "index")) ?? 0)
-            .Select(gpu => JoinHashParts(gpu, "index", "name", "vendor", "board_partner", "pn",
-                "serial_number", "uuid", "vram_total_mb", "vram_type"));
+            .Select(gpu =>
+            {
+                var canonicalName = HwJson.Field(gpu, "name_canonical") ?? HwJson.Field(gpu, "name");
+                var parts = new List<string>
+                {
+                    HashPart(HwJson.Field(gpu, "index")),
+                    HashPart(canonicalName),
+                };
+                parts.AddRange(new[] { "vendor", "board_partner", "pn", "serial_number", "uuid",
+                    "vram_total_mb", "vram_type" }.Select(name => HashPart(HwJson.Field(gpu, name))));
+                return string.Join('|', parts);
+            });
         var diskLines = ProjectedItems(inventory["storage"]!["disks"])
             .OrderBy(disk => HwJson.AsInt(HwJson.Field(disk, "index")) ?? 0)
             .Select(disk => JoinHashParts(disk, "index", "model", "part_number", "serial_number",

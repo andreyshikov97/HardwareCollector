@@ -8,12 +8,12 @@ zabbix_export:
       template: 'HwCollector Hardware State'
       name: 'HwCollector Hardware State'
       description: |
-        Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы и SMART-статусы HwCollector 1.0.3
+        Переменные метрики, модели узлов, сенсоры, температуры, напряжения, вентиляторы, SMART-статусы и состояние драйвера GPU HwCollector 1.1.1
         (автор: Andrey Shikov; PowerShell 5.1 + LibreHardwareMonitor + нативный Windows SMART).
         Данные берутся из out\hw_state.json через UserParameter hwmetrics.state.get (режим hwcollector.exe -Mode GetState).
         
         Требования к наблюдаемому хосту:
-          * HwCollector 1.0.3 установлен и служба Windows "HwCollector" запущена
+          * HwCollector 1.1.1 установлен и служба Windows "HwCollector" запущена
           * Zabbix Agent 2 с UserParameter hwmetrics.state.get
           * TCP 10050 доступен с Zabbix Server
         
@@ -724,6 +724,36 @@ zabbix_export:
           tags:
             - tag: component
               value: cpu
+        - uuid: 881adfb85f724a1e89f2c1b6e03ef012
+          name: 'HwCollector: GPU на базовом драйвере Майкрософт'
+          type: DEPENDENT
+          key: hwmetrics.gpu.basic_count
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.basic_driver_count
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: gpu
+          triggers:
+            - uuid: 5df2607569c04760b67f32b0a9c26616
+              expression: 'last(/HwCollector Hardware State/hwmetrics.gpu.basic_count)>0'
+              name: 'HwCollector: GPU работает на базовом драйвере Майкрософт'
+              opdata: 'GPU без драйвера: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Хотя бы один видеоадаптер использует базовый драйвер Майкрософт (Microsoft Basic Display Adapter): драйвер производителя (Intel/AMD/NVIDIA) не установлен или не загружен, поэтому недоступны датчики и метрики GPU. Установите драйвер графики производителя.'
+              tags:
+                - tag: component
+                  value: gpu
         - uuid: 534892055ee647a8ad4563c1acbebb68
           name: 'HwCollector: количество GPU'
           type: DEPENDENT
@@ -739,6 +769,29 @@ zabbix_export:
               parameters:
                 - 'null'
                 - '0'
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: gpu
+        - uuid: b29dee8357a14fd5b91d26db4b3a4238
+          name: 'HwCollector: состояние драйвера GPU'
+          type: DEPENDENT
+          key: hwmetrics.gpu.driver_state
+          history: 1d
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.driver_state
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - ''
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
           master_item:
             key: hwmetrics.state.get
           tags:
@@ -852,6 +905,26 @@ zabbix_export:
               tags:
                 - tag: component
                   value: gpu
+        - uuid: 60e7bc2824dc444dafcdec05196cde40
+          name: 'HwCollector: GPU с драйвером производителя'
+          type: DEPENDENT
+          key: hwmetrics.gpu.vendor_count
+          history: 7d
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpus.vendor_driver_count
+              error_handler: DISCARD_VALUE
+            - type: STR_REPLACE
+              parameters:
+                - 'null'
+                - '0'
+          master_item:
+            key: hwmetrics.state.get
+          tags:
+            - tag: component
+              value: gpu
         - uuid: e8d6e3ab99494e3a87c96b005de5e125
           name: 'HwCollector: свободно слотов RAM'
           type: DEPENDENT
@@ -2739,6 +2812,51 @@ zabbix_export:
           key: hwmetrics.discovery.gpus
           description: 'Обнаруживает GPU и их сенсоры (загрузка, температуры, VRAM, вентиляторы, мощность).'
           item_prototypes:
+            - uuid: 873b5c8a8a6d4a7d9564018d2e378035
+              name: 'GPU [{#GPU_NAME}]: базовый драйвер Майкрософт'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.basic_driver[{#GPU_ID}]'
+              history: 7d
+              trends: '0'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.basic_driver'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - '0'
+                - type: BOOL_TO_DECIMAL
+              master_item:
+                key: hwmetrics.state.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
+            - uuid: 66e3609bfa1344aeae0f5d60fe2ae6f0
+              name: 'GPU [{#GPU_NAME}]: тип драйвера'
+              type: DEPENDENT
+              key: 'hwmetrics.gpu.item.driver_kind[{#GPU_ID}]'
+              history: 1d
+              value_type: CHAR
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.gpus.gpu_map.{#GPU_ID}.driver_kind'
+                  error_handler: DISCARD_VALUE
+                - type: STR_REPLACE
+                  parameters:
+                    - 'null'
+                    - ''
+              master_item:
+                key: hwmetrics.state.get
+              tags:
+                - tag: component
+                  value: gpu
+                - tag: gpu
+                  value: '{#GPU_ID}'
             - uuid: 6746e5d5a6b44228949e95c46ca11ce4
               name: 'GPU [{#GPU_NAME}]: скорость вентилятора'
               type: DEPENDENT

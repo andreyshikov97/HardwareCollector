@@ -10,7 +10,7 @@
     <Deterministic>true</Deterministic>
     <AssemblyName>hwcollector-setup</AssemblyName>
     <RootNamespace>HwCollector.Installer</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>HwCollector</Product>
     <AssemblyTitle>HwCollector Setup</AssemblyTitle>
     <Description>HwCollector installer: files, Windows service, Zabbix user parameters, PawnIO and smartctl.</Description>

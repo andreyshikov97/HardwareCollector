@@ -51,7 +51,7 @@ try {
     & $DotnetPath build $project -c Release --nologo -v:minimal
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE." }
 
-    $dll = Join-Path $repoRoot 'tests\dotnet\ProjectionCheck\bin\Release\net10.0\ProjectionCheck.dll'
+    $dll = Join-Path $repoRoot 'tests\dotnet\ProjectionCheck\bin\Release\net10.0-windows\ProjectionCheck.dll'
     if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "ProjectionCheck build output not found: $dll" }
     & $DotnetPath $dll $FixtureDir $projectedDir
     if ($LASTEXITCODE -ne 0) { throw "ProjectionCheck failed with exit code $LASTEXITCODE." }
@@ -61,7 +61,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $projectedDir $name) -Destination (Join-Path $captureDir $name) -Force
     }
 
-    python -X utf8 (Join-Path $repoRoot 'tests\compare_golden.py') $FixtureDir $captureDir --report $reportPath
+    python -X utf8 (Join-Path $repoRoot 'tests\compare_golden.py') $FixtureDir $captureDir --expected (Join-Path $repoRoot 'tests\golden_expected_differences.json') --report $reportPath
     if ($LASTEXITCODE -ne 0) { throw "Golden comparison failed with exit code $LASTEXITCODE." }
     Write-Host 'Projection equivalence check passed.'
 } finally {

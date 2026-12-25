@@ -10,7 +10,7 @@
     <Deterministic>true</Deterministic>
     <AssemblyName>hwcollector-service</AssemblyName>
     <RootNamespace>HwCollector.Service</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>HwCollector</Product>
     <AssemblyTitle>HwCollector Service Host</AssemblyTitle>
     <Description>HwCollector Windows service host (state every 15 min, inventory twice a day).</Description>

@@ -1,6 +1,6 @@
 # HwCollector .NET (ветка 1.1)
 
-Исходники версии 1.1.0 на C#/.NET 10 LTS (`HwCollector.Core`, `HwCollector.Cli`,
+Исходники версии 1.1.1 на C#/.NET 10 LTS (`HwCollector.Core`, `HwCollector.Cli`,
 `HwCollector.Service`, `HwCollector.Installer`) и WiX-проект MSI
 (`src\wix\HwCollector.Msi`). PowerShell-версия 1.0.3 в `src\HwCollector.ps1` и
 `src\lib\*.ps1` сохранена как эталон для golden-гейта и legacy-сборки

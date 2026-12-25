@@ -6,7 +6,7 @@
       hwcollector.exe             - self-contained collector (single-file .NET 10)
       hwcollector-service.exe     - self-contained Windows service host (single-file .NET 10)
       hwcollector-setup.exe       - installer/uninstaller helper (single-file .NET 10)
-      HwCollector-Setup-1.1.0.exe - setup bundle with payload.zip embedded
+      HwCollector-Setup-1.1.1.exe - setup bundle with payload.zip embedded
       config\hwcollector.json     - default configuration
       lib\*.dll                   - LibreHardwareMonitor runtime for .NET 10
       tools\smartctl\smartctl.exe
@@ -38,7 +38,7 @@ $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 $buildDir = Join-Path $root 'build'
 $defaultDist = [IO.Path]::GetFullPath((Join-Path $root 'dist'))
 $publishDir = Join-Path $buildDir 'publish'
-$shortVersion = '1.1.0'
+$shortVersion = '1.1.1'
 $setupBundleName = 'HwCollector-Setup-' + $shortVersion + '.exe'
 
 if ([string]::IsNullOrWhiteSpace($DotnetPath)) {
